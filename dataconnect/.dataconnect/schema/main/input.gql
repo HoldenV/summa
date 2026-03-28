@@ -178,7 +178,7 @@ input Movie_ListFilter {
   """
   The desired number of objects that match the condition (defaults to at least one).
   """
-  count: Int_Filter = { gt: 0 }
+  count: Int_Filter = {gt:0}
   """
   Condition of the related objects to filter for.
   """
@@ -433,7 +433,7 @@ input MovieMetadata_ListFilter {
   """
   The desired number of objects that match the condition (defaults to at least one).
   """
-  count: Int_Filter = { gt: 0 }
+  count: Int_Filter = {gt:0}
   """
   Condition of the related objects to filter for.
   """
@@ -744,7 +744,7 @@ input Review_ListFilter {
   """
   The desired number of objects that match the condition (defaults to at least one).
   """
-  count: Int_Filter = { gt: 0 }
+  count: Int_Filter = {gt:0}
   """
   Condition of the related objects to filter for.
   """
@@ -951,7 +951,7 @@ input User_ListFilter {
   """
   The desired number of objects that match the condition (defaults to at least one).
   """
-  count: Int_Filter = { gt: 0 }
+  count: Int_Filter = {gt:0}
   """
   Condition of the related objects to filter for.
   """

@@ -1,0 +1,97 @@
+[debug] [2026-03-28T06:27:31.336Z] [Firebase Plugin] Activating Firebase extension.
+[info] [Firebase Plugin] Checked firebase-tools, is up to date!
+[debug] [2026-03-28T06:27:32.638Z] [Firebase Plugin] requireAuthWrapper
+[debug] [2026-03-28T06:27:32.638Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-03-28T06:27:32.639Z] > authorizing via signed-in user (holdenjvail@gmail.com)
+[debug] [2026-03-28T06:27:32.640Z] Checked if tokens are valid: true, expires at: 1774680526979
+[debug] [2026-03-28T06:27:32.640Z] Checked if tokens are valid: true, expires at: 1774680526979
+[debug] [2026-03-28T06:27:32.640Z] [Firebase Plugin] User found:  holdenjvail@gmail.com
+[info] [Firebase Plugin] (Core:Project) New user detected, fetching projects
+[debug] [2026-03-28T06:27:32.640Z] Checked if tokens are valid: true, expires at: 1774680526979
+[debug] [2026-03-28T06:27:32.641Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects pageSize=1000
+[debug] [2026-03-28T06:27:32.644Z] [Firebase Plugin] VSCode notification server listening on port 40001
+[info] [Firebase Plugin] Starting Data Connect toolkit (version 3.2.1) on port 50001
+[info] i  dataconnect: downloading dataconnect-emulator-3.2.1... {"metadata":{"emulator":{"name":"dataconnect"},"message":"downloading dataconnect-emulator-3.2.1..."}}
+[debug] [2026-03-28T06:27:32.804Z] >>> [apiv2][query] GET https://storage.googleapis.com/firemat-preview-drop/emulator/dataconnect-emulator-macos-arm64-v3.2.1 
+[debug] [2026-03-28T06:27:33.103Z] <<< [apiv2][status] GET https://storage.googleapis.com/firemat-preview-drop/emulator/dataconnect-emulator-macos-arm64-v3.2.1 200
+[debug] [2026-03-28T06:27:33.103Z] <<< [apiv2][body] GET https://storage.googleapis.com/firemat-preview-drop/emulator/dataconnect-emulator-macos-arm64-v3.2.1 [stream]
+[debug] [2026-03-28T06:27:33.151Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects 200
+[debug] [2026-03-28T06:27:33.151Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects [omitted]
+[info] i  dataconnect: Removing outdated emulator files: dataconnect-emulator-3.3.1 {"metadata":{"emulator":{"name":"dataconnect"},"message":"Removing outdated emulator files: dataconnect-emulator-3.3.1"}}
+[debug] [2026-03-28T06:27:35.227Z] I0328 01:27:35.208697   54845 control.go:100] [projects/emulator/locations/emulator/services/summa 79d2] UpdateResources(): done
+Main schema: sources: schema/schema.gql [1992B] 
+Connector "example": sources: example/queries.gql [1783B] example/mutations.gql [1248B] 
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:27:35.208697   54845 control.go:100] [projects/emulator/locations/emulator/services/summa 79d2] UpdateResources(): done\nMain schema: sources: schema/schema.gql [1992B] \nConnector \"example\": sources: example/queries.gql [1783B] example/mutations.gql [1248B] \n"}}
+[debug] [2026-03-28T06:27:35.227Z] Ignoring unsupported arg: auto_download {"metadata":{"emulator":{"name":"dataconnect"},"message":"Ignoring unsupported arg: auto_download"}}
+[debug] [2026-03-28T06:27:35.227Z] Ignoring unsupported arg: port {"metadata":{"emulator":{"name":"dataconnect"},"message":"Ignoring unsupported arg: port"}}
+[debug] [2026-03-28T06:27:35.227Z] Starting Data Connect Emulator with command {"binary":"/Users/holdenvail/.cache/firebase/emulators/dataconnect-emulator-3.2.1","args":["--logtostderr","-v=2","dev","--listen=localhost:50001","--config_dir=/Users/holdenvail/local/summa/dataconnect","--enable_output_schema_extensions=true","--enable_output_generated_sdk=true"],"optionalArgs":["listen","config_dir","enable_output_schema_extensions","enable_output_generated_sdk"],"joinArgs":true,"shell":false,"port":9399} {"metadata":{"emulator":{"name":"dataconnect"},"message":"Starting Data Connect Emulator with command {\"binary\":\"/Users/holdenvail/.cache/firebase/emulators/dataconnect-emulator-3.2.1\",\"args\":[\"--logtostderr\",\"-v=2\",\"dev\",\"--listen=localhost:50001\",\"--config_dir=/Users/holdenvail/local/summa/dataconnect\",\"--enable_output_schema_extensions=true\",\"--enable_output_generated_sdk=true\"],\"optionalArgs\":[\"listen\",\"config_dir\",\"enable_output_schema_extensions\",\"enable_output_generated_sdk\"],\"joinArgs\":true,\"shell\":false,\"port\":9399}"}}
+[info] i  dataconnect: Data Connect Emulator logging to dataconnect-debug.log {"metadata":{"emulator":{"name":"dataconnect"},"message":"Data Connect Emulator logging to dataconnect-debug.log"}}
+[debug] [2026-03-28T06:27:35.249Z] I0328 01:27:35.249079   54850 load.go:31] Reloading schema and connectors...
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:27:35.249079   54850 load.go:31] Reloading schema and connectors...\n"}}
+[debug] [2026-03-28T06:27:35.257Z] I0328 01:27:35.257715   54850 control.go:100] [projects/emulator/locations/emulator/services/summa 030a] UpdateResources(): done
+Main schema: sources: schema/schema.gql [1992B] 
+Connector "example": sources: example/mutations.gql [1248B] example/queries.gql [1783B] 
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:27:35.257715   54850 control.go:100] [projects/emulator/locations/emulator/services/summa 030a] UpdateResources(): done\nMain schema: sources: schema/schema.gql [1992B] \nConnector \"example\": sources: example/mutations.gql [1248B] example/queries.gql [1783B] \n"}}
+[debug] [2026-03-28T06:27:35.264Z] I0328 01:27:35.264648   54850 codegen.go:80] [connector "example" javascriptSdk] Generating sources into "/Users/holdenvail/local/summa/src/dataconnect-generated"
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:27:35.264648   54850 codegen.go:80] [connector \"example\" javascriptSdk] Generating sources into \"/Users/holdenvail/local/summa/src/dataconnect-generated\"\n"}}
+[debug] [2026-03-28T06:27:35.271Z] I0328 01:27:35.271901   54850 collector.go:107] schema extensions wrote into "/Users/holdenvail/local/summa/dataconnect/.dataconnect/schema"
+Generated sources: main/mutation.gql [13679B] prelude.gql [80731B] main/implicit.gql [1261B] main/input.gql [28173B] main/relation.gql [14318B] main/query.gql [5099B] 
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:27:35.271901   54850 collector.go:107] schema extensions wrote into \"/Users/holdenvail/local/summa/dataconnect/.dataconnect/schema\"\nGenerated sources: main/mutation.gql [13679B] prelude.gql [80731B] main/implicit.gql [1261B] main/input.gql [28173B] main/relation.gql [14318B] main/query.gql [5099B] \n"}}
+[debug] [2026-03-28T06:27:35.273Z] I0328 01:27:35.273386   54850 collector.go:107] connector "example" javascriptSdk wrote into "/Users/holdenvail/local/summa/src/dataconnect-generated"
+Generated sources: index.d.ts [8025B] react/package.json [460B] react/index.cjs.js [3439B] .guides/usage.md [3489B] .guides/setup.md [1682B] README.md [40931B] react/index.d.ts [3961B] react/esm/package.json [17B] react/esm/index.esm.js [3269B] esm/package.json [17B] index.cjs.js [4045B] .guides/config.json [236B] esm/index.esm.js [3555B] package.json [863B] react/README.md [48299B] 
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:27:35.273386   54850 collector.go:107] connector \"example\" javascriptSdk wrote into \"/Users/holdenvail/local/summa/src/dataconnect-generated\"\nGenerated sources: index.d.ts [8025B] react/package.json [460B] react/index.cjs.js [3439B] .guides/usage.md [3489B] .guides/setup.md [1682B] README.md [40931B] react/index.d.ts [3961B] react/esm/package.json [17B] react/esm/index.esm.js [3269B] esm/package.json [17B] index.cjs.js [4045B] .guides/config.json [236B] esm/index.esm.js [3555B] package.json [863B] react/README.md [48299B] \n"}}
+[debug] [2026-03-28T06:27:35.275Z] I0328 01:27:35.275255   54850 installsdk.go:55] Package @dataconnect/generated is already installed. Skipping installation
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:27:35.275255   54850 installsdk.go:55] Package @dataconnect/generated is already installed. Skipping installation\n"}}
+[debug] [2026-03-28T06:27:35.275Z] I0328 01:27:35.275281   54850 load.go:109] Finished reloading
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:27:35.275281   54850 load.go:109] Finished reloading\n"}}
+[debug] [2026-03-28T06:27:35.276Z] I0328 01:27:35.276237   54850 dev.go:104] Listening on address (HTTP + gRPC): 127.0.0.1:50001
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:27:35.276237   54850 dev.go:104] Listening on address (HTTP + gRPC): 127.0.0.1:50001\n"}}
+[debug] [2026-03-28T06:27:35.556Z] I0328 01:27:35.555870   54850 engine.go:210] [projects/emulator/locations/emulator/services/summa 030a] ExecuteGraphqlRead query IntrospectionQuery: succeeded. 
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:27:35.555870   54850 engine.go:210] [projects/emulator/locations/emulator/services/summa 030a] ExecuteGraphqlRead query IntrospectionQuery: succeeded. \n"}}
+[info] [Firebase Plugin] Stopping Data Connect toolkit
+[warn] ⚠  Data Connect Emulator has exited upon receiving signal: SIGINT 
+[debug] [2026-03-28T06:33:06.014Z] [Firebase Plugin] Activating Firebase extension.
+[info] [Firebase Plugin] Checked firebase-tools, is up to date!
+[debug] [2026-03-28T06:33:07.214Z] [Firebase Plugin] requireAuthWrapper
+[debug] [2026-03-28T06:33:07.215Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-03-28T06:33:07.215Z] > authorizing via signed-in user (holdenjvail@gmail.com)
+[debug] [2026-03-28T06:33:07.216Z] Checked if tokens are valid: true, expires at: 1774680526979
+[debug] [2026-03-28T06:33:07.216Z] Checked if tokens are valid: true, expires at: 1774680526979
+[debug] [2026-03-28T06:33:07.216Z] [Firebase Plugin] User found:  holdenjvail@gmail.com
+[info] [Firebase Plugin] (Core:Project) New user detected, fetching projects
+[debug] [2026-03-28T06:33:07.216Z] Checked if tokens are valid: true, expires at: 1774680526979
+[debug] [2026-03-28T06:33:07.217Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects pageSize=1000
+[debug] [2026-03-28T06:33:07.220Z] [Firebase Plugin] VSCode notification server listening on port 40001
+[info] [Firebase Plugin] Starting Data Connect toolkit (version 3.2.1) on port 50001
+[debug] [2026-03-28T06:33:07.359Z] I0328 01:33:07.354980   59589 control.go:100] [projects/emulator/locations/emulator/services/summa 2e69] UpdateResources(): done
+Main schema: sources: schema/schema.gql [1992B] 
+Connector "example": sources: example/mutations.gql [1248B] example/queries.gql [1783B] 
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:33:07.354980   59589 control.go:100] [projects/emulator/locations/emulator/services/summa 2e69] UpdateResources(): done\nMain schema: sources: schema/schema.gql [1992B] \nConnector \"example\": sources: example/mutations.gql [1248B] example/queries.gql [1783B] \n"}}
+[debug] [2026-03-28T06:33:07.360Z] Ignoring unsupported arg: auto_download {"metadata":{"emulator":{"name":"dataconnect"},"message":"Ignoring unsupported arg: auto_download"}}
+[debug] [2026-03-28T06:33:07.360Z] Ignoring unsupported arg: port {"metadata":{"emulator":{"name":"dataconnect"},"message":"Ignoring unsupported arg: port"}}
+[debug] [2026-03-28T06:33:07.360Z] Starting Data Connect Emulator with command {"binary":"/Users/holdenvail/.cache/firebase/emulators/dataconnect-emulator-3.2.1","args":["--logtostderr","-v=2","dev","--listen=localhost:50001","--config_dir=/Users/holdenvail/local/summa/dataconnect","--enable_output_schema_extensions=true","--enable_output_generated_sdk=true"],"optionalArgs":["listen","config_dir","enable_output_schema_extensions","enable_output_generated_sdk"],"joinArgs":true,"shell":false,"port":9399} {"metadata":{"emulator":{"name":"dataconnect"},"message":"Starting Data Connect Emulator with command {\"binary\":\"/Users/holdenvail/.cache/firebase/emulators/dataconnect-emulator-3.2.1\",\"args\":[\"--logtostderr\",\"-v=2\",\"dev\",\"--listen=localhost:50001\",\"--config_dir=/Users/holdenvail/local/summa/dataconnect\",\"--enable_output_schema_extensions=true\",\"--enable_output_generated_sdk=true\"],\"optionalArgs\":[\"listen\",\"config_dir\",\"enable_output_schema_extensions\",\"enable_output_generated_sdk\"],\"joinArgs\":true,\"shell\":false,\"port\":9399}"}}
+[info] i  dataconnect: Data Connect Emulator logging to dataconnect-debug.log {"metadata":{"emulator":{"name":"dataconnect"},"message":"Data Connect Emulator logging to dataconnect-debug.log"}}
+[debug] [2026-03-28T06:33:07.380Z] I0328 01:33:07.379032   59590 load.go:31] Reloading schema and connectors...
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:33:07.379032   59590 load.go:31] Reloading schema and connectors...\n"}}
+[debug] [2026-03-28T06:33:07.388Z] I0328 01:33:07.388250   59590 control.go:100] [projects/emulator/locations/emulator/services/summa c776] UpdateResources(): done
+Main schema: sources: schema/schema.gql [1992B] 
+Connector "example": sources: example/queries.gql [1783B] example/mutations.gql [1248B] 
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:33:07.388250   59590 control.go:100] [projects/emulator/locations/emulator/services/summa c776] UpdateResources(): done\nMain schema: sources: schema/schema.gql [1992B] \nConnector \"example\": sources: example/queries.gql [1783B] example/mutations.gql [1248B] \n"}}
+[debug] [2026-03-28T06:33:07.395Z] I0328 01:33:07.395258   59590 codegen.go:80] [connector "example" javascriptSdk] Generating sources into "/Users/holdenvail/local/summa/src/dataconnect-generated"
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:33:07.395258   59590 codegen.go:80] [connector \"example\" javascriptSdk] Generating sources into \"/Users/holdenvail/local/summa/src/dataconnect-generated\"\n"}}
+[debug] [2026-03-28T06:33:07.402Z] I0328 01:33:07.402054   59590 collector.go:107] schema extensions wrote into "/Users/holdenvail/local/summa/dataconnect/.dataconnect/schema"
+Generated sources: main/implicit.gql [1261B] prelude.gql [80731B] main/input.gql [28173B] main/relation.gql [14318B] main/query.gql [5099B] main/mutation.gql [13679B] 
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:33:07.402054   59590 collector.go:107] schema extensions wrote into \"/Users/holdenvail/local/summa/dataconnect/.dataconnect/schema\"\nGenerated sources: main/implicit.gql [1261B] prelude.gql [80731B] main/input.gql [28173B] main/relation.gql [14318B] main/query.gql [5099B] main/mutation.gql [13679B] \n"}}
+[debug] [2026-03-28T06:33:07.403Z] I0328 01:33:07.403475   59590 collector.go:107] connector "example" javascriptSdk wrote into "/Users/holdenvail/local/summa/src/dataconnect-generated"
+Generated sources: .guides/usage.md [3489B] index.d.ts [8025B] react/esm/package.json [17B] README.md [40931B] react/index.cjs.js [3439B] react/esm/index.esm.js [3269B] .guides/setup.md [1682B] .guides/config.json [236B] esm/index.esm.js [3555B] esm/package.json [17B] react/package.json [460B] index.cjs.js [4045B] package.json [863B] react/index.d.ts [3961B] react/README.md [48299B] 
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:33:07.403475   59590 collector.go:107] connector \"example\" javascriptSdk wrote into \"/Users/holdenvail/local/summa/src/dataconnect-generated\"\nGenerated sources: .guides/usage.md [3489B] index.d.ts [8025B] react/esm/package.json [17B] README.md [40931B] react/index.cjs.js [3439B] react/esm/index.esm.js [3269B] .guides/setup.md [1682B] .guides/config.json [236B] esm/index.esm.js [3555B] esm/package.json [17B] react/package.json [460B] index.cjs.js [4045B] package.json [863B] react/index.d.ts [3961B] react/README.md [48299B] \n"}}
+[debug] [2026-03-28T06:33:07.405Z] I0328 01:33:07.405162   59590 installsdk.go:55] Package @dataconnect/generated is already installed. Skipping installation
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:33:07.405162   59590 installsdk.go:55] Package @dataconnect/generated is already installed. Skipping installation\n"}}
+[debug] [2026-03-28T06:33:07.405Z] I0328 01:33:07.405179   59590 load.go:109] Finished reloading
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:33:07.405179   59590 load.go:109] Finished reloading\n"}}
+[debug] [2026-03-28T06:33:07.406Z] I0328 01:33:07.405976   59590 dev.go:104] Listening on address (HTTP + gRPC): 127.0.0.1:50001
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:33:07.405976   59590 dev.go:104] Listening on address (HTTP + gRPC): 127.0.0.1:50001\n"}}
+[debug] [2026-03-28T06:33:08.013Z] I0328 01:33:07.642117   59590 engine.go:210] [projects/emulator/locations/emulator/services/summa c776] ExecuteGraphqlRead query IntrospectionQuery: succeeded. 
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0328 01:33:07.642117   59590 engine.go:210] [projects/emulator/locations/emulator/services/summa c776] ExecuteGraphqlRead query IntrospectionQuery: succeeded. \n"}}
+[debug] [2026-03-28T06:33:08.066Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects 200
+[debug] [2026-03-28T06:33:08.066Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects [omitted]
