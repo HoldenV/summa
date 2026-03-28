@@ -21,6 +21,6 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.summa.kenken"
     },
-    "plugins": ["expo-apple-authentication", "expo-web-browser"]
+    "plugins": ["expo-web-browser"]
   }
 }

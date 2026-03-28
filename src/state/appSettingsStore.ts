@@ -2,7 +2,11 @@ import { create } from "zustand";
 
 import { loadUserSettings, saveUserSettings } from "../data/cache/userSettingsCache";
 import { pushUserSettingsToCloud } from "../data/repositories/userSettingsRepository";
-import { useThemeStore } from "./themeStore";
+import { themeDefaults, useThemeStore } from "./themeStore";
+
+export const appSettingsDefaults = {
+  hapticsEnabled: true,
+};
 
 interface AppSettingsStoreState {
   hapticsEnabled: boolean;
@@ -12,6 +16,7 @@ interface AppSettingsStoreState {
   setHapticsEnabled: (value: boolean) => Promise<void>;
   persistCurrentSettings: () => Promise<void>;
   syncSettingsToCloud: () => Promise<void>;
+  resetToDefaults: () => Promise<void>;
 }
 
 async function persistSnapshot(
@@ -28,14 +33,14 @@ async function persistSnapshot(
 }
 
 export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => ({
-  hapticsEnabled: true,
+  hapticsEnabled: appSettingsDefaults.hapticsEnabled,
   lastSettingsSyncedAt: null,
   isSyncingSettings: false,
 
   hydrate: async () => {
     const saved = await loadUserSettings();
     if (!saved) {
-      await persistSnapshot(true, null);
+      await persistSnapshot(appSettingsDefaults.hapticsEnabled, null);
       return;
     }
 
@@ -79,5 +84,20 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
     } catch {
       set({ isSyncingSettings: false });
     }
+  },
+
+  resetToDefaults: async () => {
+    useThemeStore.setState(themeDefaults);
+    set({
+      hapticsEnabled: appSettingsDefaults.hapticsEnabled,
+      lastSettingsSyncedAt: null,
+      isSyncingSettings: false,
+    });
+    await saveUserSettings({
+      mode: themeDefaults.mode,
+      accent: themeDefaults.accent,
+      hapticsEnabled: appSettingsDefaults.hapticsEnabled,
+      lastSettingsSyncedAt: null,
+    });
   },
 }));

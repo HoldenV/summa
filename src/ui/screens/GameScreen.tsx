@@ -198,6 +198,7 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
 
   const handleLongPressCell = (row: number, col: number) => {
     setSelectedCells([{ row, col }]);
+    setStrikeMode(false);
     setNoteMode(true);
     triggerTapHaptic();
   };
@@ -344,7 +345,10 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
                   onPress={() => applyValue(value)}
                   onLongPress={() => {
                     triggerTapHaptic();
-                    setActiveNumpadValue(value === activeNumpadValue ? 0 : value);
+                    const nextValue = value === activeNumpadValue ? 0 : value;
+                    setActiveNumpadValue(nextValue);
+                    setStrikeMode(false);
+                    setNoteMode(nextValue > 0);
                   }}
                   disabled={!isEnabled}
                   style={[
@@ -393,7 +397,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 8,
-    gap: 8,
+    gap: 6,
   },
   topBar: {
     minHeight: 64,
@@ -458,9 +462,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 0,
     paddingTop: 6,
-    paddingBottom: 6,
+    paddingBottom: 4,
     paddingHorizontal: 8,
-    gap: 4,
+    gap: 2,
   },
   boardWrap: {
     alignItems: "center",
@@ -473,18 +477,17 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   inputRow: {
-    marginTop: "auto",
-    height: 160,
+    flex: 1,
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    alignItems: "flex-start",
     gap: 10,
   },
   numberPad: {
     borderWidth: 1,
     borderRadius: 0,
-    height: "100%",
+    flex: 1,
     aspectRatio: 1,
+    alignSelf: "flex-start",
     padding: 6,
     flexDirection: "row",
     flexWrap: "wrap",
@@ -506,9 +509,8 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   optionsColumn: {
-    width: 80,
-    height: "100%",
-    justifyContent: "space-between",
-    paddingVertical: 2,
+    width: 86,
+    justifyContent: "flex-start",
+    gap: 8,
   },
 });

@@ -2,7 +2,9 @@ import { create } from "zustand";
 
 import type { AuthProvider, UserProfile } from "../data/firebase/authRepository";
 import {
+  createAccountWithEmailPassword,
   loadUserProfile,
+  signInWithEmailPassword,
   signInWithProvider,
   signOutUser,
   updateUserUsername,
@@ -18,6 +20,8 @@ interface UserStoreState {
   needsUsername: boolean;
   initializeUser: () => Promise<void>;
   signIn: (provider: AuthProvider) => Promise<UserProfile | null>;
+  signInWithEmail: (email: string, password: string) => Promise<UserProfile | null>;
+  createAccountWithEmail: (email: string, password: string) => Promise<UserProfile | null>;
   signOut: () => Promise<void>;
   setUsername: (username: string) => Promise<boolean>;
 }
@@ -52,6 +56,38 @@ export const useUserStore = create<UserStoreState>((set, get) => ({
       });
       return user;
     } catch {
+      set({ isSwitchingProvider: false });
+      return null;
+    }
+  },
+  signInWithEmail: async (email, password) => {
+    set({ isSwitchingProvider: true });
+    try {
+      const user = await signInWithEmailPassword(email, password);
+      set({
+        user,
+        isSwitchingProvider: false,
+        needsUsername: !user.isAnonymous && !user.username,
+      });
+      return user;
+    } catch (error) {
+      reportError(error, { stage: "sign-in-email" });
+      set({ isSwitchingProvider: false });
+      return null;
+    }
+  },
+  createAccountWithEmail: async (email, password) => {
+    set({ isSwitchingProvider: true });
+    try {
+      const user = await createAccountWithEmailPassword(email, password);
+      set({
+        user,
+        isSwitchingProvider: false,
+        needsUsername: !user.isAnonymous && !user.username,
+      });
+      return user;
+    } catch (error) {
+      reportError(error, { stage: "create-account-email" });
       set({ isSwitchingProvider: false });
       return null;
     }

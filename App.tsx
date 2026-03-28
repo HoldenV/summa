@@ -14,7 +14,8 @@ import { GameScreen } from "./src/ui/screens/GameScreen";
 import { GameSettingsScreen } from "./src/ui/screens/GameSettingsScreen";
 import { GlobalSettingsScreen } from "./src/ui/screens/GlobalSettingsScreen";
 import { HomeScreen } from "./src/ui/screens/HomeScreen";
-import { PostGameScreen } from "./src/ui/screens/PostGameScreen";
+import { LeaderboardScreen } from "./src/ui/screens/LeaderboardScreen";
+import { GameReceiptScreen } from "./src/ui/screens/PostGameScreen";
 import { SplashScreen } from "./src/ui/screens/SplashScreen";
 import { AccountScreen } from "./src/ui/screens/AccountScreen";
 import { LoginScreen } from "./src/ui/screens/LoginScreen";
@@ -33,8 +34,9 @@ type RouteName =
   | "account"
   | "game"
   | "game-settings"
-  | "post-game"
-  | "friends";
+  | "game-receipt"
+  | "friends"
+  | "leaderboard";
 
 interface RouteScreenProps {
   route: RouteName;
@@ -43,6 +45,7 @@ interface RouteScreenProps {
   setGameSettingsReturnRoute: (route: "home" | "game") => void;
   resetPuzzle: () => void;
   startRequestedGame: (request: StartGameRequest) => void;
+  resumeGame: () => void;
 }
 
 function RouteScreen({
@@ -52,6 +55,7 @@ function RouteScreen({
   setGameSettingsReturnRoute,
   resetPuzzle,
   startRequestedGame,
+  resumeGame,
 }: Readonly<RouteScreenProps>) {
   switch (route) {
     case "splash":
@@ -73,6 +77,8 @@ function RouteScreen({
       return <AccountScreen onBack={() => setRoute("home")} onSignOut={() => setRoute("login")} />;
     case "friends":
       return <FriendsScreen onBack={() => setRoute("home")} />;
+    case "leaderboard":
+      return <LeaderboardScreen onBack={() => setRoute("home")} />;
     case "game-settings":
       return (
         <GameSettingsScreen
@@ -87,12 +93,12 @@ function RouteScreen({
             setGameSettingsReturnRoute("game");
             setRoute("game-settings");
           }}
-          onCompleted={() => setRoute("post-game")}
+          onCompleted={() => setRoute("game-receipt")}
         />
       );
-    case "post-game":
+    case "game-receipt":
       return (
-        <PostGameScreen
+        <GameReceiptScreen
           onPlayAgain={() => {
             resetPuzzle();
             setRoute("game");
@@ -105,9 +111,11 @@ function RouteScreen({
       return (
         <HomeScreen
           onStartGame={startRequestedGame}
+          onResumeGame={resumeGame}
           onOpenGlobalSettings={() => setRoute("global-settings")}
           onOpenAccount={() => setRoute("account")}
           onOpenFriends={() => setRoute("friends")}
+          onOpenLeaderboard={() => setRoute("leaderboard")}
           onNavigateToLogin={() => setRoute("login")}
         />
       );
@@ -166,7 +174,7 @@ export default function App() {
           const user = useUserStore.getState().user;
           const needsUsername = useUserStore.getState().needsUsername;
 
-          if (!user || user.isAnonymous) {
+          if (!user) {
             setRoute("login");
           } else if (needsUsername) {
             setRoute("account-setup");
@@ -198,6 +206,10 @@ export default function App() {
     })();
   };
 
+  const resumeGame = () => {
+    setRoute("game");
+  };
+
   const activeRoute = route === "splash" || isBootstrapping ? "splash" : route;
 
   return (
@@ -209,6 +221,7 @@ export default function App() {
         setGameSettingsReturnRoute={setGameSettingsReturnRoute}
         resetPuzzle={resetPuzzle}
         startRequestedGame={startRequestedGame}
+        resumeGame={resumeGame}
       />
       <StatusBar style={palette.isDark ? "light" : "dark"} />
     </>

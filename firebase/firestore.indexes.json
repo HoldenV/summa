@@ -28,6 +28,7 @@
       "collectionGroup": "scores",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "dailyDate", "order": "ASCENDING" },
         { "fieldPath": "size", "order": "ASCENDING" },
         { "fieldPath": "difficulty", "order": "ASCENDING" },
         { "fieldPath": "score", "order": "DESCENDING" }
@@ -38,6 +39,7 @@
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "userId", "order": "ASCENDING" },
+        { "fieldPath": "dailyDate", "order": "ASCENDING" },
         { "fieldPath": "size", "order": "ASCENDING" },
         { "fieldPath": "difficulty", "order": "ASCENDING" },
         { "fieldPath": "score", "order": "DESCENDING" }

@@ -1,34 +1,36 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as AppleAuthentication from "expo-apple-authentication";
 import { AuthRequest, makeRedirectUri, ResponseType } from "expo-auth-session";
 import {
+  createUserWithEmailAndPassword,
   GoogleAuthProvider,
-  OAuthProvider,
+  signInWithEmailAndPassword,
   signInAnonymously,
   signInWithCredential,
   signOut as firebaseSignOut,
 } from "firebase/auth";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, runTransaction, setDoc } from "firebase/firestore";
 import { nanoid } from "nanoid/non-secure";
-import { Platform } from "react-native";
 
 import { storageKeys } from "../cache/storageKeys";
 import { reportError } from "../observability/errorReporter";
 import { firebaseAuth, firebaseFirestore } from "./config";
 import { firestoreCollections } from "./contracts";
 
-export type AuthProvider = "guest" | "google" | "apple";
+export type AuthProvider = "guest" | "google" | "email";
 
 export interface UserProfile {
   id: string;
   isAnonymous: boolean;
   displayName: string;
   provider: AuthProvider;
-  friendCode: string;
   username?: string;
 }
 
-const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_FIREBASE_APP_ID || "";
+const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || "";
+
+export function isGoogleSignInConfigured(): boolean {
+  return GOOGLE_WEB_CLIENT_ID.length > 0;
+}
 
 async function saveUserProfile(profile: UserProfile): Promise<void> {
   await AsyncStorage.setItem(storageKeys.userProfile, JSON.stringify(profile));
@@ -46,10 +48,6 @@ export async function loadUserProfile(): Promise<UserProfile | null> {
 
   try {
     const profile = JSON.parse(raw) as UserProfile;
-    if (!profile.friendCode) {
-      profile.friendCode = nanoid(6).toUpperCase();
-      await saveUserProfile(profile);
-    }
     if (firebaseFirestore && firebaseAuth?.currentUser?.uid === profile.id) {
       await syncProfileToFirestore(profile);
     }
@@ -71,7 +69,6 @@ async function syncProfileToFirestore(profile: UserProfile): Promise<void> {
       id: profile.id,
       displayName: profile.displayName,
       username: profile.username ?? "",
-      friendCode: profile.friendCode,
       isAnonymous: profile.isAnonymous,
       provider: profile.provider,
       updatedAt: Date.now(),
@@ -94,7 +91,6 @@ async function loadProfileFromFirestore(userId: string): Promise<UserProfile | n
         isAnonymous: data.isAnonymous ?? false,
         displayName: data.displayName ?? "",
         provider: data.provider ?? "guest",
-        friendCode: data.friendCode ?? nanoid(6).toUpperCase(),
         username: data.username ?? undefined,
       };
     }
@@ -105,9 +101,28 @@ async function loadProfileFromFirestore(userId: string): Promise<UserProfile | n
   return null;
 }
 
+function defaultDisplayNameFromEmail(email: string): string {
+  const localPart = email.trim().split("@")[0] ?? "";
+  const cleaned = localPart.replace(/[._-]+/g, " ").trim();
+
+  if (!cleaned) {
+    return "Email Solver";
+  }
+
+  return cleaned
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part.slice(0, 1).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
 export async function signInWithGoogle(): Promise<UserProfile> {
   if (!firebaseAuth) {
     throw new Error("Firebase Auth is not configured.");
+  }
+
+  if (!isGoogleSignInConfigured()) {
+    throw new Error("Google Sign-In is not configured.");
   }
 
   const redirectUri = makeRedirectUri({ scheme: "summa", path: "auth" });
@@ -143,7 +158,6 @@ export async function signInWithGoogle(): Promise<UserProfile> {
       isAnonymous: false,
       displayName: user.displayName ?? "Google Solver",
       provider: "google",
-      friendCode: nanoid(6).toUpperCase(),
     };
   }
 
@@ -152,62 +166,54 @@ export async function signInWithGoogle(): Promise<UserProfile> {
   return profile;
 }
 
-export async function signInWithApple(): Promise<UserProfile> {
-  if (!firebaseAuth) {
-    throw new Error("Firebase Auth is not configured.");
-  }
+async function buildEmailUserProfile(userId: string, email: string): Promise<UserProfile> {
+  let profile = await loadProfileFromFirestore(userId);
 
-  if (Platform.OS !== "ios") {
-    throw new Error("Apple Sign-In is only available on iOS.");
-  }
-
-  const credential = await AppleAuthentication.signInAsync({
-    requestedScopes: [
-      AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
-      AppleAuthentication.AppleAuthenticationScope.EMAIL,
-    ],
-  });
-
-  const identityToken = credential.identityToken;
-  if (!identityToken) {
-    throw new Error("No identity token returned from Apple.");
-  }
-
-  const oauthCredential = new OAuthProvider("apple.com").credential({
-    idToken: identityToken,
-  });
-  const userCredential = await signInWithCredential(firebaseAuth, oauthCredential);
-  const user = userCredential.user;
-
-  let profile = await loadProfileFromFirestore(user.uid);
   if (!profile) {
-    const fullName = credential.fullName;
-    const displayName =
-      fullName?.givenName && fullName.familyName
-        ? `${fullName.givenName} ${fullName.familyName}`
-        : (user.displayName ?? "Apple Solver");
-
     profile = {
-      id: user.uid,
+      id: userId,
       isAnonymous: false,
-      displayName,
-      provider: "apple",
-      friendCode: nanoid(6).toUpperCase(),
+      displayName: defaultDisplayNameFromEmail(email),
+      provider: "email",
     };
   }
 
   await saveUserProfile(profile);
   await syncProfileToFirestore(profile);
   return profile;
+}
+
+export async function signInWithEmailPassword(
+  email: string,
+  password: string,
+): Promise<UserProfile> {
+  if (!firebaseAuth) {
+    throw new Error("Firebase Auth is not configured.");
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const credential = await signInWithEmailAndPassword(firebaseAuth, normalizedEmail, password);
+
+  return buildEmailUserProfile(credential.user.uid, normalizedEmail);
+}
+
+export async function createAccountWithEmailPassword(
+  email: string,
+  password: string,
+): Promise<UserProfile> {
+  if (!firebaseAuth) {
+    throw new Error("Firebase Auth is not configured.");
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const credential = await createUserWithEmailAndPassword(firebaseAuth, normalizedEmail, password);
+
+  return buildEmailUserProfile(credential.user.uid, normalizedEmail);
 }
 
 export async function signInWithProvider(provider: AuthProvider): Promise<UserProfile> {
   if (provider === "google") {
     return signInWithGoogle();
-  }
-
-  if (provider === "apple") {
-    return signInWithApple();
   }
 
   // Guest / Anonymous
@@ -219,7 +225,6 @@ export async function signInWithProvider(provider: AuthProvider): Promise<UserPr
         isAnonymous: true,
         displayName: "Anonymous Solver",
         provider,
-        friendCode: nanoid(6).toUpperCase(),
       };
       await saveUserProfile(profile);
       await syncProfileToFirestore(profile);
@@ -234,7 +239,6 @@ export async function signInWithProvider(provider: AuthProvider): Promise<UserPr
     isAnonymous: true,
     displayName: "Anonymous Solver",
     provider,
-    friendCode: nanoid(6).toUpperCase(),
   };
   await saveUserProfile(localProfile);
   return localProfile;
@@ -255,19 +259,19 @@ export async function updateUserUsername(userId: string, username: string): Prom
   const profile = await loadUserProfile();
   if (!profile || profile.id !== userId) return;
 
-  profile.username = username;
+  profile.username = username.trim().toLowerCase();
   await saveUserProfile(profile);
 
   if (firebaseFirestore) {
     const userRef = doc(firebaseFirestore, firestoreCollections.users, userId);
-    await setDoc(userRef, { username, updatedAt: Date.now() }, { merge: true });
+    await setDoc(userRef, { username: profile.username, updatedAt: Date.now() }, { merge: true });
   }
 }
 
 export async function isUsernameAvailable(username: string): Promise<boolean> {
   if (!firebaseFirestore) return true;
 
-  const lookupRef = doc(firebaseFirestore, "usernameIndex", username.toLowerCase());
+  const lookupRef = doc(firebaseFirestore, "usernameIndex", username.trim().toLowerCase());
   const lookupSnap = await getDoc(lookupRef);
   return !lookupSnap.exists();
 }
@@ -275,11 +279,28 @@ export async function isUsernameAvailable(username: string): Promise<boolean> {
 export async function reserveUsername(userId: string, username: string): Promise<boolean> {
   if (!firebaseFirestore) return true;
 
-  const normalized = username.toLowerCase();
+  const normalized = username.trim().toLowerCase();
   const lookupRef = doc(firebaseFirestore, "usernameIndex", normalized);
 
   try {
-    await setDoc(lookupRef, { userId, username: normalized, createdAt: Date.now() });
+    await runTransaction(firebaseFirestore, async (transaction) => {
+      const existing = await transaction.get(lookupRef);
+
+      if (existing.exists()) {
+        const existingUserId = existing.data().userId;
+        if (existingUserId !== userId) {
+          throw new Error("username-already-reserved");
+        }
+
+        return;
+      }
+
+      transaction.set(lookupRef, {
+        userId,
+        username: normalized,
+        createdAt: Date.now(),
+      });
+    });
     return true;
   } catch {
     return false;
@@ -300,7 +321,6 @@ export async function getOrCreateAnonymousUser(): Promise<UserProfile> {
         isAnonymous: true,
         displayName: "Anonymous Solver",
         provider: "guest",
-        friendCode: nanoid(6).toUpperCase(),
       };
 
       await saveUserProfile(profile);
@@ -316,7 +336,6 @@ export async function getOrCreateAnonymousUser(): Promise<UserProfile> {
     isAnonymous: true,
     displayName: "Anonymous Solver",
     provider: "guest",
-    friendCode: nanoid(6).toUpperCase(),
   };
   await saveUserProfile(profile);
   return profile;

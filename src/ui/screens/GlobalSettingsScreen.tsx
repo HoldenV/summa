@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { useAppSettingsStore } from "../../state/appSettingsStore";
-import { type AccentName, useThemeStore } from "../../state/themeStore";
-import { AppChip, SectionCard } from "../components/AppPrimitives";
+import { appSettingsDefaults, useAppSettingsStore } from "../../state/appSettingsStore";
+import { gameSettingsDefaults, useGameSettingsStore } from "../../state/gameSettingsStore";
+import { themeDefaults, type AccentName, useThemeStore } from "../../state/themeStore";
+import { AppButton, AppChip, SectionCard } from "../components/AppPrimitives";
 import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
@@ -20,6 +22,7 @@ const accentOptions: ReadonlyArray<{ value: AccentName; label: string }> = [
 
 export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenProps>) {
   const palette = useThemePalette();
+  const [showResetConfirmation, setShowResetConfirmation] = useState(false);
 
   const mode = useThemeStore((state) => state.mode);
   const accent = useThemeStore((state) => state.accent);
@@ -29,15 +32,44 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
   const hapticsEnabled = useAppSettingsStore((state) => state.hapticsEnabled);
   const setHapticsEnabled = useAppSettingsStore((state) => state.setHapticsEnabled);
   const persistCurrentSettings = useAppSettingsStore((state) => state.persistCurrentSettings);
+  const resetToDefaults = useAppSettingsStore((state) => state.resetToDefaults);
+  const resetGameSettingsToDefaults = useGameSettingsStore((state) => state.resetToDefaults);
+  const autoNoteBehavior = useGameSettingsStore((state) => state.autoNoteBehavior);
+  const disableHighlighting = useGameSettingsStore((state) => state.disableHighlighting);
+  const zenMode = useGameSettingsStore((state) => state.zenMode);
+
+  const hasNonDefaultSettings =
+    mode !== themeDefaults.mode ||
+    accent !== themeDefaults.accent ||
+    hapticsEnabled !== appSettingsDefaults.hapticsEnabled ||
+    autoNoteBehavior !== gameSettingsDefaults.autoNoteBehavior ||
+    disableHighlighting !== gameSettingsDefaults.disableHighlighting ||
+    zenMode !== gameSettingsDefaults.zenMode;
 
   const onModeChange = (nextMode: "light" | "dark") => {
+    setShowResetConfirmation(false);
     setMode(nextMode);
     void persistCurrentSettings();
   };
 
   const onAccentChange = (nextAccent: AccentName) => {
+    setShowResetConfirmation(false);
     setAccent(nextAccent);
     void persistCurrentSettings();
+  };
+
+  const handleResetPress = () => {
+    triggerTapHaptic();
+    if (!showResetConfirmation) {
+      setShowResetConfirmation(true);
+      return;
+    }
+
+    setShowResetConfirmation(false);
+    void (async () => {
+      await resetToDefaults();
+      await resetGameSettingsToDefaults();
+    })();
   };
 
   return (
@@ -53,16 +85,16 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
         <SectionCard title="Theme Mode" subtitle="Light or dark interface" palette={palette}>
           <View style={styles.optionRow}>
             <AppChip
-              label="Light"
-              palette={palette}
-              active={mode === "light"}
-              onPress={() => onModeChange("light")}
-            />
-            <AppChip
               label="Dark"
               palette={palette}
               active={mode === "dark"}
               onPress={() => onModeChange("dark")}
+            />
+            <AppChip
+              label="Light"
+              palette={palette}
+              active={mode === "light"}
+              onPress={() => onModeChange("light")}
             />
           </View>
         </SectionCard>
@@ -96,6 +128,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
               palette={palette}
               active={hapticsEnabled}
               onPress={() => {
+                setShowResetConfirmation(false);
                 void setHapticsEnabled(true);
               }}
             />
@@ -104,11 +137,23 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
               palette={palette}
               active={!hapticsEnabled}
               onPress={() => {
+                setShowResetConfirmation(false);
                 void setHapticsEnabled(false);
               }}
             />
           </View>
         </SectionCard>
+
+        {hasNonDefaultSettings ? (
+          <View style={styles.actionRow}>
+            <AppButton
+              label={showResetConfirmation ? "Confirm" : "Reset All Settings"}
+              onPress={handleResetPress}
+              palette={palette}
+              kind={showResetConfirmation ? "danger" : "secondary"}
+            />
+          </View>
+        ) : null}
 
         <Pressable
           onPress={() => {
@@ -156,6 +201,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
+  },
+  actionRow: {
+    minHeight: 56,
   },
   backButton: {
     marginTop: "auto",

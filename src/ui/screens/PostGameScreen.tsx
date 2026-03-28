@@ -11,12 +11,23 @@ import { useThemePalette } from "../theme/themePalette";
 
 type BoardTab = "friends" | "global";
 
-interface PostGameScreenProps {
+interface GameReceiptScreenProps {
   onPlayAgain: () => void;
   onBackHome: () => void;
 }
 
-export function PostGameScreen({ onPlayAgain, onBackHome }: Readonly<PostGameScreenProps>) {
+function withAlphaFromHsl(color: string, alpha: number): string {
+  const regex = /^hsl\((\d+)\s+(\d+)%\s+(\d+)%\)$/i;
+  const match = regex.exec(color);
+  if (!match) {
+    return color;
+  }
+
+  const [, hue, saturation, lightness] = match;
+  return `hsla(${hue}, ${saturation}%, ${lightness}%, ${alpha})`;
+}
+
+export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameReceiptScreenProps>) {
   const [tab, setTab] = useState<BoardTab>("friends");
   const palette = useThemePalette();
 
@@ -35,22 +46,24 @@ export function PostGameScreen({ onPlayAgain, onBackHome }: Readonly<PostGameScr
 
   useEffect(() => {
     if (user && !user.isAnonymous) {
-      void refreshLeaderboards(user.id, friendIds, puzzle.size, puzzle.difficulty);
+      void refreshLeaderboards(
+        user.id,
+        friendIds,
+        puzzle.size,
+        puzzle.difficulty,
+        puzzle.dailyDate,
+      );
     }
-  }, [user, friendIds, puzzle.size, puzzle.difficulty, refreshLeaderboards]);
-
-  const pendingFriends = useMemo(
-    () => relationships.filter((friend) => friend.status === "pending"),
-    [relationships],
-  );
+  }, [user, friendIds, puzzle.size, puzzle.difficulty, puzzle.dailyDate, refreshLeaderboards]);
 
   const activeBoard = tab === "friends" ? dailyFriends : dailyGlobal;
+  const currentUserHighlight = useMemo(() => withAlphaFromHsl(palette.accentSoft, 0.38), [palette]);
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <View style={styles.content}>
         <View style={styles.header}>
-          <Text style={[styles.title, { color: palette.textPrimary }]}>Post Game</Text>
+          <Text style={[styles.title, { color: palette.textPrimary }]}>Game Receipt</Text>
           <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
             {puzzle.size}x{puzzle.size} {puzzle.difficulty}
           </Text>
@@ -80,7 +93,8 @@ export function PostGameScreen({ onPlayAgain, onBackHome }: Readonly<PostGameScr
                   {receipt.breakdown.timePenalty +
                     receipt.breakdown.hintPenalty +
                     receipt.breakdown.aidPenalty +
-                    receipt.breakdown.mistakePenalty}
+                    receipt.breakdown.mistakePenalty +
+                    receipt.breakdown.resetPenalty}
                 </Text>
               </View>
               <View style={[styles.infoRow, styles.totalRow]}>
@@ -158,7 +172,7 @@ export function PostGameScreen({ onPlayAgain, onBackHome }: Readonly<PostGameScr
                 style={[
                   styles.infoRow,
                   entry.userId === user?.id && {
-                    backgroundColor: palette.accentSoft + "30",
+                    backgroundColor: currentUserHighlight,
                     marginHorizontal: -14,
                     paddingHorizontal: 14,
                     paddingVertical: 4,
@@ -186,20 +200,6 @@ export function PostGameScreen({ onPlayAgain, onBackHome }: Readonly<PostGameScr
             </Text>
           )}
         </SectionCard>
-
-        <View
-          style={[
-            styles.pendingBlock,
-            { borderColor: palette.border, backgroundColor: palette.surface },
-          ]}
-        >
-          <Text style={[styles.pendingLabel, { color: palette.textSecondary }]}>
-            Pending Friends
-          </Text>
-          <Text style={[styles.pendingValue, { color: palette.textPrimary }]}>
-            {pendingFriends.length}
-          </Text>
-        </View>
 
         <View style={[styles.buttonRow, styles.footerRow]}>
           <AppButton label="Play Again" onPress={onPlayAgain} palette={palette} kind="primary" />
@@ -271,25 +271,6 @@ const styles = StyleSheet.create({
   },
   footerRow: {
     marginTop: "auto",
-  },
-  pendingBlock: {
-    borderWidth: 1,
-    borderRadius: 0,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  pendingLabel: {
-    fontSize: 12,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 1.1,
-  },
-  pendingValue: {
-    fontSize: 20,
-    fontWeight: "900",
   },
   emptyText: {
     fontSize: 13,

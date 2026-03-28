@@ -24,8 +24,6 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
   const zenMode = useGameSettingsStore((state) => state.zenMode);
   const setZenMode = useGameSettingsStore((state) => state.setZenMode);
 
-  const resetToDefaults = useGameSettingsStore((state) => state.resetToDefaults);
-
   const resetPuzzle = usePuzzleStore((state) => state.reset);
 
   const handleResetPuzzle = () => {
@@ -74,13 +72,13 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
 
         <SectionCard title="Actions" subtitle="Reset behavior or puzzle progress" palette={palette}>
           <View style={styles.buttonRow}>
-            <AppButton label="Reset Settings" onPress={resetToDefaults} palette={palette} />
             <AppButton label="Reset Puzzle" onPress={handleResetPuzzle} palette={palette} />
           </View>
-          <View style={styles.buttonRow}>
-            <AppButton label="Leave Game" onPress={onLeaveGame} palette={palette} kind="primary" />
-          </View>
         </SectionCard>
+
+        <View style={styles.leaveButtonRow}>
+          <AppButton label="Leave Game" onPress={onLeaveGame} palette={palette} kind="danger" />
+        </View>
 
         <Pressable
           onPress={() => {
@@ -131,8 +129,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
   },
-  backButton: {
+  leaveButtonRow: {
     marginTop: "auto",
+    minHeight: 56,
+  },
+  backButton: {
     height: 56,
     borderWidth: 1,
     borderRadius: 0,

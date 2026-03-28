@@ -3,15 +3,19 @@ import { firebaseFirestore } from "./config";
 import { firestoreCollections, friendshipDocId } from "./contracts";
 import type { FriendRelationship } from "../../domain/friends/types";
 
-export async function findUserIdByFriendCode(code: string): Promise<string | null> {
+export async function findUserIdByUsername(username: string): Promise<string | null> {
   if (!firebaseFirestore) return null;
 
-  const usersRef = collection(firebaseFirestore, firestoreCollections.users);
-  const q = query(usersRef, where("friendCode", "==", code.toUpperCase()));
-  const snapshot = await getDocs(q);
+  const normalizedUsername = username.trim().toLowerCase();
+  if (!normalizedUsername) {
+    return null;
+  }
 
-  if (snapshot.empty) return null;
-  return snapshot.docs[0].id;
+  const usernameRef = doc(firebaseFirestore, "usernameIndex", normalizedUsername);
+  const usernameSnap = await getDoc(usernameRef);
+
+  if (!usernameSnap.exists()) return null;
+  return usernameSnap.data().userId ?? null;
 }
 
 export async function createFriendship(currentUserId: string, targetUserId: string): Promise<void> {
@@ -54,6 +58,7 @@ export async function loadFriendships(userId: string): Promise<FriendRelationshi
         relationships.push({
           id: otherUserId,
           displayName: userData.displayName || "Unknown Solver",
+          username: userData.username || "",
           status: data.status || "accepted",
         });
       }

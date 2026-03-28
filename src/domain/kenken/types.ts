@@ -38,6 +38,7 @@ export interface ScoreBreakdown {
   hintPenalty: number;
   aidPenalty: number;
   mistakePenalty: number;
+  resetPenalty: number;
   total: number;
 }
 

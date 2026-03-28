@@ -68,6 +68,7 @@ export function calculateScore(
     hintPenalty,
     aidPenalty,
     mistakePenalty,
+    resetPenalty,
     total,
   };
 }

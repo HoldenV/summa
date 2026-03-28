@@ -48,6 +48,7 @@ export async function submitScore(entry: ScoreEntry): Promise<string | null> {
 export async function fetchLeaderboard(
   size: number,
   difficulty: KenKenDifficulty,
+  dailyDate: string,
   maxEntries = 20,
 ): Promise<LeaderboardEntry[]> {
   if (!firebaseFirestore) return [];
@@ -58,6 +59,7 @@ export async function fetchLeaderboard(
       scoresRef,
       where("size", "==", size),
       where("difficulty", "==", difficulty),
+      where("dailyDate", "==", dailyDate),
       orderBy("score", "desc"),
       limit(maxEntries),
     );
@@ -85,6 +87,7 @@ export async function fetchFriendLeaderboard(
   friendIds: string[],
   size: number,
   difficulty: KenKenDifficulty,
+  dailyDate: string,
   maxEntries = 20,
 ): Promise<LeaderboardEntry[]> {
   if (!firebaseFirestore) return [];
@@ -100,6 +103,7 @@ export async function fetchFriendLeaderboard(
       where("userId", "in", queryIds),
       where("size", "==", size),
       where("difficulty", "==", difficulty),
+      where("dailyDate", "==", dailyDate),
       orderBy("score", "desc"),
       limit(maxEntries),
     );

@@ -40,4 +40,20 @@ describe("score calculator", () => {
 
     expect(fast.total).toBeGreaterThan(slow.total);
   });
+
+  it("includes reset penalties in the breakdown and total", () => {
+    const score = calculateScore(
+      {
+        elapsedSeconds: 150,
+        hintsUsed: 0,
+        aidsUsed: 0,
+        mistakes: 0,
+        resetsUsed: 2,
+      },
+      "Medium",
+    );
+
+    expect(score.resetPenalty).toBe(40);
+    expect(score.total).toBe(289);
+  });
 });

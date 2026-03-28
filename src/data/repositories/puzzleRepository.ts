@@ -9,6 +9,10 @@ function utcDateKey(date = new Date()): string {
   return date.toISOString().slice(0, 10);
 }
 
+function createCustomPuzzleIdSuffix(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 function shuffledRange(size: number): number[] {
   const list = Array.from({ length: size }, (_, index) => index + 1);
 
@@ -195,9 +199,13 @@ export function generatePuzzle(
   const solution = buildLatinSolution(size);
   const cages = buildCages(solution, difficulty);
   const dateKey = dailyDate ?? utcDateKey();
+  const difficultySlug = difficulty.toLowerCase();
+  const id = dailyDate
+    ? `puzzle-${dateKey}-${size}-${difficultySlug}`
+    : `puzzle-${dateKey}-${size}-${difficultySlug}-${createCustomPuzzleIdSuffix()}`;
 
   return {
-    id: `puzzle-${dateKey}-${size}-${difficulty.toLowerCase()}`,
+    id,
     dailyDate: dateKey,
     size,
     difficulty,

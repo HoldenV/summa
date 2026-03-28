@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import type { KenKenDifficulty } from "../domain/kenken/types";
+import { reportError } from "../data/observability/errorReporter";
 import { fetchLeaderboard, fetchFriendLeaderboard } from "../data/firebase/scoreRepository";
 
 export interface LeaderboardEntry {
@@ -17,17 +18,20 @@ interface LeaderboardStoreState {
   isRefreshing: boolean;
   currentSize: number;
   currentDifficulty: KenKenDifficulty;
+  currentDailyDate: string | null;
   refreshLeaderboards: (
     userId: string,
     friendIds: string[],
     size: number,
     difficulty: KenKenDifficulty,
+    dailyDate: string,
   ) => Promise<void>;
   ensureFresh: (
     userId: string,
     friendIds: string[],
     size: number,
     difficulty: KenKenDifficulty,
+    dailyDate: string,
   ) => Promise<void>;
 }
 
@@ -38,34 +42,48 @@ export const useLeaderboardStore = create<LeaderboardStoreState>((set, get) => (
   isRefreshing: false,
   currentSize: 4,
   currentDifficulty: "Medium",
-  refreshLeaderboards: async (userId, friendIds, size, difficulty) => {
+  currentDailyDate: null,
+  refreshLeaderboards: async (userId, friendIds, size, difficulty, dailyDate) => {
     set({ isRefreshing: true });
 
-    const [global, friends] = await Promise.all([
-      fetchLeaderboard(size, difficulty),
-      friendIds.length > 0
-        ? fetchFriendLeaderboard(userId, friendIds, size, difficulty)
-        : Promise.resolve([]),
-    ]);
+    try {
+      const [global, friends] = await Promise.all([
+        fetchLeaderboard(size, difficulty, dailyDate),
+        friendIds.length > 0
+          ? fetchFriendLeaderboard(userId, friendIds, size, difficulty, dailyDate)
+          : Promise.resolve([]),
+      ]);
 
-    set({
-      dailyGlobal: global,
-      dailyFriends: friends,
-      isRefreshing: false,
-      lastRefreshedAt: Date.now(),
-      currentSize: size,
-      currentDifficulty: difficulty,
-    });
+      set({
+        dailyGlobal: global,
+        dailyFriends: friends,
+        lastRefreshedAt: Date.now(),
+        currentSize: size,
+        currentDifficulty: difficulty,
+        currentDailyDate: dailyDate,
+      });
+    } catch (error) {
+      reportError(error, { stage: "refresh-leaderboards", dailyDate, size, difficulty });
+    } finally {
+      set({ isRefreshing: false });
+    }
   },
-  ensureFresh: async (userId, friendIds, size, difficulty) => {
+  ensureFresh: async (userId, friendIds, size, difficulty, dailyDate) => {
     const state = get();
     const lastRefreshedAt = state.lastRefreshedAt ?? 0;
     const sizeChanged = state.currentSize !== size;
     const difficultyChanged = state.currentDifficulty !== difficulty;
+    const dailyDateChanged = state.currentDailyDate !== dailyDate;
     const isStale = Date.now() - lastRefreshedAt > 5 * 60 * 1000;
 
-    if (isStale || sizeChanged || difficultyChanged || state.dailyGlobal.length === 0) {
-      await state.refreshLeaderboards(userId, friendIds, size, difficulty);
+    if (
+      isStale ||
+      sizeChanged ||
+      difficultyChanged ||
+      dailyDateChanged ||
+      state.dailyGlobal.length === 0
+    ) {
+      await state.refreshLeaderboards(userId, friendIds, size, difficulty, dailyDate);
     }
   },
 }));

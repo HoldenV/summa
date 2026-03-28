@@ -274,8 +274,14 @@ const KenKenCell = memo(function KenKenCell({
 
   return (
     <Pressable
-      onPress={onPress}
-      onLongPress={onLongPress}
+      onPress={(event) => {
+        event.stopPropagation();
+        onPress();
+      }}
+      onLongPress={(event) => {
+        event.stopPropagation();
+        onLongPress();
+      }}
       delayLongPress={220}
       style={[
         styles.cell,

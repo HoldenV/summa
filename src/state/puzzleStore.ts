@@ -13,6 +13,7 @@ import { isMoveValid, validateCompletedBoard } from "../domain/kenken/validator"
 import { buildScoreReceipt } from "../domain/scoring/score";
 import { useGameSettingsStore } from "./gameSettingsStore";
 import {
+  clearSession,
   loadPendingAttempts,
   loadSession,
   savePendingAttempts,
@@ -100,6 +101,7 @@ interface PuzzleStoreState {
   resetsUsed: number;
   isRunning: boolean;
   isComplete: boolean;
+  hasInProgressGame: boolean;
   isHydrating: boolean;
   isNoteMode: boolean;
   isStrikeMode: boolean;
@@ -148,9 +150,27 @@ function buildMetrics(state: PuzzleStoreState): PuzzleAttemptMetrics {
   };
 }
 
+function isSquareGrid(grid: number[][] | undefined, size: number): grid is number[][] {
+  return Array.isArray(grid) && grid.length === size && grid.every((row) => row.length === size);
+}
+
+function isNotesGrid(notes: number[][][] | undefined, size: number): notes is number[][][] {
+  return (
+    Array.isArray(notes) &&
+    notes.length === size &&
+    notes.every(
+      (row) =>
+        Array.isArray(row) && row.length === size && row.every((cell) => Array.isArray(cell)),
+    )
+  );
+}
+
 function persistSessionState(state: PuzzleStoreState): void {
   void saveSession({
+    puzzle: state.puzzle,
     grid: state.grid,
+    notes: state.notes,
+    struckNotes: state.struckNotes,
     elapsedSeconds: state.elapsedSeconds,
     hintsUsed: state.hintsUsed,
     aidsUsed: state.aidsUsed,
@@ -192,6 +212,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
   resetsUsed: 0,
   isRunning: true,
   isComplete: false,
+  hasInProgressGame: false,
   isHydrating: false,
   isNoteMode: false,
   isStrikeMode: false,
@@ -216,19 +237,25 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       loadSyncMeta(),
     ]);
 
-    const hydratedGrid =
-      savedSession?.grid && savedSession.grid.length === puzzle.size
-        ? savedSession.grid
-        : createEmptyGrid(puzzle.size);
-    const autoNotes = useGameSettingsStore.getState().autoNoteBehavior
-      ? buildAutoNotes(puzzle, hydratedGrid)
-      : createEmptyNotes(puzzle.size);
+    const restoredPuzzle = savedSession?.puzzle ?? puzzle;
+    const hydratedGrid = isSquareGrid(savedSession?.grid, restoredPuzzle.size)
+      ? savedSession.grid
+      : createEmptyGrid(restoredPuzzle.size);
+    const autoNotesEnabled = useGameSettingsStore.getState().autoNoteBehavior;
+    const restoredNotes = autoNotesEnabled
+      ? buildAutoNotes(restoredPuzzle, hydratedGrid)
+      : isNotesGrid(savedSession?.notes, restoredPuzzle.size)
+        ? cloneNotesGrid(savedSession.notes)
+        : createEmptyNotes(restoredPuzzle.size);
+    const restoredStruckNotes = isNotesGrid(savedSession?.struckNotes, restoredPuzzle.size)
+      ? normalizeStruckNotes(restoredNotes, savedSession.struckNotes)
+      : createEmptyNotes(restoredPuzzle.size);
 
     set({
-      puzzle,
+      puzzle: restoredPuzzle,
       grid: hydratedGrid,
-      notes: autoNotes,
-      struckNotes: createEmptyNotes(puzzle.size),
+      notes: restoredNotes,
+      struckNotes: restoredStruckNotes,
       elapsedSeconds: savedSession?.elapsedSeconds ?? 0,
       hintsUsed: savedSession?.hintsUsed ?? 0,
       aidsUsed: savedSession?.aidsUsed ?? 0,
@@ -236,6 +263,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       resetsUsed: savedSession?.resetsUsed ?? 0,
       isNoteMode: false,
       isStrikeMode: false,
+      hasInProgressGame: savedSession != null,
       pendingAttempts,
       syncStatus: pendingAttempts.length > 0 ? "pending" : "synced",
       lastSyncedAt: syncMeta?.lastSyncedAt ?? null,
@@ -268,6 +296,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       resetsUsed: 0,
       isRunning: true,
       isComplete: false,
+      hasInProgressGame: true,
       isNoteMode: false,
       isStrikeMode: false,
       lastReceipt: null,
@@ -363,6 +392,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     }
 
     set({ notes, struckNotes, undoStack });
+    persistSessionState(get());
   },
 
   toggleCellStruckNote: (row, col, value) => {
@@ -387,6 +417,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     }
 
     set({ notes, struckNotes, undoStack });
+    persistSessionState(get());
   },
 
   setNoteMode: (enabled) => {
@@ -491,7 +522,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
 
     const attempt: ClientAttempt = {
       id: nanoid(10),
-      idempotencyKey: `${state.currentUserId}__${state.puzzle.dailyDate}`,
+      idempotencyKey: `${state.currentUserId}__${state.puzzle.id}`,
       userId: state.currentUserId,
       puzzleId: state.puzzle.id,
       dailyDate: state.puzzle.dailyDate,
@@ -510,8 +541,10 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       set({
         isComplete: true,
         isRunning: false,
+        hasInProgressGame: false,
         lastReceipt: receipt,
       });
+      void clearSession();
       return true;
     }
 
@@ -520,11 +553,13 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     set({
       isComplete: true,
       isRunning: false,
+      hasInProgressGame: false,
       lastReceipt: receipt,
       pendingAttempts: updatedPending,
       syncStatus: "pending",
       lastSyncError: null,
     });
+    void clearSession();
 
     // Submit score to Firestore leaderboard
     const user = useUserStore.getState().user;
@@ -618,6 +653,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       resetsUsed: state.resetsUsed + 1,
       isRunning: true,
       isComplete: false,
+      hasInProgressGame: true,
       isNoteMode: false,
       isStrikeMode: false,
       lastReceipt: null,

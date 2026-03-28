@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useFriendStore } from "../../state/friendStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
 import { AppButton } from "../components/AppPrimitives";
@@ -27,8 +28,8 @@ function formatDuration(totalSeconds: number): string {
 export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps>) {
   const palette = useThemePalette();
 
-  const user = useUserStore((state) => state.user);
   const signOut = useUserStore((state) => state.signOut);
+  const clearFriends = useFriendStore((state) => state.clearFriends);
   const receipt = usePuzzleStore((state) => state.lastReceipt);
   const elapsedSeconds = usePuzzleStore((state) => state.elapsedSeconds);
   const hintsUsed = usePuzzleStore((state) => state.hintsUsed);
@@ -41,16 +42,6 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
       <View style={styles.content}>
         <View style={styles.header}>
           <Text style={[styles.title, { color: palette.textPrimary }]}>Account</Text>
-          {user?.username ? (
-            <Text style={[styles.subtitle, { color: palette.textPrimary }]}>@{user.username}</Text>
-          ) : null}
-          <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-            {user?.displayName ?? "Player"}
-          </Text>
-          <Text style={[styles.friendCodeText, { color: palette.accentSoft }]}>
-            FRIEND CODE:{" "}
-            <Text style={{ color: palette.accentStrong }}>{user?.friendCode ?? "..."}</Text>
-          </Text>
         </View>
 
         <View
@@ -131,6 +122,7 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
             onPress={async () => {
               triggerTapHaptic();
               await signOut();
+              clearFriends();
               onSignOut();
             }}
             palette={palette}
@@ -174,17 +166,6 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0.8,
     lineHeight: 56,
-  },
-  subtitle: {
-    fontSize: 20,
-    fontWeight: "600",
-    lineHeight: 24,
-  },
-  friendCodeText: {
-    fontSize: 14,
-    fontWeight: "800",
-    letterSpacing: 1.1,
-    textTransform: "uppercase",
   },
   panel: {
     borderWidth: 1,

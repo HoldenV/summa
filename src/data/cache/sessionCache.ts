@@ -1,11 +1,15 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import type { ClientAttempt } from "../../domain/attempt/types";
+import type { KenKenPuzzleDefinition } from "../../domain/kenken/types";
 import { reportError } from "../observability/errorReporter";
 import { storageKeys } from "./storageKeys";
 
 export interface PersistedPuzzleSession {
+  puzzle?: KenKenPuzzleDefinition;
   grid: number[][];
+  notes?: number[][][];
+  struckNotes?: number[][][];
   elapsedSeconds: number;
   hintsUsed: number;
   aidsUsed: number;
@@ -30,6 +34,10 @@ export async function loadSession(): Promise<PersistedPuzzleSession | null> {
     await AsyncStorage.removeItem(storageKeys.currentSession);
     return null;
   }
+}
+
+export async function clearSession(): Promise<void> {
+  await AsyncStorage.removeItem(storageKeys.currentSession);
 }
 
 export async function savePendingAttempts(attempts: ClientAttempt[]): Promise<void> {

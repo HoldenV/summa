@@ -1,16 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { isUsernameAvailable } from "../../data/firebase/authRepository";
 import { useUserStore } from "../../state/userStore";
 import { AppButton } from "../components/AppPrimitives";
+import { KeyboardDoneAccessory } from "../components/KeyboardDoneAccessory";
 import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
 interface AccountSetupScreenProps {
   onComplete: () => void;
 }
+
+const keyboardAccessoryId = "username-done";
 
 function isValidUsername(username: string): boolean {
   return /^[a-zA-Z0-9_]{3,20}$/.test(username);
@@ -118,69 +130,84 @@ export function AccountSetupScreen({ onComplete }: Readonly<AccountSetupScreenPr
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]}>
-      <View style={styles.content}>
-        <View style={styles.hero}>
-          <Text style={[styles.title, { color: palette.textPrimary }]}>Welcome</Text>
-          <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-            Choose a username to get started
-          </Text>
-        </View>
-
-        <View style={styles.inputSection}>
-          <View
-            style={[
-              styles.inputPanel,
-              { borderColor: palette.border, backgroundColor: palette.surface },
-            ]}
-          >
-            <Text style={[styles.inputLabel, { color: palette.textSecondary }]}>USERNAME</Text>
-            <TextInput
-              style={[
-                styles.input,
-                {
-                  borderColor: palette.border,
-                  backgroundColor: palette.background,
-                  color: palette.textPrimary,
-                },
-              ]}
-              placeholder="enter username"
-              placeholderTextColor={palette.textSecondary}
-              value={usernameInput}
-              onChangeText={(text) => setUsernameInput(text.toLowerCase())}
-              maxLength={20}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoFocus
-            />
-            <View style={styles.statusRow}>
-              {statusText ? (
-                <Text style={[styles.statusText, { color: statusColor }]}>{statusText}</Text>
-              ) : null}
-              {isChecking ? <ActivityIndicator size="small" color={palette.textSecondary} /> : null}
-            </View>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={styles.keyboardView}
+      >
+        <View style={styles.content}>
+          <View style={styles.hero}>
+            <Text style={[styles.title, { color: palette.textPrimary }]}>Welcome</Text>
+            <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
+              Choose a username to get started
+            </Text>
           </View>
 
-          {error ? (
-            <Text style={[styles.errorText, { color: palette.danger }]}>{error}</Text>
-          ) : null}
-        </View>
+          <View style={styles.inputSection}>
+            <View
+              style={[
+                styles.inputPanel,
+                { borderColor: palette.border, backgroundColor: palette.surface },
+              ]}
+            >
+              <Text style={[styles.inputLabel, { color: palette.textSecondary }]}>USERNAME</Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    borderColor: palette.border,
+                    backgroundColor: palette.background,
+                    color: palette.textPrimary,
+                  },
+                ]}
+                placeholder="enter username"
+                placeholderTextColor={palette.textSecondary}
+                value={usernameInput}
+                onChangeText={(text) => setUsernameInput(text.toLowerCase())}
+                maxLength={20}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoFocus
+                returnKeyType="done"
+                blurOnSubmit
+                onSubmitEditing={() => Keyboard.dismiss()}
+                inputAccessoryViewID={Platform.OS === "ios" ? keyboardAccessoryId : undefined}
+              />
+              <View style={styles.statusRow}>
+                {statusText ? (
+                  <Text style={[styles.statusText, { color: statusColor }]}>{statusText}</Text>
+                ) : null}
+                {isChecking ? (
+                  <ActivityIndicator size="small" color={palette.textSecondary} />
+                ) : null}
+              </View>
+            </View>
 
-        <View style={styles.footer}>
-          <AppButton
-            label={isSubmitting ? "Setting up..." : "Continue"}
-            onPress={handleSubmit}
-            palette={palette}
-            kind="primary"
-            disabled={!canSubmit}
-          />
+            {error ? (
+              <Text style={[styles.errorText, { color: palette.danger }]}>{error}</Text>
+            ) : null}
+          </View>
+
+          <View style={styles.footer}>
+            <AppButton
+              label={isSubmitting ? "Setting up..." : "Continue"}
+              onPress={handleSubmit}
+              palette={palette}
+              kind="primary"
+              disabled={!canSubmit}
+            />
+          </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
+      <KeyboardDoneAccessory nativeId={keyboardAccessoryId} palette={palette} />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: {
+    flex: 1,
+  },
+  keyboardView: {
     flex: 1,
   },
   content: {

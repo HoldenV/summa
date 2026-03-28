@@ -1,6 +1,9 @@
 import { create } from "zustand";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { storageKeys } from "../data/cache/storageKeys";
+import { reportError } from "../data/observability/errorReporter";
+
 interface GameSettingsStoreState {
   autoNoteBehavior: boolean;
   disableHighlighting: boolean;
@@ -12,51 +15,70 @@ interface GameSettingsStoreState {
   hydrate: () => Promise<void>;
 }
 
-const defaults = {
+interface PersistedGameSettings {
+  autoNoteBehavior: boolean;
+  disableHighlighting: boolean;
+  zenMode: boolean;
+}
+
+export const gameSettingsDefaults: PersistedGameSettings = {
   autoNoteBehavior: false,
-  disableHighlighting: false,
-  zenMode: false,
-} as const;
+  disableHighlighting: true,
+  zenMode: true,
+};
+
+async function persistGameSettings(settings: PersistedGameSettings): Promise<void> {
+  try {
+    await AsyncStorage.setItem(storageKeys.gameSettings, JSON.stringify(settings));
+  } catch (error) {
+    reportError(error, { stage: "persist-game-settings" });
+  }
+}
 
 export const useGameSettingsStore = create<GameSettingsStoreState>((set, get) => ({
-  ...defaults,
+  ...gameSettingsDefaults,
   setAutoNoteBehavior: (value) => {
     set({ autoNoteBehavior: value });
-    AsyncStorage.setItem("gameSettings", JSON.stringify(get())).catch((e) =>
-      console.error("GAME SETTINGS STORAGE ERROR:", e),
-    );
+    void persistGameSettings({
+      autoNoteBehavior: value,
+      disableHighlighting: get().disableHighlighting,
+      zenMode: get().zenMode,
+    });
   },
   setDisableHighlighting: (value) => {
     set({ disableHighlighting: value });
-    AsyncStorage.setItem("gameSettings", JSON.stringify(get())).catch((e) =>
-      console.error("GAME SETTINGS STORAGE ERROR:", e),
-    );
+    void persistGameSettings({
+      autoNoteBehavior: get().autoNoteBehavior,
+      disableHighlighting: value,
+      zenMode: get().zenMode,
+    });
   },
   setZenMode: (value) => {
     set({ zenMode: value });
-    AsyncStorage.setItem("gameSettings", JSON.stringify(get())).catch((e) =>
-      console.error("GAME SETTINGS STORAGE ERROR:", e),
-    );
+    void persistGameSettings({
+      autoNoteBehavior: get().autoNoteBehavior,
+      disableHighlighting: get().disableHighlighting,
+      zenMode: value,
+    });
   },
   resetToDefaults: () => {
-    set(defaults);
-    AsyncStorage.setItem("gameSettings", JSON.stringify(defaults)).catch((e) =>
-      console.error("GAME SETTINGS STORAGE ERROR:", e),
-    );
+    set(gameSettingsDefaults);
+    void persistGameSettings(gameSettingsDefaults);
   },
   hydrate: async () => {
     try {
-      const raw = await AsyncStorage.getItem("gameSettings");
+      const raw = await AsyncStorage.getItem(storageKeys.gameSettings);
       if (raw) {
-        const parsed = JSON.parse(raw);
+        const parsed = JSON.parse(raw) as Partial<PersistedGameSettings>;
         set({
-          autoNoteBehavior: parsed.autoNoteBehavior ?? defaults.autoNoteBehavior,
-          disableHighlighting: parsed.disableHighlighting ?? defaults.disableHighlighting,
-          zenMode: parsed.zenMode ?? defaults.zenMode,
+          autoNoteBehavior: parsed.autoNoteBehavior ?? gameSettingsDefaults.autoNoteBehavior,
+          disableHighlighting:
+            parsed.disableHighlighting ?? gameSettingsDefaults.disableHighlighting,
+          zenMode: parsed.zenMode ?? gameSettingsDefaults.zenMode,
         });
       }
-    } catch (e) {
-      console.error("GAME SETTINGS HYDRATION ERROR:", e);
+    } catch (error) {
+      reportError(error, { stage: "hydrate-game-settings" });
     }
   },
 }));

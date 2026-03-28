@@ -55,12 +55,14 @@ export function SettingsSyncPanel({ palette }: Readonly<SettingsSyncPanelProps>)
         </Text>
       </View>
 
-      <AppButton
-        label={isSyncing ? "Syncing..." : "Sync Now"}
-        onPress={runSync}
-        palette={palette}
-        disabled={isSyncing}
-      />
+      <View style={styles.buttonRow}>
+        <AppButton
+          label={isSyncing ? "Syncing..." : "Sync Now"}
+          onPress={runSync}
+          palette={palette}
+          disabled={isSyncing}
+        />
+      </View>
     </SectionCard>
   );
 }
@@ -82,5 +84,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "800",
     textTransform: "uppercase",
+  },
+  buttonRow: {
+    minHeight: 56,
   },
 });

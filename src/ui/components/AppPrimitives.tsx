@@ -156,6 +156,7 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 0,
     borderWidth: 1,
+    minHeight: 54,
     paddingVertical: 14,
     paddingHorizontal: 10,
     alignItems: "center",

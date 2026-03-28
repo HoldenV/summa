@@ -2,7 +2,7 @@ import { create } from "zustand";
 import {
   loadFriendships,
   createFriendship,
-  findUserIdByFriendCode,
+  findUserIdByUsername,
 } from "../data/firebase/friendRepository";
 import type { FriendRelationship } from "../domain/friends/types";
 import { reportError } from "../data/observability/errorReporter";
@@ -12,9 +12,10 @@ interface FriendStoreState {
   isLoading: boolean;
   error: string | null;
   syncFriends: (userId: string) => Promise<void>;
-  addFriendByCode: (
+  clearFriends: () => void;
+  addFriendByUsername: (
     myUserId: string,
-    code: string,
+    username: string,
   ) => Promise<{ success: boolean; message: string }>;
   acceptFriend: (id: string) => void;
 }
@@ -33,13 +34,16 @@ export const useFriendStore = create<FriendStoreState>((set) => ({
       set({ error: "Failed to load friends.", isLoading: false });
     }
   },
-  addFriendByCode: async (myUserId: string, code: string) => {
+  clearFriends: () => {
+    set({ relationships: [], error: null, isLoading: false });
+  },
+  addFriendByUsername: async (myUserId: string, username: string) => {
     set({ isLoading: true, error: null });
     try {
-      const targetUserId = await findUserIdByFriendCode(code);
+      const targetUserId = await findUserIdByUsername(username);
       if (!targetUserId) {
         set({ isLoading: false });
-        return { success: false, message: "Friend code not found." };
+        return { success: false, message: "Username not found." };
       }
 
       if (targetUserId === myUserId) {
@@ -52,7 +56,7 @@ export const useFriendStore = create<FriendStoreState>((set) => ({
       set({ relationships: friendships, isLoading: false });
       return { success: true, message: "Friend added!" };
     } catch (error) {
-      reportError(error, { stage: "add-friend-by-code" });
+      reportError(error, { stage: "add-friend-by-username" });
       set({ error: "Failed to add friend.", isLoading: false });
       return { success: false, message: "An unexpected error occurred." };
     }

@@ -1,11 +1,22 @@
-import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useState } from "react";
+import {
+  Alert,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useUserStore } from "../../state/userStore";
 import { useFriendStore } from "../../state/friendStore";
 import type { FriendRelationship } from "../../domain/friends/types";
 import { AppButton } from "../components/AppPrimitives";
+import { KeyboardDoneAccessory } from "../components/KeyboardDoneAccessory";
 import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
@@ -13,26 +24,39 @@ interface FriendsScreenProps {
   onBack: () => void;
 }
 
+const keyboardAccessoryId = "friend-username-done";
+
+function isValidUsername(username: string): boolean {
+  return /^[a-zA-Z0-9_]{3,20}$/.test(username);
+}
+
 export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
   const palette = useThemePalette();
 
   const user = useUserStore((state) => state.user);
   const relationships = useFriendStore((state) => state.relationships);
-  const addFriendByCode = useFriendStore((state) => state.addFriendByCode);
+  const addFriendByUsername = useFriendStore((state) => state.addFriendByUsername);
   const isLoading = useFriendStore((state) => state.isLoading);
+  const syncFriends = useFriendStore((state) => state.syncFriends);
 
-  const [friendCodeInput, setFriendCodeInput] = useState("");
+  const [friendUsernameInput, setFriendUsernameInput] = useState("");
+
+  useEffect(() => {
+    if (user && !user.isAnonymous) {
+      void syncFriends(user.id);
+    }
+  }, [user, syncFriends]);
 
   const handleAddFriend = async () => {
     if (!user) return;
 
-    const code = friendCodeInput.trim().toUpperCase();
-    if (code.length === 6) {
+    const username = friendUsernameInput.trim().toLowerCase();
+    if (isValidUsername(username)) {
       triggerTapHaptic();
-      const result = await addFriendByCode(user.id, code);
+      const result = await addFriendByUsername(user.id, username);
 
       if (result.success) {
-        setFriendCodeInput("");
+        setFriendUsernameInput("");
         Alert.alert("Success", result.message);
       } else {
         Alert.alert("Error", result.message);
@@ -42,105 +66,124 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]}>
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <Text style={[styles.title, { color: palette.textPrimary }]}>Friends</Text>
-          <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-            CODE <Text style={{ color: palette.accentStrong }}>{user?.friendCode ?? "..."}</Text>
-          </Text>
-        </View>
-
-        <View
-          style={[
-            styles.authPanel,
-            { borderColor: palette.border, backgroundColor: palette.surface },
-          ]}
-        >
-          <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>Add a Friend</Text>
-          <View style={styles.providerRow}>
-            <TextInput
-              style={[
-                styles.codeInput,
-                {
-                  borderColor: palette.border,
-                  backgroundColor: palette.background,
-                  color: palette.textPrimary,
-                },
-              ]}
-              placeholder="ENTER 6 DIGIT CODE"
-              placeholderTextColor={palette.textSecondary}
-              value={friendCodeInput}
-              onChangeText={(text) => setFriendCodeInput(text.toUpperCase())}
-              maxLength={6}
-              autoCapitalize="characters"
-              autoCorrect={false}
-            />
-            <AppButton
-              label={isLoading ? "..." : "Add"}
-              onPress={handleAddFriend}
-              palette={palette}
-              disabled={friendCodeInput.trim().length !== 6 || isLoading}
-            />
-          </View>
-        </View>
-
-        <View
-          style={[styles.panel, { borderColor: palette.border, backgroundColor: palette.surface }]}
-        >
-          {relationships.length > 0 ? (
-            relationships.map((friend: FriendRelationship) => (
-              <View
-                key={friend.id}
-                style={[styles.friendRow, { borderBottomColor: palette.border }]}
-              >
-                <View style={styles.friendTextBlock}>
-                  <Text style={[styles.friendName, { color: palette.textPrimary }]}>
-                    {friend.displayName}
-                  </Text>
-                  <Text style={[styles.friendMeta, { color: palette.textSecondary }]}>
-                    {friend.status.toUpperCase()}
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.dot,
-                    {
-                      backgroundColor:
-                        friend.status === "accepted" ? palette.success : palette.textSecondary,
-                    },
-                  ]}
-                />
-              </View>
-            ))
-          ) : (
-            <View style={{ paddingVertical: 20, alignItems: "center" }}>
-              <Text style={{ color: palette.textSecondary, fontSize: 13, fontWeight: "600" }}>
-                NO FRIENDS YET
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={styles.keyboardView}
+      >
+        <View style={styles.content}>
+          <View style={styles.header}>
+            <Text style={[styles.title, { color: palette.textPrimary }]}>Friends</Text>
+            {user?.username ? (
+              <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
+                Add friends by username. Share{" "}
+                <Text style={{ color: palette.accentStrong }}>@{user.username}</Text>
               </Text>
-            </View>
-          )}
-        </View>
+            ) : null}
+          </View>
 
-        <Pressable
-          onPress={() => {
-            triggerTapHaptic();
-            onBack();
-          }}
-          style={[
-            styles.backButton,
-            { borderColor: palette.border, backgroundColor: palette.surface },
-          ]}
-        >
-          <Text style={[styles.backIcon, { color: palette.textPrimary }]}>{"<"}</Text>
-          <Text style={[styles.backLabel, { color: palette.textPrimary }]}>Back</Text>
-        </Pressable>
-      </View>
+          <View
+            style={[
+              styles.authPanel,
+              { borderColor: palette.border, backgroundColor: palette.surface },
+            ]}
+          >
+            <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>Add a Friend</Text>
+            <View style={styles.providerRow}>
+              <TextInput
+                style={[
+                  styles.usernameInput,
+                  {
+                    borderColor: palette.border,
+                    backgroundColor: palette.background,
+                    color: palette.textPrimary,
+                  },
+                ]}
+                placeholder="ENTER USERNAME"
+                placeholderTextColor={palette.textSecondary}
+                value={friendUsernameInput}
+                onChangeText={(text) => setFriendUsernameInput(text.toLowerCase())}
+                maxLength={20}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="done"
+                blurOnSubmit
+                onSubmitEditing={() => Keyboard.dismiss()}
+                inputAccessoryViewID={Platform.OS === "ios" ? keyboardAccessoryId : undefined}
+              />
+              <AppButton
+                label={isLoading ? "..." : "Add"}
+                onPress={handleAddFriend}
+                palette={palette}
+                disabled={!isValidUsername(friendUsernameInput.trim()) || isLoading}
+              />
+            </View>
+          </View>
+
+          <View
+            style={[
+              styles.panel,
+              { borderColor: palette.border, backgroundColor: palette.surface },
+            ]}
+          >
+            {relationships.length > 0 ? (
+              relationships.map((friend: FriendRelationship) => (
+                <View
+                  key={friend.id}
+                  style={[styles.friendRow, { borderBottomColor: palette.border }]}
+                >
+                  <View style={styles.friendTextBlock}>
+                    <Text style={[styles.friendName, { color: palette.textPrimary }]}>
+                      {friend.displayName}
+                    </Text>
+                    <Text style={[styles.friendMeta, { color: palette.textSecondary }]}>
+                      @{friend.username || "unknown"}
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.dot,
+                      {
+                        backgroundColor:
+                          friend.status === "accepted" ? palette.success : palette.textSecondary,
+                      },
+                    ]}
+                  />
+                </View>
+              ))
+            ) : (
+              <View style={{ paddingVertical: 20, alignItems: "center" }}>
+                <Text style={{ color: palette.textSecondary, fontSize: 13, fontWeight: "600" }}>
+                  NO FRIENDS YET
+                </Text>
+              </View>
+            )}
+          </View>
+
+          <Pressable
+            onPress={() => {
+              triggerTapHaptic();
+              onBack();
+            }}
+            style={[
+              styles.backButton,
+              { borderColor: palette.border, backgroundColor: palette.surface },
+            ]}
+          >
+            <Text style={[styles.backIcon, { color: palette.textPrimary }]}>{"<"}</Text>
+            <Text style={[styles.backLabel, { color: palette.textPrimary }]}>Back</Text>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+      <KeyboardDoneAccessory nativeId={keyboardAccessoryId} palette={palette} />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: {
+    flex: 1,
+  },
+  keyboardView: {
     flex: 1,
   },
   content: {
@@ -187,7 +230,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
   },
-  codeInput: {
+  usernameInput: {
     flex: 1,
     borderWidth: 1,
     borderRadius: 0,
