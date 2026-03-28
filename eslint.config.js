@@ -12,6 +12,8 @@ module.exports = [
       "workers/**",
       "firebase/**",
       "assets/**",
+      "src/dataconnect-generated/**",
+      "dataconnect/**",
     ],
   },
   js.configs.recommended,

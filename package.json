@@ -21,9 +21,11 @@
     "deps:outdated": "npm outdated",
     "clean:build": "node ./scripts/clean-install.mjs",
     "sonar": "node ./scripts/run-sonar.mjs",
-    "verify": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run deps:deprecated && npm run audit && npm run sonar"
+    "verify": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run deps:deprecated && npm run audit && npm run sonar",
+    "verify:fix": "npm run format && npm run lint:fix && npm audit fix"
   },
   "dependencies": {
+    "@dataconnect/generated": "file:src/dataconnect-generated",
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "54.0.33",
     "expo-haptics": "~15.0.8",
