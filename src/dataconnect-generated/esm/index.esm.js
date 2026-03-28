@@ -1,10 +1,11 @@
-import { queryRef, executeQuery, validateArgsWithOptions, mutationRef, executeMutation, validateArgs } from 'firebase/data-connect';
+import { queryRef, executeQuery, mutationRef, executeMutation, validateArgs } from 'firebase/data-connect';
 
 export const connectorConfig = {
   connector: 'example',
   service: 'summa',
   location: 'us-east4'
 };
+
 export const createMovieRef = (dcOrVars, vars) => {
   const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();
@@ -13,8 +14,7 @@ export const createMovieRef = (dcOrVars, vars) => {
 createMovieRef.operationName = 'CreateMovie';
 
 export function createMovie(dcOrVars, vars) {
-  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
-  return executeMutation(createMovieRef(dcInstance, inputVars));
+  return executeMutation(createMovieRef(dcOrVars, vars));
 }
 
 export const upsertUserRef = (dcOrVars, vars) => {
@@ -25,8 +25,7 @@ export const upsertUserRef = (dcOrVars, vars) => {
 upsertUserRef.operationName = 'UpsertUser';
 
 export function upsertUser(dcOrVars, vars) {
-  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
-  return executeMutation(upsertUserRef(dcInstance, inputVars));
+  return executeMutation(upsertUserRef(dcOrVars, vars));
 }
 
 export const addReviewRef = (dcOrVars, vars) => {
@@ -37,8 +36,7 @@ export const addReviewRef = (dcOrVars, vars) => {
 addReviewRef.operationName = 'AddReview';
 
 export function addReview(dcOrVars, vars) {
-  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
-  return executeMutation(addReviewRef(dcInstance, inputVars));
+  return executeMutation(addReviewRef(dcOrVars, vars));
 }
 
 export const deleteReviewRef = (dcOrVars, vars) => {
@@ -49,8 +47,7 @@ export const deleteReviewRef = (dcOrVars, vars) => {
 deleteReviewRef.operationName = 'DeleteReview';
 
 export function deleteReview(dcOrVars, vars) {
-  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
-  return executeMutation(deleteReviewRef(dcInstance, inputVars));
+  return executeMutation(deleteReviewRef(dcOrVars, vars));
 }
 
 export const listMoviesRef = (dc) => {
@@ -60,10 +57,8 @@ export const listMoviesRef = (dc) => {
 }
 listMoviesRef.operationName = 'ListMovies';
 
-export function listMovies(dcOrOptions, options) {
-  
-  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
-  return executeQuery(listMoviesRef(dcInstance, inputVars), inputOpts && inputOpts.fetchPolicy);
+export function listMovies(dc) {
+  return executeQuery(listMoviesRef(dc));
 }
 
 export const listUsersRef = (dc) => {
@@ -73,10 +68,8 @@ export const listUsersRef = (dc) => {
 }
 listUsersRef.operationName = 'ListUsers';
 
-export function listUsers(dcOrOptions, options) {
-  
-  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
-  return executeQuery(listUsersRef(dcInstance, inputVars), inputOpts && inputOpts.fetchPolicy);
+export function listUsers(dc) {
+  return executeQuery(listUsersRef(dc));
 }
 
 export const listUserReviewsRef = (dc) => {
@@ -86,10 +79,8 @@ export const listUserReviewsRef = (dc) => {
 }
 listUserReviewsRef.operationName = 'ListUserReviews';
 
-export function listUserReviews(dcOrOptions, options) {
-  
-  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
-  return executeQuery(listUserReviewsRef(dcInstance, inputVars), inputOpts && inputOpts.fetchPolicy);
+export function listUserReviews(dc) {
+  return executeQuery(listUserReviewsRef(dc));
 }
 
 export const getMovieByIdRef = (dcOrVars, vars) => {
@@ -99,10 +90,8 @@ export const getMovieByIdRef = (dcOrVars, vars) => {
 }
 getMovieByIdRef.operationName = 'GetMovieById';
 
-export function getMovieById(dcOrVars, varsOrOptions, options) {
-  
-  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, true);
-  return executeQuery(getMovieByIdRef(dcInstance, inputVars), inputOpts && inputOpts.fetchPolicy);
+export function getMovieById(dcOrVars, vars) {
+  return executeQuery(getMovieByIdRef(dcOrVars, vars));
 }
 
 export const searchMovieRef = (dcOrVars, vars) => {
@@ -112,9 +101,7 @@ export const searchMovieRef = (dcOrVars, vars) => {
 }
 searchMovieRef.operationName = 'SearchMovie';
 
-export function searchMovie(dcOrVars, varsOrOptions, options) {
-  
-  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, false);
-  return executeQuery(searchMovieRef(dcInstance, inputVars), inputOpts && inputOpts.fetchPolicy);
+export function searchMovie(dcOrVars, vars) {
+  return executeQuery(searchMovieRef(dcOrVars, vars));
 }
 
