@@ -5,6 +5,7 @@ import { nanoid } from "nanoid/non-secure";
 import { storageKeys } from "../cache/storageKeys";
 import { reportError } from "../observability/errorReporter";
 import { firebaseAuth } from "./config";
+import { syncProfileToFirestore } from "./friendRepository";
 
 export type AuthProvider = "guest" | "google" | "apple";
 
@@ -13,20 +14,33 @@ export interface UserProfile {
   isAnonymous: boolean;
   displayName: string;
   provider: AuthProvider;
+  friendCode: string;
 }
 
 async function saveUserProfile(profile: UserProfile): Promise<void> {
   await AsyncStorage.setItem(storageKeys.userProfile, JSON.stringify(profile));
 }
 
-async function loadUserProfile(): Promise<UserProfile | null> {
+export async function clearUserProfile(): Promise<void> {
+  await AsyncStorage.removeItem(storageKeys.userProfile);
+}
+
+export async function loadUserProfile(): Promise<UserProfile | null> {
   const raw = await AsyncStorage.getItem(storageKeys.userProfile);
   if (!raw) {
     return null;
   }
 
   try {
-    return JSON.parse(raw) as UserProfile;
+    const profile = JSON.parse(raw) as UserProfile;
+    if (!profile.friendCode) {
+      profile.friendCode = nanoid(6).toUpperCase();
+      await saveUserProfile(profile);
+    }
+    if (profile) {
+      await syncProfileToFirestore(profile);
+    }
+    return profile;
   } catch (error) {
     reportError(error, { stage: "load-user-profile" });
     await AsyncStorage.removeItem(storageKeys.userProfile);
@@ -35,12 +49,14 @@ async function loadUserProfile(): Promise<UserProfile | null> {
 }
 
 function buildLocalProfile(provider: AuthProvider): UserProfile {
+  const friendCode = nanoid(6).toUpperCase();
   if (provider === "google") {
     return {
       id: `google-${nanoid(10)}`,
       isAnonymous: false,
       displayName: "Google Solver",
       provider,
+      friendCode,
     };
   }
 
@@ -50,6 +66,7 @@ function buildLocalProfile(provider: AuthProvider): UserProfile {
       isAnonymous: false,
       displayName: "Apple Solver",
       provider,
+      friendCode,
     };
   }
 
@@ -58,6 +75,7 @@ function buildLocalProfile(provider: AuthProvider): UserProfile {
     isAnonymous: true,
     displayName: "Anonymous Solver",
     provider,
+    friendCode,
   };
 }
 
@@ -70,8 +88,10 @@ export async function signInWithProvider(provider: AuthProvider): Promise<UserPr
         isAnonymous: true,
         displayName: "Anonymous Solver",
         provider,
+        friendCode: nanoid(6).toUpperCase(),
       };
       await saveUserProfile(profile);
+      await syncProfileToFirestore(profile);
       return profile;
     } catch (error) {
       reportError(error, { stage: "sign-in-anonymous" });
@@ -97,9 +117,11 @@ export async function getOrCreateAnonymousUser(): Promise<UserProfile> {
         isAnonymous: true,
         displayName: "Anonymous Solver",
         provider: "guest",
+        friendCode: nanoid(6).toUpperCase(),
       };
 
       await saveUserProfile(profile);
+      await syncProfileToFirestore(profile);
       return profile;
     } catch (error) {
       reportError(error, { stage: "bootstrap-anonymous-auth" });
@@ -108,5 +130,6 @@ export async function getOrCreateAnonymousUser(): Promise<UserProfile> {
 
   const profile = buildLocalProfile("guest");
   await saveUserProfile(profile);
+  await syncProfileToFirestore(profile);
   return profile;
 }

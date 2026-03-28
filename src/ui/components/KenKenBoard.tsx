@@ -18,7 +18,10 @@ interface KenKenBoardProps {
   onSelectCell: (row: number, col: number) => void;
   onLongPressCell: (row: number, col: number) => void;
   showCageLabels?: boolean;
+  disableHighlighting?: boolean;
   palette: ThemePalette;
+  activeNumpadValue?: number;
+  errorMap?: Record<string, boolean>;
 }
 
 function buildRowKeys(size: number): string[] {
@@ -68,20 +71,68 @@ export function KenKenBoard({
   onSelectCell,
   onLongPressCell,
   showCageLabels = true,
+  disableHighlighting = false,
   palette,
+  activeNumpadValue = 0,
+  errorMap = {},
 }: Readonly<KenKenBoardProps>) {
   const cageLabels = useMemo(() => buildCageLabelMap(puzzle), [puzzle]);
   const rowKeys = useMemo(() => buildRowKeys(puzzle.size), [puzzle.size]);
+
+  // Map each cell to its cage ID for boundary calculation
+  const cellToCageId = useMemo(() => {
+    const map: Record<string, string> = {};
+    puzzle.cages.forEach((cage, index) => {
+      cage.cells.forEach((cell) => {
+        map[`${cell.row}:${cell.col}`] = `cage-${index}`;
+      });
+    });
+    return map;
+  }, [puzzle.cages]);
 
   const selectedValue =
     selectedCell && grid[selectedCell.row] ? (grid[selectedCell.row][selectedCell.col] ?? 0) : 0;
 
   const screenWidth = Dimensions.get("window").width;
-  const boardSize = Math.min(screenWidth - 40, 390);
+  const boardSize = Math.min(screenWidth - 32, 390);
   const cellSize = Math.max(30, Math.floor(boardSize / puzzle.size));
 
   const rowHighlight = withAlphaFromHsl(palette.accent, 0.11);
   const matchHighlight = withAlphaFromHsl(palette.accent, 0.22);
+
+  const getBackgroundColor = (
+    inSelectedAxis: boolean | null,
+    isSameValue: boolean,
+    isError: boolean,
+    isSelected: boolean,
+  ) => {
+    let backgroundColor = palette.surface;
+    if (inSelectedAxis) backgroundColor = rowHighlight;
+    if (isSameValue) backgroundColor = matchHighlight;
+    if (isError) backgroundColor = "rgba(255, 0, 0, 0.22)";
+    if (isSelected) backgroundColor = palette.accentSoft;
+    return backgroundColor;
+  };
+
+  const getDynamicBorderStyles = (rowIndex: number, colIndex: number, myCage: string) => {
+    const isTopCageEdge = rowIndex === 0 || cellToCageId[`${rowIndex - 1}:${colIndex}`] !== myCage;
+    const isLeftCageEdge = colIndex === 0 || cellToCageId[`${rowIndex}:${colIndex - 1}`] !== myCage;
+    const isBottomCageEdge =
+      rowIndex === puzzle.size - 1 || cellToCageId[`${rowIndex + 1}:${colIndex}`] !== myCage;
+    const isRightCageEdge =
+      colIndex === puzzle.size - 1 || cellToCageId[`${rowIndex}:${colIndex + 1}`] !== myCage;
+
+    return {
+      borderTopWidth: isTopCageEdge ? 3.5 : 1,
+      borderLeftWidth: isLeftCageEdge ? 3.5 : 1,
+      borderBottomWidth: isBottomCageEdge ? 3.5 : 1,
+      borderRightWidth: isRightCageEdge ? 3.5 : 1,
+      borderTopColor: isTopCageEdge ? palette.textPrimary : palette.border,
+      borderLeftColor: isLeftCageEdge ? palette.textPrimary : palette.border,
+      borderBottomColor: isBottomCageEdge ? palette.textPrimary : palette.border,
+      borderRightColor: isRightCageEdge ? palette.textPrimary : palette.border,
+    };
+  };
 
   return (
     <View
@@ -89,7 +140,7 @@ export function KenKenBoard({
         styles.grid,
         {
           width: cellSize * puzzle.size,
-          borderColor: palette.border,
+          borderColor: palette.textPrimary, // Stronger outer border
           backgroundColor: palette.surface,
         },
       ]}
@@ -106,24 +157,22 @@ export function KenKenBoard({
               const isSelected = selectedCell?.row === rowIndex && selectedCell?.col === colIndex;
               const inSelectedAxis =
                 selectedCell && (selectedCell.row === rowIndex || selectedCell.col === colIndex);
-              const isSameValue = selectedValue > 0 && value === selectedValue;
 
-              let backgroundColor = palette.surface;
-              let borderColor = palette.border;
+              const isSameValue = disableHighlighting
+                ? false
+                : (selectedValue > 0 && value === selectedValue) ||
+                  (activeNumpadValue > 0 && value === activeNumpadValue);
+              const isError = errorMap[key] === true;
 
-              if (inSelectedAxis) {
-                backgroundColor = rowHighlight;
-              }
+              const backgroundColor = getBackgroundColor(
+                disableHighlighting ? false : inSelectedAxis,
+                isSameValue,
+                isError,
+                isSelected,
+              );
 
-              if (isSameValue) {
-                backgroundColor = matchHighlight;
-                borderColor = palette.accent;
-              }
-
-              if (isSelected) {
-                backgroundColor = palette.accentSoft;
-                borderColor = palette.accentStrong;
-              }
+              const myCage = cellToCageId[key];
+              const dynamicBorderStyles = getDynamicBorderStyles(rowIndex, colIndex, myCage);
 
               return (
                 <KenKenCell
@@ -138,7 +187,10 @@ export function KenKenBoard({
                   puzzleSize={puzzle.size}
                   cellSize={cellSize}
                   backgroundColor={backgroundColor}
-                  borderColor={borderColor}
+                  borderStyles={dynamicBorderStyles}
+                  activeNumpadValue={disableHighlighting ? 0 : activeNumpadValue}
+                  isSelected={isSelected}
+                  isError={isError}
                 />
               );
             })}
@@ -160,7 +212,19 @@ interface KenKenCellProps {
   puzzleSize: number;
   cellSize: number;
   backgroundColor: string;
-  borderColor: string;
+  borderStyles: {
+    borderTopWidth: number;
+    borderLeftWidth: number;
+    borderBottomWidth: number;
+    borderRightWidth: number;
+    borderTopColor: string;
+    borderLeftColor: string;
+    borderBottomColor: string;
+    borderRightColor: string;
+  };
+  activeNumpadValue: number;
+  isSelected: boolean;
+  isError: boolean;
 }
 
 const KenKenCell = memo(function KenKenCell({
@@ -174,11 +238,17 @@ const KenKenCell = memo(function KenKenCell({
   puzzleSize,
   cellSize,
   backgroundColor,
-  borderColor,
+  borderStyles,
+  activeNumpadValue,
+  isSelected,
+  isError,
 }: KenKenCellProps) {
-  const valueSize = Math.max(16, Math.floor(cellSize * 0.34));
-  const cageLabelSize = Math.max(8, Math.floor(cellSize * 0.14));
-  const noteSize = Math.max(8, Math.floor(cellSize * 0.14));
+  // Balanced typography metrics
+  const cageLabelSize = Math.max(7, Math.floor(cellSize * 0.18));
+  const noteSize = Math.max(6, Math.floor(cellSize * 0.18));
+
+  // Adjusted value size to be more conservative on large cells to prevent clipping
+  const valueSize = Math.floor(cellSize * 0.38);
 
   const noteSet = useMemo(() => new Set(noteValues), [noteValues]);
   const struckSet = useMemo(() => new Set(struckNoteValues), [struckNoteValues]);
@@ -193,46 +263,86 @@ const KenKenCell = memo(function KenKenCell({
         {
           width: cellSize,
           height: cellSize,
-          borderColor,
           backgroundColor,
+          ...borderStyles,
+        },
+        isSelected && {
+          zIndex: 1,
+          borderColor: palette.accentStrong,
+          borderWidth: isSelected ? 2 : borderStyles.borderTopWidth,
         },
       ]}
     >
+      {isError && (
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: "rgba(255, 0, 0, 0.05)", pointerEvents: "none" },
+          ]}
+        />
+      )}
+
       {cageLabel ? (
-        <Text style={[styles.cageLabel, { color: palette.textSecondary, fontSize: cageLabelSize }]}>
+        <Text
+          style={[
+            styles.cageLabel,
+            { color: palette.textPrimary, fontSize: cageLabelSize, fontWeight: "900" },
+          ]}
+        >
           {cageLabel}
         </Text>
       ) : null}
 
-      {value === 0 ? (
-        <View style={styles.notesGrid}>
-          {Array.from({ length: 9 }, (_, index) => index + 1).map((noteValue) => {
-            const isOutOfRange = noteValue > puzzleSize;
-            const isPresent = noteSet.has(noteValue);
-            const isStruck = struckSet.has(noteValue);
+      {value !== 0 && (
+        <View style={styles.valueCentering}>
+          <Text
+            style={[
+              styles.value,
+              {
+                color: palette.textPrimary,
+                fontSize: valueSize,
+                lineHeight: valueSize * 1.2,
+              },
+            ]}
+          >
+            {value}
+          </Text>
+        </View>
+      )}
 
-            return (
+      <View style={styles.notesContainer}>
+        {Array.from({ length: 9 }, (_, index) => index + 1).map((noteValue) => {
+          const isOutOfRange = noteValue > puzzleSize;
+          const isPresent = noteSet.has(noteValue);
+          const isStruck = struckSet.has(noteValue);
+          const isHighlighted = activeNumpadValue === noteValue && isPresent;
+
+          let noteColor = palette.textSecondary;
+          if (isOutOfRange || !isPresent) {
+            noteColor = "transparent";
+          } else if (isHighlighted) {
+            noteColor = palette.accent;
+          }
+
+          return (
+            <View key={noteValue} style={styles.noteWrapper}>
               <Text
-                key={noteValue}
                 style={[
                   styles.noteValue,
                   {
                     fontSize: noteSize,
-                    color: isOutOfRange || !isPresent ? "transparent" : palette.textSecondary,
+                    color: noteColor,
                     textDecorationLine: isStruck ? "line-through" : "none",
+                    fontWeight: isHighlighted ? "900" : "700",
                   },
                 ]}
               >
                 {noteValue}
               </Text>
-            );
-          })}
-        </View>
-      ) : (
-        <Text style={[styles.value, { color: palette.textPrimary, fontSize: valueSize }]}>
-          {value}
-        </Text>
-      )}
+            </View>
+          );
+        })}
+      </View>
     </Pressable>
   );
 });
@@ -247,7 +357,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
   },
   cell: {
-    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
@@ -256,23 +365,41 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 2,
     left: 2,
-    fontWeight: "700",
+    fontWeight: "900",
+  },
+  valueCentering: {
+    width: "100%",
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingTop: 2, // Fine-tuned vertical alignment adjustment
   },
   value: {
-    fontWeight: "800",
+    fontWeight: "900",
+    textAlign: "center",
+    includeFontPadding: false,
+    textAlignVertical: "center",
   },
-  notesGrid: {
-    width: "90%",
-    height: "90%",
+  notesContainer: {
+    position: "absolute",
+    bottom: 2,
+    right: 2,
+    width: "45%",
+    height: "45%",
     flexDirection: "row",
     flexWrap: "wrap",
+    alignItems: "flex-end",
+    justifyContent: "flex-end",
+  },
+  noteWrapper: {
+    width: "33.3%",
+    height: "33.3%",
     alignItems: "center",
     justifyContent: "center",
   },
   noteValue: {
-    width: "33.3%",
     textAlign: "center",
-    fontWeight: "700",
-    lineHeight: 10,
+    includeFontPadding: false,
+    textAlignVertical: "center",
   },
 });

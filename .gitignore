@@ -25,11 +25,16 @@ npm-debug.*
 yarn-debug.*
 yarn-error.*
 
+# Firebase
+.firebase/
+
 # macOS
 .DS_Store
 *.pem
 
+
 # local env files
+.env
 .env*.local
 
 # typescript

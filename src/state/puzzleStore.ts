@@ -11,6 +11,7 @@ import type {
 } from "../domain/kenken/types";
 import { isMoveValid, validateCompletedBoard } from "../domain/kenken/validator";
 import { buildScoreReceipt } from "../domain/scoring/score";
+import { useGameSettingsStore } from "./gameSettingsStore";
 import {
   loadPendingAttempts,
   loadSession,
@@ -214,7 +215,9 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     ]);
 
     const hydratedGrid = savedSession?.grid ?? createEmptyGrid(puzzle.size);
-    const autoNotes = buildAutoNotes(puzzle, hydratedGrid);
+    const autoNotes = useGameSettingsStore.getState().autoNoteBehavior
+      ? buildAutoNotes(puzzle, hydratedGrid)
+      : createEmptyNotes(puzzle.size);
 
     set({
       puzzle,
@@ -249,7 +252,9 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     set({
       puzzle: nextPuzzle,
       grid: createEmptyGrid(nextPuzzle.size),
-      notes: buildAutoNotes(nextPuzzle, createEmptyGrid(nextPuzzle.size)),
+      notes: useGameSettingsStore.getState().autoNoteBehavior
+        ? buildAutoNotes(nextPuzzle, createEmptyGrid(nextPuzzle.size))
+        : createEmptyNotes(nextPuzzle.size),
       struckNotes: createEmptyNotes(nextPuzzle.size),
       elapsedSeconds: 0,
       hintsUsed: 0,
@@ -290,8 +295,13 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       const undoStack = pushUndoSnapshot(state);
       const updatedGrid = cloneGrid(state.grid);
       updatedGrid[row][col] = 0;
-      const notes = buildAutoNotes(state.puzzle, updatedGrid);
-      const struckNotes = normalizeStruckNotes(notes, state.struckNotes);
+      const autoNotes = useGameSettingsStore.getState().autoNoteBehavior;
+      const notes = autoNotes
+        ? buildAutoNotes(state.puzzle, updatedGrid)
+        : cloneNotesGrid(state.notes);
+      const struckNotes = autoNotes
+        ? normalizeStruckNotes(notes, state.struckNotes)
+        : cloneNotesGrid(state.struckNotes);
       set({ grid: updatedGrid, notes, struckNotes, undoStack });
       persistSessionState(get());
       return;
@@ -305,8 +315,13 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       const undoStack = pushUndoSnapshot(state);
       const updatedGrid = cloneGrid(state.grid);
       updatedGrid[row][col] = value;
-      const notes = buildAutoNotes(state.puzzle, updatedGrid);
-      const struckNotes = normalizeStruckNotes(notes, state.struckNotes);
+      const autoNotes = useGameSettingsStore.getState().autoNoteBehavior;
+      const notes = autoNotes
+        ? buildAutoNotes(state.puzzle, updatedGrid)
+        : cloneNotesGrid(state.notes);
+      const struckNotes = autoNotes
+        ? normalizeStruckNotes(notes, state.struckNotes)
+        : cloneNotesGrid(state.struckNotes);
       set({ grid: updatedGrid, notes, struckNotes, undoStack });
       persistSessionState(get());
       return;
@@ -563,7 +578,9 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     const puzzle = state.puzzle;
     const undoStack = pushUndoSnapshot(state);
     const grid = createEmptyGrid(puzzle.size);
-    const notes = buildAutoNotes(puzzle, grid);
+    const notes = useGameSettingsStore.getState().autoNoteBehavior
+      ? buildAutoNotes(puzzle, grid)
+      : createEmptyNotes(puzzle.size);
 
     set({
       grid,

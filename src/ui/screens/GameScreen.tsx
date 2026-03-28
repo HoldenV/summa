@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { isMoveValid } from "../../domain/kenken/validator";
 import { useGameSettingsStore } from "../../state/gameSettingsStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
-import { AppButton, AppChip } from "../components/AppPrimitives";
+import { AppButton } from "../components/AppPrimitives";
 import { KenKenBoard } from "../components/KenKenBoard";
 import { triggerSuccessHaptic, triggerTapHaptic, triggerWarningHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
@@ -35,14 +35,14 @@ function buildHelperText(isHydrating: boolean, isNoteMode: boolean, isStrikeMode
   }
 
   if (isStrikeMode) {
-    return "Strike mode: tap digits to strike or unstrike notes.";
+    return "Strike mode active";
   }
 
   if (isNoteMode) {
-    return "Note mode: tap digits to toggle candidates.";
+    return "Note mode active";
   }
 
-  return "Long-press any cell to jump into note mode.";
+  return "Tapping a number on the board highlights it.";
 }
 
 export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScreenProps>) {
@@ -53,35 +53,46 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
   const notes = usePuzzleStore((state) => state.notes);
   const struckNotes = usePuzzleStore((state) => state.struckNotes);
   const elapsedSeconds = usePuzzleStore((state) => state.elapsedSeconds);
-  const hintsUsed = usePuzzleStore((state) => state.hintsUsed);
-  const aidsUsed = usePuzzleStore((state) => state.aidsUsed);
-  const mistakes = usePuzzleStore((state) => state.mistakes);
-  const resetsUsed = usePuzzleStore((state) => state.resetsUsed);
   const isHydrating = usePuzzleStore((state) => state.isHydrating);
   const isNoteMode = usePuzzleStore((state) => state.isNoteMode);
   const isStrikeMode = usePuzzleStore((state) => state.isStrikeMode);
-  const syncStatus = usePuzzleStore((state) => state.syncStatus);
-  const pendingAttempts = usePuzzleStore((state) => state.pendingAttempts);
   const tick = usePuzzleStore((state) => state.tick);
   const recordHint = usePuzzleStore((state) => state.recordHint);
-  const recordAid = usePuzzleStore((state) => state.recordAid);
   const submit = usePuzzleStore((state) => state.submit);
-  const reset = usePuzzleStore((state) => state.reset);
-  const syncPendingAttempts = usePuzzleStore((state) => state.syncPendingAttempts);
   const setCellValue = usePuzzleStore((state) => state.setCellValue);
   const toggleCellNote = usePuzzleStore((state) => state.toggleCellNote);
   const toggleCellStruckNote = usePuzzleStore((state) => state.toggleCellStruckNote);
   const setNoteMode = usePuzzleStore((state) => state.setNoteMode);
-  const toggleNoteMode = usePuzzleStore((state) => state.toggleNoteMode);
-  const toggleStrikeMode = usePuzzleStore((state) => state.toggleStrikeMode);
+  const setStrikeMode = usePuzzleStore((state) => state.setStrikeMode);
   const undo = usePuzzleStore((state) => state.undo);
 
-  const showCageLabels = useGameSettingsStore((state) => state.showCageLabels);
+  const toggleNoteMode = () => {
+    const nextValue = !isNoteMode;
+    setNoteMode(nextValue);
+    if (nextValue) {
+      setStrikeMode(false);
+    }
+  };
+
+  const toggleStrikeMode = () => {
+    const nextValue = !isStrikeMode;
+    setStrikeMode(nextValue);
+    if (nextValue) {
+      setNoteMode(false);
+    }
+  };
+
+  const zenMode = useGameSettingsStore((state) => state.zenMode);
+  const disableHighlighting = useGameSettingsStore((state) => state.disableHighlighting);
 
   const [selectedCell, setSelectedCell] = useState<SelectedCell | null>(null);
+  const [activeNumpadValue, setActiveNumpadValue] = useState<number>(0);
+  const [errorMap, setErrorMap] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setSelectedCell(null);
+    setActiveNumpadValue(0);
+    setErrorMap({});
   }, [puzzle.id]);
 
   const helperText = buildHelperText(isHydrating, isNoteMode, isStrikeMode);
@@ -94,32 +105,77 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
     return () => clearInterval(interval);
   }, [tick]);
 
-  const handleSubmit = () => {
-    const solved = submit();
+  const validateCell = (
+    r: number,
+    c: number,
+    val: number,
+    nextErrorMap: Record<string, boolean>,
+  ) => {
+    // Row/Col uniqueness check
+    const rowValues = grid[r];
+    const colValues = grid.map((row) => row[c]);
 
-    if (!solved) {
-      triggerWarningHaptic();
-      Alert.alert("Not solved yet", "Keep going. You can do it.");
-      return;
+    const isRowError = rowValues.filter((v) => v === val).length > 1;
+    const isColError = colValues.filter((v) => v === val).length > 1;
+
+    if (isRowError || isColError) {
+      nextErrorMap[`${r}:${c}`] = true;
     }
 
-    triggerSuccessHaptic();
-    onCompleted();
+    // Cage validation
+    const cage = puzzle.cages.find((cg) =>
+      cg.cells.some((cell) => cell.row === r && cell.col === c),
+    );
+    if (cage) {
+      const cageCells = cage.cells;
+      const cageValues = cageCells.map((cell) => grid[cell.row][cell.col]);
+      const isCageFull = cageValues.every((v) => v > 0);
+
+      if (isCageFull && !isMoveValid(puzzle, grid, r, c, val)) {
+        cageCells.forEach((cell) => {
+          nextErrorMap[`${cell.row}:${cell.col}`] = true;
+        });
+      }
+    }
   };
+
+  const checkErrors = () => {
+    const nextErrorMap: Record<string, boolean> = {};
+    let isFull = true;
+
+    for (let r = 0; r < puzzle.size; r++) {
+      for (let c = 0; c < puzzle.size; c++) {
+        const val = grid[r][c];
+        if (val === 0) {
+          isFull = false;
+          continue;
+        }
+
+        validateCell(r, c, val, nextErrorMap);
+      }
+    }
+
+    setErrorMap(nextErrorMap);
+
+    if (isFull && Object.keys(nextErrorMap).length === 0) {
+      const solved = submit();
+      if (solved) {
+        triggerSuccessHaptic();
+        setSelectedCell(null);
+        onCompleted();
+      } else {
+        triggerWarningHaptic();
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!isHydrating) {
+      checkErrors();
+    }
+  }, [grid, isHydrating]);
 
   const padNumbers = useMemo(() => Array.from({ length: 9 }, (_, index) => index + 1), []);
-
-  const isPadValueEnabled = (value: number): boolean => {
-    if (!selectedCell || value > puzzle.size) {
-      return false;
-    }
-
-    if (isNoteMode || isStrikeMode) {
-      return true;
-    }
-
-    return isMoveValid(puzzle, grid, selectedCell.row, selectedCell.col, value);
-  };
 
   const applyValue = (value: number) => {
     if (!selectedCell || value > puzzle.size) {
@@ -138,16 +194,16 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
       return;
     }
 
-    if (!isPadValueEnabled(value)) {
-      triggerWarningHaptic();
-      return;
-    }
-
     triggerTapHaptic();
     setCellValue(selectedCell.row, selectedCell.col, value);
+    setActiveNumpadValue(value);
   };
 
-  const selectedCellValue = selectedCell ? (grid[selectedCell.row][selectedCell.col] ?? 0) : 0;
+  const hintsUsed = usePuzzleStore((state) => state.hintsUsed);
+  const errorCount = Object.keys(errorMap || {}).length;
+  const notesCount = Object.values(notes || {})
+    .flat(2)
+    .filter((v) => v > 0).length;
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]}>
@@ -155,12 +211,49 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
         <View
           style={[styles.topBar, { borderColor: palette.border, backgroundColor: palette.surface }]}
         >
-          <View>
-            <Text style={[styles.title, { color: palette.textPrimary }]}>Game</Text>
-            <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-              {puzzle.size}x{puzzle.size} | {puzzle.difficulty}
-            </Text>
+          <View style={styles.topHeaderInfo}>
+            <View>
+              <Text style={[styles.title, { color: palette.textPrimary }]}>Game</Text>
+              <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
+                {puzzle.size}x{puzzle.size} | {puzzle.difficulty}
+              </Text>
+            </View>
+
+            {!zenMode && (
+              <View style={styles.metricsGroup}>
+                <View style={styles.metricItem}>
+                  <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>Time</Text>
+                  <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
+                    {formatElapsed(elapsedSeconds)}
+                  </Text>
+                </View>
+                <View style={styles.metricItem}>
+                  <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>Err</Text>
+                  <Text
+                    style={[
+                      styles.metricValue,
+                      { color: errorCount > 0 ? "red" : palette.textPrimary },
+                    ]}
+                  >
+                    {errorCount}
+                  </Text>
+                </View>
+                <View style={styles.metricItem}>
+                  <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>Note</Text>
+                  <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
+                    {notesCount}
+                  </Text>
+                </View>
+                <View style={styles.metricItem}>
+                  <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>Hint</Text>
+                  <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
+                    {hintsUsed}
+                  </Text>
+                </View>
+              </View>
+            )}
           </View>
+
           <Pressable
             onPress={() => {
               triggerTapHaptic();
@@ -175,14 +268,6 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
             <View style={[styles.menuBar, { backgroundColor: palette.textPrimary }]} />
             <View style={[styles.menuBar, { backgroundColor: palette.textPrimary }]} />
           </Pressable>
-        </View>
-
-        <View style={styles.metaRow}>
-          <AppChip label={`Timer ${formatElapsed(elapsedSeconds)}`} palette={palette} active />
-          <AppChip label={`Mistakes ${mistakes}`} palette={palette} />
-          <AppChip label={`Resets ${resetsUsed}`} palette={palette} />
-          <AppChip label={`Sync ${syncStatus}`} palette={palette} />
-          <AppChip label={`Pending ${pendingAttempts.length}`} palette={palette} />
         </View>
 
         <View
@@ -204,96 +289,72 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
                 setNoteMode(true);
                 triggerTapHaptic();
               }}
-              showCageLabels={showCageLabels}
+              showCageLabels={true}
+              disableHighlighting={disableHighlighting}
               palette={palette}
+              activeNumpadValue={activeNumpadValue}
+              errorMap={errorMap}
             />
           </View>
           <Text style={[styles.helperText, { color: palette.textSecondary }]}>{helperText}</Text>
         </View>
 
         <View style={styles.inputRow}>
-          <View style={styles.optionsColumn}>
-            <AppButton label="Undo" onPress={undo} palette={palette} />
-            <AppButton
-              label={isNoteMode ? "Notes On" : "Notes Off"}
-              onPress={toggleNoteMode}
-              palette={palette}
-              kind={isNoteMode ? "primary" : "secondary"}
-            />
-            <AppButton
-              label={isStrikeMode ? "Strike On" : "Strike Off"}
-              onPress={toggleStrikeMode}
-              palette={palette}
-              kind={isStrikeMode ? "primary" : "secondary"}
-            />
-            <AppButton label={`Hint ${hintsUsed}`} onPress={recordHint} palette={palette} />
-            <AppButton label="Reset" onPress={reset} palette={palette} />
-          </View>
-
           <View
             style={[
               styles.numberPad,
               { borderColor: palette.border, backgroundColor: palette.surface },
             ]}
           >
-            {padNumbers.map((value) =>
-              (() => {
-                const isEnabled = isPadValueEnabled(value);
-                let backgroundColor = palette.background;
+            {padNumbers.map((value) => {
+              const isEnabled = value <= puzzle.size;
+              let backgroundColor = palette.background;
+              const isSelected = activeNumpadValue === value;
 
-                if (isEnabled === false) {
-                  backgroundColor = palette.surfaceMuted;
-                } else if (
-                  selectedCellValue === value &&
-                  isNoteMode === false &&
-                  isStrikeMode === false
-                ) {
-                  backgroundColor = palette.accentSoft;
-                }
+              if (!isEnabled) {
+                backgroundColor = palette.surfaceMuted;
+              } else if (isSelected) {
+                backgroundColor = palette.accentSoft;
+              }
 
-                return (
-                  <Pressable
-                    key={value}
-                    onPress={() => applyValue(value)}
-                    disabled={isEnabled === false}
-                    style={[
-                      styles.padKey,
-                      {
-                        borderColor: palette.border,
-                        backgroundColor,
-                        opacity: isEnabled === false ? 0.45 : 1,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.padKeyLabel, { color: palette.textPrimary }]}>
-                      {value}
-                    </Text>
-                  </Pressable>
-                );
-              })(),
-            )}
+              return (
+                <Pressable
+                  key={value}
+                  onPress={() => applyValue(value)}
+                  onLongPress={() => {
+                    triggerTapHaptic();
+                    setActiveNumpadValue(value === activeNumpadValue ? 0 : value);
+                  }}
+                  disabled={!isEnabled}
+                  style={[
+                    styles.padKey,
+                    {
+                      borderColor: isSelected ? palette.accent : palette.border,
+                      backgroundColor,
+                      opacity: isEnabled ? 1 : 0.45,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.padKeyLabel, { color: palette.textPrimary }]}>{value}</Text>
+                </Pressable>
+              );
+            })}
           </View>
 
           <View style={styles.optionsColumn}>
-            <AppButton label={`Aid ${aidsUsed}`} onPress={recordAid} palette={palette} />
+            <AppButton label="Undo" onPress={undo} palette={palette} />
+            <AppButton label="Hint" onPress={recordHint} palette={palette} />
             <AppButton
-              label="Clear"
-              onPress={() => {
-                if (!selectedCell) {
-                  return;
-                }
-                triggerTapHaptic();
-                setCellValue(selectedCell.row, selectedCell.col, 0);
-              }}
+              label="Note"
+              onPress={toggleNoteMode}
               palette={palette}
+              kind={isNoteMode ? "primary" : "secondary"}
             />
-            <AppButton label="Submit" onPress={handleSubmit} palette={palette} kind="primary" />
             <AppButton
-              label="Sync"
-              onPress={() => {
-                void syncPendingAttempts();
-              }}
+              label="Strike"
+              onPress={toggleStrikeMode}
               palette={palette}
+              kind={isStrikeMode ? "primary" : "secondary"}
             />
           </View>
         </View>
@@ -308,24 +369,49 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: 14,
-    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 8,
+    gap: 8,
   },
   topBar: {
-    minHeight: 74,
+    minHeight: 64,
     borderWidth: 1,
     borderRadius: 0,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
+  topHeaderInfo: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+  },
+  metricsGroup: {
+    flex: 1,
+    flexDirection: "row",
+    justifyContent: "space-around",
+    alignItems: "center",
+  },
+  metricItem: {
+    alignItems: "center",
+  },
+  metricLabel: {
+    fontSize: 9,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  metricValue: {
+    fontSize: 13,
+    fontWeight: "900",
+  },
   menuButton: {
-    width: 48,
-    height: 48,
+    width: 44,
+    height: 44,
     borderWidth: 1,
     borderRadius: 0,
     alignItems: "center",
@@ -333,46 +419,41 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   menuBar: {
-    width: 21,
+    width: 20,
     height: 2,
   },
   title: {
-    fontSize: 28,
+    fontSize: 22,
     fontWeight: "900",
     letterSpacing: 0.8,
   },
   subtitle: {
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: "700",
     textTransform: "uppercase",
-    letterSpacing: 1.2,
-  },
-  metaRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
+    letterSpacing: 1,
   },
   boardPanel: {
     borderWidth: 1,
     borderRadius: 0,
-    paddingTop: 8,
-    paddingBottom: 8,
-    paddingHorizontal: 10,
-    gap: 6,
+    paddingTop: 6,
+    paddingBottom: 6,
+    paddingHorizontal: 8,
+    gap: 4,
   },
   boardWrap: {
     alignItems: "center",
     justifyContent: "center",
   },
   helperText: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: "700",
     textTransform: "uppercase",
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
   },
   inputRow: {
     marginTop: "auto",
-    minHeight: 190,
+    height: 160,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -381,17 +462,19 @@ const styles = StyleSheet.create({
   numberPad: {
     borderWidth: 1,
     borderRadius: 0,
-    width: 176,
+    height: "100%",
+    aspectRatio: 1,
     padding: 6,
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 6,
+    gap: 4,
     justifyContent: "center",
     alignContent: "center",
   },
   padKey: {
-    width: 48,
-    height: 48,
+    width: "30%",
+    height: "30%",
+    aspectRatio: 1,
     borderWidth: 1,
     borderRadius: 0,
     alignItems: "center",
@@ -402,7 +485,9 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   optionsColumn: {
-    width: 90,
-    gap: 6,
+    width: 80,
+    height: "100%",
+    justifyContent: "space-between",
+    paddingVertical: 2,
   },
 });

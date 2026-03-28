@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import type { KenKenDifficulty } from "./src/domain/kenken/types";
 import { useAppSettingsStore } from "./src/state/appSettingsStore";
+import { useGameSettingsStore } from "./src/state/gameSettingsStore";
 import { useFriendStore } from "./src/state/friendStore";
 import { useLeaderboardStore } from "./src/state/leaderboardStore";
 import { reportError } from "./src/data/observability/errorReporter";
@@ -15,7 +16,8 @@ import { GlobalSettingsScreen } from "./src/ui/screens/GlobalSettingsScreen";
 import { HomeScreen } from "./src/ui/screens/HomeScreen";
 import { PostGameScreen } from "./src/ui/screens/PostGameScreen";
 import { SplashScreen } from "./src/ui/screens/SplashScreen";
-import { StatisticsScreen } from "./src/ui/screens/StatisticsScreen";
+import { AccountScreen } from "./src/ui/screens/AccountScreen";
+import { LoginScreen } from "./src/ui/screens/LoginScreen";
 import { useThemePalette } from "./src/ui/theme/themePalette";
 
 type StartGameRequest =
@@ -25,11 +27,12 @@ type StartGameRequest =
 type RouteName =
   | "splash"
   | "home"
+  | "login"
   | "global-settings"
+  | "account"
   | "game"
   | "game-settings"
   | "post-game"
-  | "statistics"
   | "friends";
 
 interface RouteScreenProps {
@@ -52,10 +55,12 @@ function RouteScreen({
   switch (route) {
     case "splash":
       return <SplashScreen />;
+    case "login":
+      return <LoginScreen onLoginSuccess={() => setRoute("home")} />;
     case "global-settings":
       return <GlobalSettingsScreen onBack={() => setRoute("home")} />;
-    case "statistics":
-      return <StatisticsScreen onBack={() => setRoute("home")} />;
+    case "account":
+      return <AccountScreen onBack={() => setRoute("home")} />;
     case "friends":
       return <FriendsScreen onBack={() => setRoute("home")} />;
     case "game-settings":
@@ -91,8 +96,9 @@ function RouteScreen({
         <HomeScreen
           onStartGame={startRequestedGame}
           onOpenGlobalSettings={() => setRoute("global-settings")}
-          onOpenStatistics={() => setRoute("statistics")}
+          onOpenAccount={() => setRoute("account")}
           onOpenFriends={() => setRoute("friends")}
+          onNavigateToLogin={() => setRoute("login")}
         />
       );
   }
@@ -105,10 +111,11 @@ export default function App() {
 
   const initializeUser = useUserStore((state) => state.initializeUser);
   const hydrateAppSettings = useAppSettingsStore((state) => state.hydrate);
+  const hydrateGameSettings = useGameSettingsStore((state) => state.hydrate);
   const setCurrentUserId = usePuzzleStore((state) => state.setCurrentUserId);
   const hydrate = usePuzzleStore((state) => state.hydrate);
   const startGame = usePuzzleStore((state) => state.startGame);
-  const seedDemoRelationships = useFriendStore((state) => state.seedDemoRelationships);
+  const syncFriends = useFriendStore((state) => state.syncFriends);
   const ensureFreshLeaderboards = useLeaderboardStore((state) => state.ensureFresh);
   const resetPuzzle = usePuzzleStore((state) => state.reset);
 
@@ -123,16 +130,20 @@ export default function App() {
 
       try {
         await hydrateAppSettings();
+        await hydrateGameSettings();
         await initializeUser();
         const user = useUserStore.getState().user;
-        if (user) {
+        if (user && syncFriends) {
           setCurrentUserId(user.id);
+          await syncFriends(user.id);
         }
 
         await hydrate();
-        seedDemoRelationships();
         await ensureFreshLeaderboards();
       } catch (error) {
+        if (error && (error as Error).stack)
+          console.error("BOOTSTRAP ERROR FULL STACK:", (error as Error).stack);
+        else console.error("BOOTSTRAP ERROR:", error);
         reportError(error, { stage: "app-bootstrap" });
       } finally {
         const elapsedMs = Date.now() - bootStartedAt;
@@ -142,7 +153,8 @@ export default function App() {
 
         if (isActive) {
           setIsBootstrapping(false);
-          setRoute("home");
+          const user = useUserStore.getState().user;
+          setRoute(user && !user.isAnonymous ? "home" : "login");
         }
       }
     };
@@ -156,8 +168,9 @@ export default function App() {
     ensureFreshLeaderboards,
     hydrate,
     hydrateAppSettings,
+    hydrateGameSettings,
     initializeUser,
-    seedDemoRelationships,
+    syncFriends,
     setCurrentUserId,
   ]);
 

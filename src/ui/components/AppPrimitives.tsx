@@ -8,7 +8,7 @@ interface ButtonProps {
   label: string;
   onPress: () => void;
   palette: ThemePalette;
-  kind?: "primary" | "secondary" | "ghost";
+  kind?: "primary" | "secondary" | "ghost" | "danger";
   disabled?: boolean;
 }
 
@@ -21,12 +21,22 @@ export function AppButton({
 }: Readonly<ButtonProps>) {
   const isPrimary = kind === "primary";
   const isGhost = kind === "ghost";
-  let backgroundColor = palette.surfaceMuted;
+  const isDanger = kind === "danger";
 
+  let backgroundColor = palette.surfaceMuted;
   if (isPrimary) {
     backgroundColor = palette.accent;
+  } else if (isDanger) {
+    backgroundColor = "#ef4444";
   } else if (isGhost) {
     backgroundColor = "transparent";
+  }
+
+  let borderColor = palette.border;
+  if (isPrimary) {
+    borderColor = palette.accent;
+  } else if (isDanger) {
+    borderColor = "#dc2626";
   }
 
   return (
@@ -39,14 +49,17 @@ export function AppButton({
       style={[
         styles.button,
         {
-          borderColor: isPrimary ? palette.accent : palette.border,
+          borderColor,
           backgroundColor,
           opacity: disabled ? 0.65 : 1,
         },
       ]}
     >
       <Text
-        style={[styles.buttonLabel, { color: isPrimary ? palette.surface : palette.textPrimary }]}
+        style={[
+          styles.buttonLabel,
+          { color: isPrimary || isDanger ? "#ffffff" : palette.textPrimary },
+        ]}
       >
         {label}
       </Text>

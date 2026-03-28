@@ -1,10 +1,9 @@
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useGameSettingsStore } from "../../state/gameSettingsStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { AppButton, AppChip, SectionCard } from "../components/AppPrimitives";
-import { SettingsSyncPanel } from "../components/SettingsSyncPanel";
 import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
@@ -16,23 +15,22 @@ interface GameSettingsScreenProps {
 export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSettingsScreenProps>) {
   const palette = useThemePalette();
 
-  const showCageLabels = useGameSettingsStore((state) => state.showCageLabels);
-  const setShowCageLabels = useGameSettingsStore((state) => state.setShowCageLabels);
+  const autoNoteBehavior = useGameSettingsStore((state) => state.autoNoteBehavior);
+  const setAutoNoteBehavior = useGameSettingsStore((state) => state.setAutoNoteBehavior);
+
+  const disableHighlighting = useGameSettingsStore((state) => state.disableHighlighting);
+  const setDisableHighlighting = useGameSettingsStore((state) => state.setDisableHighlighting);
+
+  const zenMode = useGameSettingsStore((state) => state.zenMode);
+  const setZenMode = useGameSettingsStore((state) => state.setZenMode);
+
   const resetToDefaults = useGameSettingsStore((state) => state.resetToDefaults);
 
   const resetPuzzle = usePuzzleStore((state) => state.reset);
 
   const handleResetPuzzle = () => {
-    Alert.alert("Reset puzzle", "Start fresh on the current daily board?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Reset",
-        style: "destructive",
-        onPress: () => {
-          resetPuzzle();
-        },
-      },
-    ]);
+    resetPuzzle();
+    onBack();
   };
 
   return (
@@ -46,32 +44,66 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
         </View>
 
         <SectionCard title="Board Behavior" subtitle="Input and visibility" palette={palette}>
-          <Text style={[styles.settingLabel, { color: palette.textSecondary }]}>
-            Long-press now enters note mode for the selected cell.
-          </Text>
-
           <View style={styles.settingRow}>
             <Text style={[styles.settingLabel, { color: palette.textPrimary }]}>
-              Show cage labels
+              Auto-note behavior
             </Text>
             <View style={styles.optionRow}>
               <AppChip
                 label="On"
                 palette={palette}
-                active={showCageLabels}
-                onPress={() => setShowCageLabels(true)}
+                active={autoNoteBehavior}
+                onPress={() => setAutoNoteBehavior(true)}
               />
               <AppChip
                 label="Off"
                 palette={palette}
-                active={!showCageLabels}
-                onPress={() => setShowCageLabels(false)}
+                active={!autoNoteBehavior}
+                onPress={() => setAutoNoteBehavior(false)}
+              />
+            </View>
+          </View>
+
+          <View style={styles.settingRow}>
+            <Text style={[styles.settingLabel, { color: palette.textPrimary }]}>
+              Disable Highlighting
+            </Text>
+            <View style={styles.optionRow}>
+              <AppChip
+                label="On"
+                palette={palette}
+                active={disableHighlighting}
+                onPress={() => setDisableHighlighting(true)}
+              />
+              <AppChip
+                label="Off"
+                palette={palette}
+                active={!disableHighlighting}
+                onPress={() => setDisableHighlighting(false)}
+              />
+            </View>
+          </View>
+
+          <View style={styles.settingRow}>
+            <Text style={[styles.settingLabel, { color: palette.textPrimary }]}>
+              Zen Mode (Hide metrics)
+            </Text>
+            <View style={styles.optionRow}>
+              <AppChip
+                label="On"
+                palette={palette}
+                active={zenMode}
+                onPress={() => setZenMode(true)}
+              />
+              <AppChip
+                label="Off"
+                palette={palette}
+                active={!zenMode}
+                onPress={() => setZenMode(false)}
               />
             </View>
           </View>
         </SectionCard>
-
-        <SettingsSyncPanel palette={palette} />
 
         <SectionCard title="Actions" subtitle="Reset behavior or puzzle progress" palette={palette}>
           <View style={styles.buttonRow}>

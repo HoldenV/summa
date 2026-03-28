@@ -4,7 +4,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppSettingsStore } from "../../state/appSettingsStore";
 import { type AccentName, useThemeStore } from "../../state/themeStore";
 import { AppChip, SectionCard } from "../components/AppPrimitives";
-import { SettingsSyncPanel } from "../components/SettingsSyncPanel";
 import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
@@ -110,8 +109,6 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
             />
           </View>
         </SectionCard>
-
-        <SettingsSyncPanel palette={palette} />
 
         <Pressable
           onPress={() => {

@@ -1,9 +1,10 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import type { AuthProvider } from "../../data/firebase/authRepository";
-import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
+import { useFriendStore } from "../../state/friendStore";
+import type { FriendRelationship } from "../../domain/friends/types";
 import { AppButton } from "../components/AppPrimitives";
 import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
@@ -12,31 +13,32 @@ interface FriendsScreenProps {
   onBack: () => void;
 }
 
-const mockFriends = [
-  { name: "River", streak: 12, status: "online" },
-  { name: "Kai", streak: 8, status: "offline" },
-  { name: "Noa", streak: 15, status: "online" },
-  { name: "Mina", streak: 4, status: "away" },
-] as const;
-
 export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
   const palette = useThemePalette();
 
   const user = useUserStore((state) => state.user);
-  const signIn = useUserStore((state) => state.signIn);
-  const isSwitchingProvider = useUserStore((state) => state.isSwitchingProvider);
-  const setCurrentUserId = usePuzzleStore((state) => state.setCurrentUserId);
+  const relationships = useFriendStore((state) => state.relationships);
+  const addFriendByCode = useFriendStore((state) => state.addFriendByCode);
+  const isLoading = useFriendStore((state) => state.isLoading);
 
-  const handleSignIn = (provider: AuthProvider) => {
-    void (async () => {
-      const nextUser = await signIn(provider);
-      if (nextUser) {
-        setCurrentUserId(nextUser.id);
+  const [friendCodeInput, setFriendCodeInput] = useState("");
+
+  const handleAddFriend = async () => {
+    if (!user) return;
+
+    const code = friendCodeInput.trim().toUpperCase();
+    if (code.length === 6) {
+      triggerTapHaptic();
+      const result = await addFriendByCode(user.id, code);
+
+      if (result.success) {
+        setFriendCodeInput("");
+        Alert.alert("Success", result.message);
+      } else {
+        Alert.alert("Error", result.message);
       }
-    })();
+    }
   };
-
-  const providerLabel = user?.provider ? user.provider.toUpperCase() : "GUEST";
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]}>
@@ -44,7 +46,7 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
         <View style={styles.header}>
           <Text style={[styles.title, { color: palette.textPrimary }]}>Friends</Text>
           <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-            Social + identity hub
+            CODE <Text style={{ color: palette.accentStrong }}>{user?.friendCode ?? "..."}</Text>
           </Text>
         </View>
 
@@ -54,64 +56,69 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
             { borderColor: palette.border, backgroundColor: palette.surface },
           ]}
         >
-          <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
-            Account Provider
-          </Text>
-          <Text style={[styles.accountMeta, { color: palette.textSecondary }]}>
-            {user?.displayName ?? "Anonymous Solver"} | {providerLabel}
-          </Text>
+          <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>Add a Friend</Text>
           <View style={styles.providerRow}>
-            <AppButton
-              label="Apple"
-              onPress={() => handleSignIn("apple")}
-              palette={palette}
-              disabled={isSwitchingProvider}
+            <TextInput
+              style={[
+                styles.codeInput,
+                {
+                  borderColor: palette.border,
+                  backgroundColor: palette.background,
+                  color: palette.textPrimary,
+                },
+              ]}
+              placeholder="ENTER 6 DIGIT CODE"
+              placeholderTextColor={palette.textSecondary}
+              value={friendCodeInput}
+              onChangeText={(text) => setFriendCodeInput(text.toUpperCase())}
+              maxLength={6}
+              autoCapitalize="characters"
+              autoCorrect={false}
             />
             <AppButton
-              label="Google"
-              onPress={() => handleSignIn("google")}
+              label={isLoading ? "..." : "Add"}
+              onPress={handleAddFriend}
               palette={palette}
-              disabled={isSwitchingProvider}
-            />
-            <AppButton
-              label="Guest"
-              onPress={() => handleSignIn("guest")}
-              palette={palette}
-              disabled={isSwitchingProvider}
+              disabled={friendCodeInput.trim().length !== 6 || isLoading}
             />
           </View>
-          <Text style={[styles.syncHint, { color: palette.textSecondary }]}>
-            Settings and game attempts save locally first, then sync when available.
-          </Text>
         </View>
 
         <View
           style={[styles.panel, { borderColor: palette.border, backgroundColor: palette.surface }]}
         >
-          {mockFriends.map((friend) => (
-            <View
-              key={friend.name}
-              style={[styles.friendRow, { borderBottomColor: palette.border }]}
-            >
-              <View style={styles.friendTextBlock}>
-                <Text style={[styles.friendName, { color: palette.textPrimary }]}>
-                  {friend.name}
-                </Text>
-                <Text style={[styles.friendMeta, { color: palette.textSecondary }]}>
-                  {friend.status.toUpperCase()} | STREAK {friend.streak}
-                </Text>
-              </View>
+          {relationships.length > 0 ? (
+            relationships.map((friend: FriendRelationship) => (
               <View
-                style={[
-                  styles.dot,
-                  {
-                    backgroundColor:
-                      friend.status === "online" ? palette.success : palette.textSecondary,
-                  },
-                ]}
-              />
+                key={friend.id}
+                style={[styles.friendRow, { borderBottomColor: palette.border }]}
+              >
+                <View style={styles.friendTextBlock}>
+                  <Text style={[styles.friendName, { color: palette.textPrimary }]}>
+                    {friend.displayName}
+                  </Text>
+                  <Text style={[styles.friendMeta, { color: palette.textSecondary }]}>
+                    {friend.status.toUpperCase()}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.dot,
+                    {
+                      backgroundColor:
+                        friend.status === "accepted" ? palette.success : palette.textSecondary,
+                    },
+                  ]}
+                />
+              </View>
+            ))
+          ) : (
+            <View style={{ paddingVertical: 20, alignItems: "center" }}>
+              <Text style={{ color: palette.textSecondary, fontSize: 13, fontWeight: "600" }}>
+                NO FRIENDS YET
+              </Text>
             </View>
-          ))}
+          )}
         </View>
 
         <Pressable
@@ -179,6 +186,17 @@ const styles = StyleSheet.create({
   providerRow: {
     flexDirection: "row",
     gap: 8,
+  },
+  codeInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 0,
+    height: 48,
+    paddingHorizontal: 16,
+    fontSize: 14,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 1.1,
   },
   syncHint: {
     fontSize: 11,

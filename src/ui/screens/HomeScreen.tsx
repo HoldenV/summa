@@ -3,6 +3,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-nativ
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { KenKenDifficulty } from "../../domain/kenken/types";
+import { useUserStore } from "../../state/userStore";
 import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
@@ -23,17 +24,49 @@ type PlayStage = "sizes" | "difficulty";
 interface HomeScreenProps {
   onStartGame: (entry: StartGameRequest) => void;
   onOpenGlobalSettings: () => void;
-  onOpenStatistics: () => void;
+  onOpenAccount: () => void;
   onOpenFriends: () => void;
+  onNavigateToLogin: () => void;
 }
 
 export function HomeScreen({
   onStartGame,
   onOpenGlobalSettings,
-  onOpenStatistics,
+  onOpenAccount,
   onOpenFriends,
+  onNavigateToLogin,
 }: Readonly<HomeScreenProps>) {
   const palette = useThemePalette();
+  const user = useUserStore((state) => state.user);
+
+  const [tooltipVisible, setTooltipVisible] = useState(false);
+  const tooltipFade = useRef(new Animated.Value(0)).current;
+
+  const showTooltip = () => {
+    setTooltipVisible(true);
+    Animated.sequence([
+      Animated.timing(tooltipFade, {
+        toValue: 1,
+        duration: 240,
+        useNativeDriver: true,
+      }),
+      Animated.delay(1800),
+      Animated.timing(tooltipFade, {
+        toValue: 0,
+        duration: 320,
+        useNativeDriver: true,
+      }),
+    ]).start(() => setTooltipVisible(false));
+  };
+
+  const requireAccount = (action: () => void) => () => {
+    triggerTapHaptic();
+    if (user?.isAnonymous) {
+      showTooltip();
+      return;
+    }
+    action();
+  };
 
   const [isPlayFlow, setIsPlayFlow] = useState(false);
   const [playStage, setPlayStage] = useState<PlayStage>("sizes");
@@ -146,7 +179,7 @@ export function HomeScreen({
             Daily KenKen challenge
           </Text>
         </View>
-
+        Index: 183
         <View style={styles.menuDock}>
           <Animated.View
             pointerEvents={isPlayFlow ? "none" : "auto"}
@@ -156,7 +189,7 @@ export function HomeScreen({
             ]}
           >
             <Pressable
-              onPress={onPressWithHaptic(() => onStartGame({ mode: "daily" }))}
+              onPress={requireAccount(() => onStartGame({ mode: "daily" }))}
               style={styles.wordPressable}
             >
               <Text style={[styles.actionWord, { color: palette.accentStrong }]}>Daily</Text>
@@ -168,7 +201,7 @@ export function HomeScreen({
               <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Play</Text>
             </Pressable>
 
-            <Pressable onPress={onPressWithHaptic(onOpenFriends)} style={styles.wordPressable}>
+            <Pressable onPress={requireAccount(onOpenFriends)} style={styles.wordPressable}>
               <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Friends</Text>
             </Pressable>
           </Animated.View>
@@ -241,24 +274,54 @@ export function HomeScreen({
                 </Pressable>
               </>
             )}
-
-            <Pressable
-              onPress={onPressWithHaptic(onPlayBack)}
-              style={[
-                styles.backButton,
-                { borderColor: palette.border, backgroundColor: palette.surface },
-              ]}
-            >
-              <Text style={[styles.backIcon, { color: palette.textPrimary }]}>{"<"}</Text>
-              <Text style={[styles.backLabel, { color: palette.textPrimary }]}>Back</Text>
-            </Pressable>
           </Animated.View>
         </View>
-
         <Animated.View
           pointerEvents={isPlayFlow ? "none" : "auto"}
           style={[
-            styles.cornerWidgetRow,
+            styles.midSection,
+            {
+              opacity: homeOptionsOpacity,
+              transform: [{ translateX: homeOptionsTranslateX }, { translateY: -40 }],
+            },
+          ]}
+        >
+          {user?.isAnonymous && (
+            <Pressable
+              onPress={onPressWithHaptic(onNavigateToLogin)}
+              style={[styles.createAccountBox, { backgroundColor: palette.accent }]}
+            >
+              <Text style={[styles.createAccountText, { color: palette.background }]}>
+                Create Account
+              </Text>
+            </Pressable>
+          )}
+        </Animated.View>
+        <Animated.View
+          pointerEvents={isPlayFlow ? "auto" : "none"}
+          style={[
+            styles.playFlowFooter,
+            {
+              opacity: playOpacity,
+              transform: [{ translateX: playTranslateX }],
+            },
+          ]}
+        >
+          <Pressable
+            onPress={onPressWithHaptic(onPlayBack)}
+            style={[
+              styles.backButton,
+              { borderColor: palette.border, backgroundColor: palette.surface },
+            ]}
+          >
+            <Text style={[styles.backIcon, { color: palette.textPrimary }]}>{"<"}</Text>
+            <Text style={[styles.backLabel, { color: palette.textPrimary }]}>Back</Text>
+          </Pressable>
+        </Animated.View>
+        <Animated.View
+          pointerEvents={isPlayFlow ? "none" : "auto"}
+          style={[
+            styles.footer,
             { opacity: homeOptionsOpacity, transform: [{ translateX: homeOptionsTranslateX }] },
           ]}
         >
@@ -267,12 +330,18 @@ export function HomeScreen({
               Settings
             </Text>
           </Pressable>
-          <Pressable onPress={onPressWithHaptic(onOpenStatistics)} style={styles.cornerWidget}>
-            <Text style={[styles.cornerWidgetText, { color: palette.textSecondary }]}>
-              Statistics
-            </Text>
+          <Pressable onPress={requireAccount(onOpenAccount)} style={styles.cornerWidget}>
+            <Text style={[styles.cornerWidgetText, { color: palette.textSecondary }]}>Account</Text>
           </Pressable>
         </Animated.View>
+        {tooltipVisible && (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.tooltipOverlay, { backgroundColor: "red", opacity: tooltipFade }]}
+          >
+            <Text style={[styles.tooltipText, { color: "white" }]}>Create an account first!</Text>
+          </Animated.View>
+        )}
       </View>
     </SafeAreaView>
   );
@@ -318,6 +387,15 @@ const styles = StyleSheet.create({
     width: "100%",
     gap: 14,
   },
+  playFlowFooter: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 70,
+    paddingHorizontal: 24,
+    justifyContent: "center",
+  },
   stageLabel: {
     fontSize: 13,
     textTransform: "uppercase",
@@ -338,23 +416,53 @@ const styles = StyleSheet.create({
     width: 120,
     height: 1,
   },
-  cornerWidgetRow: {
+  midSection: {
+    height: 80,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  createAccountBox: {
+    paddingVertical: 12,
+    paddingHorizontal: 32,
+    borderRadius: 0,
+    minWidth: 200,
+    alignItems: "center",
+  },
+  createAccountText: {
+    fontSize: 14,
+    fontWeight: "900",
+    textTransform: "uppercase",
+    letterSpacing: 1.2,
+  },
+  footer: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingBottom: 8,
   },
   cornerWidget: {
-    borderWidth: 1,
-    borderColor: "transparent",
     paddingVertical: 6,
     paddingHorizontal: 2,
   },
   cornerWidgetText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "700",
     textTransform: "uppercase",
-    letterSpacing: 1.1,
+    letterSpacing: 1.2,
+  },
+  tooltipOverlay: {
+    position: "absolute",
+    bottom: 154,
+    alignSelf: "center",
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 4,
+  },
+  tooltipText: {
+    fontSize: 13,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
   },
   backButton: {
     marginTop: "auto",

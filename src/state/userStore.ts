@@ -1,7 +1,11 @@
 import { create } from "zustand";
 
 import type { AuthProvider, UserProfile } from "../data/firebase/authRepository";
-import { getOrCreateAnonymousUser, signInWithProvider } from "../data/firebase/authRepository";
+import {
+  loadUserProfile,
+  signInWithProvider,
+  clearUserProfile,
+} from "../data/firebase/authRepository";
 import { reportError } from "../data/observability/errorReporter";
 
 interface UserStoreState {
@@ -10,6 +14,7 @@ interface UserStoreState {
   isSwitchingProvider: boolean;
   initializeUser: () => Promise<void>;
   signIn: (provider: AuthProvider) => Promise<UserProfile | null>;
+  signOut: () => Promise<void>;
 }
 
 export const useUserStore = create<UserStoreState>((set) => ({
@@ -19,7 +24,7 @@ export const useUserStore = create<UserStoreState>((set) => ({
   initializeUser: async () => {
     set({ isLoading: true });
     try {
-      const user = await getOrCreateAnonymousUser();
+      const user = await loadUserProfile();
       set({ user, isLoading: false });
     } catch (error) {
       reportError(error, { stage: "initialize-user" });
@@ -35,6 +40,14 @@ export const useUserStore = create<UserStoreState>((set) => ({
     } catch {
       set({ isSwitchingProvider: false });
       return null;
+    }
+  },
+  signOut: async () => {
+    try {
+      await clearUserProfile();
+      set({ user: null });
+    } catch (error) {
+      reportError(error, { stage: "sign-out" });
     }
   },
 }));

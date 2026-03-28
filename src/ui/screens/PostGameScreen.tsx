@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useFriendStore } from "../../state/friendStore";
 import { useLeaderboardStore } from "../../state/leaderboardStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
+import { useUserStore } from "../../state/userStore";
 import { AppButton, AppChip, SectionCard } from "../components/AppPrimitives";
 import { useThemePalette } from "../theme/themePalette";
 
@@ -25,6 +26,7 @@ export function PostGameScreen({ onPlayAgain, onBackHome }: Readonly<PostGameScr
   const dailyFriends = useLeaderboardStore((state) => state.dailyFriends);
 
   const relationships = useFriendStore((state) => state.relationships);
+  const user = useUserStore((state) => state.user);
 
   const pendingFriends = useMemo(
     () => relationships.filter((friend) => friend.status === "pending"),
@@ -104,16 +106,41 @@ export function PostGameScreen({ onPlayAgain, onBackHome }: Readonly<PostGameScr
             />
           </View>
 
-          {activeBoard.slice(0, 4).map((entry) => (
-            <View key={entry.userId} style={styles.infoRow}>
-              <Text style={[styles.infoLabel, { color: palette.textPrimary }]}>
-                #{entry.rank} {entry.displayName}
+          {user?.isAnonymous ? (
+            <View style={{ paddingVertical: 12 }}>
+              <Text
+                style={{
+                  color: palette.accentStrong,
+                  fontSize: 13,
+                  fontWeight: "800",
+                  textTransform: "uppercase",
+                }}
+              >
+                GUEST MODE
               </Text>
-              <Text style={[styles.infoValue, { color: palette.textSecondary }]}>
-                {entry.score}
+              <Text
+                style={{
+                  color: palette.textSecondary,
+                  fontSize: 13,
+                  fontWeight: "500",
+                  marginTop: 4,
+                }}
+              >
+                Create an account to participate in the global and friend leaderboards.
               </Text>
             </View>
-          ))}
+          ) : (
+            activeBoard.slice(0, 4).map((entry) => (
+              <View key={entry.userId} style={styles.infoRow}>
+                <Text style={[styles.infoLabel, { color: palette.textPrimary }]}>
+                  #{entry.rank} {entry.displayName}
+                </Text>
+                <Text style={[styles.infoValue, { color: palette.textSecondary }]}>
+                  {entry.score}
+                </Text>
+              </View>
+            ))
+          )}
         </SectionCard>
 
         <View
