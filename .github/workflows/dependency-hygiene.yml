@@ -1,0 +1,31 @@
+name: Dependency Hygiene
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 13 * * 1"
+
+jobs:
+  dependency-hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check direct dependency deprecations
+        run: npm run deps:deprecated
+
+      - name: Check for outdated direct dependencies
+        run: npm run deps:outdated
+
+      - name: Audit for known vulnerabilities
+        run: npm run audit

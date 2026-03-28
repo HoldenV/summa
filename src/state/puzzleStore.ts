@@ -1,0 +1,586 @@
+import { create } from "zustand";
+import { nanoid } from "nanoid/non-secure";
+
+import type { ClientAttempt } from "../domain/attempt/types";
+import { sampleKenKenPuzzle } from "../domain/kenken/samplePuzzle";
+import type {
+  KenKenDifficulty,
+  KenKenPuzzleDefinition,
+  PuzzleAttemptMetrics,
+  ScoreReceipt,
+} from "../domain/kenken/types";
+import { isMoveValid, validateCompletedBoard } from "../domain/kenken/validator";
+import { buildScoreReceipt } from "../domain/scoring/score";
+import {
+  loadPendingAttempts,
+  loadSession,
+  savePendingAttempts,
+  saveSession,
+} from "../data/cache/sessionCache";
+import { loadSyncMeta, saveSyncMeta } from "../data/cache/syncMetaCache";
+import { generatePuzzle, getDailyPuzzle } from "../data/repositories/puzzleRepository";
+import { syncAttempt, waitForRetryWindow } from "../data/sync/attemptSyncService";
+
+type SyncStatus = "synced" | "pending" | "failed";
+type StartGameConfig =
+  | { mode: "daily" }
+  | { mode: "custom"; size: number; difficulty: KenKenDifficulty };
+
+interface UndoSnapshot {
+  grid: number[][];
+  notes: number[][][];
+  struckNotes: number[][][];
+  hintsUsed: number;
+  aidsUsed: number;
+  mistakes: number;
+  resetsUsed: number;
+}
+
+function createEmptyNotes(size: number): number[][][] {
+  return Array.from({ length: size }, () => Array.from({ length: size }, () => [] as number[]));
+}
+
+function cloneNotesGrid(notes: number[][][]): number[][][] {
+  return notes.map((row) => row.map((cellNotes) => [...cellNotes]));
+}
+
+function toUniqueSorted(values: number[]): number[] {
+  return [...new Set(values)].sort((left, right) => left - right);
+}
+
+function buildAutoNotes(puzzle: KenKenPuzzleDefinition, grid: number[][]): number[][][] {
+  const notes = createEmptyNotes(puzzle.size);
+
+  for (let row = 0; row < puzzle.size; row += 1) {
+    for (let col = 0; col < puzzle.size; col += 1) {
+      if (grid[row][col] > 0) {
+        continue;
+      }
+
+      const candidates: number[] = [];
+      for (let value = 1; value <= puzzle.size; value += 1) {
+        if (isMoveValid(puzzle, grid, row, col, value)) {
+          candidates.push(value);
+        }
+      }
+
+      notes[row][col] = candidates;
+    }
+  }
+
+  return notes;
+}
+
+function normalizeStruckNotes(notes: number[][][], struckNotes: number[][][]): number[][][] {
+  const normalized = createEmptyNotes(notes.length);
+
+  for (let row = 0; row < notes.length; row += 1) {
+    for (let col = 0; col < notes[row].length; col += 1) {
+      const allowed = new Set(notes[row][col]);
+      normalized[row][col] = struckNotes[row][col].filter((value) => allowed.has(value));
+    }
+  }
+
+  return normalized;
+}
+
+interface PuzzleStoreState {
+  currentUserId: string;
+  puzzle: KenKenPuzzleDefinition;
+  grid: number[][];
+  notes: number[][][];
+  struckNotes: number[][][];
+  elapsedSeconds: number;
+  hintsUsed: number;
+  aidsUsed: number;
+  mistakes: number;
+  resetsUsed: number;
+  isRunning: boolean;
+  isComplete: boolean;
+  isHydrating: boolean;
+  isNoteMode: boolean;
+  isStrikeMode: boolean;
+  syncStatus: SyncStatus;
+  lastSyncedAt: number | null;
+  lastSyncError: string | null;
+  pendingAttempts: ClientAttempt[];
+  lastReceipt: ScoreReceipt | null;
+  undoStack: UndoSnapshot[];
+  setCurrentUserId: (userId: string) => void;
+  hydrate: () => Promise<void>;
+  startGame: (config: StartGameConfig) => Promise<void>;
+  cycleCell: (row: number, col: number) => void;
+  setCellValue: (row: number, col: number, value: number) => void;
+  clearCell: (row: number, col: number) => void;
+  toggleCellNote: (row: number, col: number, value: number) => void;
+  toggleCellStruckNote: (row: number, col: number, value: number) => void;
+  setNoteMode: (enabled: boolean) => void;
+  setStrikeMode: (enabled: boolean) => void;
+  toggleNoteMode: () => void;
+  toggleStrikeMode: () => void;
+  undo: () => void;
+  tick: () => void;
+  recordHint: () => void;
+  recordAid: () => void;
+  submit: () => boolean;
+  syncPendingAttempts: () => Promise<void>;
+  reset: () => void;
+}
+
+function createEmptyGrid(size: number): number[][] {
+  return Array.from({ length: size }, () => Array.from({ length: size }, () => 0));
+}
+
+function cloneGrid(grid: number[][]): number[][] {
+  return grid.map((row) => [...row]);
+}
+
+function buildMetrics(state: PuzzleStoreState): PuzzleAttemptMetrics {
+  return {
+    elapsedSeconds: state.elapsedSeconds,
+    hintsUsed: state.hintsUsed,
+    aidsUsed: state.aidsUsed,
+    mistakes: state.mistakes,
+    resetsUsed: state.resetsUsed,
+  };
+}
+
+function persistSessionState(state: PuzzleStoreState): void {
+  void saveSession({
+    grid: state.grid,
+    elapsedSeconds: state.elapsedSeconds,
+    hintsUsed: state.hintsUsed,
+    aidsUsed: state.aidsUsed,
+    mistakes: state.mistakes,
+    resetsUsed: state.resetsUsed,
+  });
+}
+
+function buildUndoSnapshot(state: PuzzleStoreState): UndoSnapshot {
+  return {
+    grid: cloneGrid(state.grid),
+    notes: cloneNotesGrid(state.notes),
+    struckNotes: cloneNotesGrid(state.struckNotes),
+    hintsUsed: state.hintsUsed,
+    aidsUsed: state.aidsUsed,
+    mistakes: state.mistakes,
+    resetsUsed: state.resetsUsed,
+  };
+}
+
+function pushUndoSnapshot(state: PuzzleStoreState): UndoSnapshot[] {
+  const nextStack = [...state.undoStack, buildUndoSnapshot(state)];
+  if (nextStack.length > 120) {
+    nextStack.shift();
+  }
+  return nextStack;
+}
+
+export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
+  currentUserId: "local-anonymous",
+  puzzle: sampleKenKenPuzzle,
+  grid: createEmptyGrid(sampleKenKenPuzzle.size),
+  notes: createEmptyNotes(sampleKenKenPuzzle.size),
+  struckNotes: createEmptyNotes(sampleKenKenPuzzle.size),
+  elapsedSeconds: 0,
+  hintsUsed: 0,
+  aidsUsed: 0,
+  mistakes: 0,
+  resetsUsed: 0,
+  isRunning: true,
+  isComplete: false,
+  isHydrating: false,
+  isNoteMode: false,
+  isStrikeMode: false,
+  syncStatus: "synced",
+  lastSyncedAt: null,
+  lastSyncError: null,
+  pendingAttempts: [],
+  lastReceipt: null,
+  undoStack: [],
+
+  setCurrentUserId: (userId) => {
+    set({ currentUserId: userId });
+  },
+
+  hydrate: async () => {
+    set({ isHydrating: true });
+
+    const [puzzle, savedSession, pendingAttempts, syncMeta] = await Promise.all([
+      getDailyPuzzle(),
+      loadSession(),
+      loadPendingAttempts(),
+      loadSyncMeta(),
+    ]);
+
+    const hydratedGrid = savedSession?.grid ?? createEmptyGrid(puzzle.size);
+    const autoNotes = buildAutoNotes(puzzle, hydratedGrid);
+
+    set({
+      puzzle,
+      grid: hydratedGrid,
+      notes: autoNotes,
+      struckNotes: createEmptyNotes(puzzle.size),
+      elapsedSeconds: savedSession?.elapsedSeconds ?? 0,
+      hintsUsed: savedSession?.hintsUsed ?? 0,
+      aidsUsed: savedSession?.aidsUsed ?? 0,
+      mistakes: savedSession?.mistakes ?? 0,
+      resetsUsed: savedSession?.resetsUsed ?? 0,
+      isNoteMode: false,
+      isStrikeMode: false,
+      pendingAttempts,
+      syncStatus: pendingAttempts.length > 0 ? "pending" : "synced",
+      lastSyncedAt: syncMeta?.lastSyncedAt ?? null,
+      undoStack: [],
+      isHydrating: false,
+    });
+
+    if (pendingAttempts.length > 0) {
+      void get().syncPendingAttempts();
+    }
+  },
+
+  startGame: async (config) => {
+    const nextPuzzle =
+      config.mode === "daily"
+        ? await getDailyPuzzle()
+        : generatePuzzle(config.size, config.difficulty);
+
+    set({
+      puzzle: nextPuzzle,
+      grid: createEmptyGrid(nextPuzzle.size),
+      notes: buildAutoNotes(nextPuzzle, createEmptyGrid(nextPuzzle.size)),
+      struckNotes: createEmptyNotes(nextPuzzle.size),
+      elapsedSeconds: 0,
+      hintsUsed: 0,
+      aidsUsed: 0,
+      mistakes: 0,
+      resetsUsed: 0,
+      isRunning: true,
+      isComplete: false,
+      isNoteMode: false,
+      isStrikeMode: false,
+      lastReceipt: null,
+      undoStack: [],
+    });
+
+    persistSessionState(get());
+  },
+
+  cycleCell: (row, col) => {
+    const state = get();
+
+    if (state.isComplete) {
+      return;
+    }
+
+    const currentValue = state.grid[row][col];
+    const nextValue = currentValue >= state.puzzle.size ? 0 : currentValue + 1;
+    get().setCellValue(row, col, nextValue);
+  },
+
+  setCellValue: (row, col, value) => {
+    const state = get();
+
+    if (state.isComplete) {
+      return;
+    }
+
+    if (value === 0) {
+      const undoStack = pushUndoSnapshot(state);
+      const updatedGrid = cloneGrid(state.grid);
+      updatedGrid[row][col] = 0;
+      const notes = buildAutoNotes(state.puzzle, updatedGrid);
+      const struckNotes = normalizeStruckNotes(notes, state.struckNotes);
+      set({ grid: updatedGrid, notes, struckNotes, undoStack });
+      persistSessionState(get());
+      return;
+    }
+
+    if (value < 1 || value > state.puzzle.size) {
+      return;
+    }
+
+    if (isMoveValid(state.puzzle, state.grid, row, col, value)) {
+      const undoStack = pushUndoSnapshot(state);
+      const updatedGrid = cloneGrid(state.grid);
+      updatedGrid[row][col] = value;
+      const notes = buildAutoNotes(state.puzzle, updatedGrid);
+      const struckNotes = normalizeStruckNotes(notes, state.struckNotes);
+      set({ grid: updatedGrid, notes, struckNotes, undoStack });
+      persistSessionState(get());
+      return;
+    }
+
+    set({ mistakes: state.mistakes + 1 });
+    persistSessionState(get());
+  },
+
+  clearCell: (row, col) => {
+    get().setCellValue(row, col, 0);
+  },
+
+  toggleCellNote: (row, col, value) => {
+    const state = get();
+
+    if (state.isComplete || value < 1 || value > state.puzzle.size || state.grid[row][col] > 0) {
+      return;
+    }
+
+    const undoStack = pushUndoSnapshot(state);
+    const notes = cloneNotesGrid(state.notes);
+    const struckNotes = cloneNotesGrid(state.struckNotes);
+
+    const currentNotes = notes[row][col];
+    const hasValue = currentNotes.includes(value);
+
+    notes[row][col] = hasValue
+      ? currentNotes.filter((note) => note !== value)
+      : toUniqueSorted([...currentNotes, value]);
+
+    if (hasValue) {
+      struckNotes[row][col] = struckNotes[row][col].filter((note) => note !== value);
+    }
+
+    set({ notes, struckNotes, undoStack });
+  },
+
+  toggleCellStruckNote: (row, col, value) => {
+    const state = get();
+
+    if (state.isComplete || value < 1 || value > state.puzzle.size || state.grid[row][col] > 0) {
+      return;
+    }
+
+    const undoStack = pushUndoSnapshot(state);
+    const notes = cloneNotesGrid(state.notes);
+    const struckNotes = cloneNotesGrid(state.struckNotes);
+
+    if (!notes[row][col].includes(value)) {
+      notes[row][col] = toUniqueSorted([...notes[row][col], value]);
+    }
+
+    if (struckNotes[row][col].includes(value)) {
+      struckNotes[row][col] = struckNotes[row][col].filter((note) => note !== value);
+    } else {
+      struckNotes[row][col] = toUniqueSorted([...struckNotes[row][col], value]);
+    }
+
+    set({ notes, struckNotes, undoStack });
+  },
+
+  setNoteMode: (enabled) => {
+    set({ isNoteMode: enabled });
+  },
+
+  setStrikeMode: (enabled) => {
+    set({ isStrikeMode: enabled });
+  },
+
+  toggleNoteMode: () => {
+    const state = get();
+    set({ isNoteMode: !state.isNoteMode });
+  },
+
+  toggleStrikeMode: () => {
+    const state = get();
+    set({ isStrikeMode: !state.isStrikeMode });
+  },
+
+  undo: () => {
+    const state = get();
+    const previous = state.undoStack.at(-1);
+
+    if (!previous) {
+      return;
+    }
+
+    const undoStack = state.undoStack.slice(0, -1);
+
+    set({
+      grid: previous.grid,
+      notes: previous.notes,
+      struckNotes: previous.struckNotes,
+      hintsUsed: previous.hintsUsed,
+      aidsUsed: previous.aidsUsed,
+      mistakes: previous.mistakes,
+      resetsUsed: previous.resetsUsed,
+      undoStack,
+    });
+
+    persistSessionState(get());
+  },
+
+  tick: () => {
+    const state = get();
+
+    if (!state.isRunning || state.isComplete) {
+      return;
+    }
+
+    set({ elapsedSeconds: state.elapsedSeconds + 1 });
+    if ((state.elapsedSeconds + 1) % 30 === 0) {
+      persistSessionState(get());
+    }
+  },
+
+  recordHint: () => {
+    const state = get();
+
+    if (state.isComplete) {
+      return;
+    }
+
+    const undoStack = pushUndoSnapshot(state);
+    set({ hintsUsed: state.hintsUsed + 1, undoStack });
+    persistSessionState(get());
+  },
+
+  recordAid: () => {
+    const state = get();
+
+    if (state.isComplete) {
+      return;
+    }
+
+    const undoStack = pushUndoSnapshot(state);
+    set({ aidsUsed: state.aidsUsed + 1, undoStack });
+    persistSessionState(get());
+  },
+
+  submit: () => {
+    const state = get();
+
+    if (state.isComplete) {
+      return true;
+    }
+
+    const solved = validateCompletedBoard(state.puzzle, state.grid);
+
+    if (!solved) {
+      set({ mistakes: state.mistakes + 1 });
+      persistSessionState(get());
+      return false;
+    }
+
+    const receipt = buildScoreReceipt(
+      state.puzzle.id,
+      state.puzzle.difficulty,
+      buildMetrics(state),
+    );
+
+    const attempt: ClientAttempt = {
+      id: nanoid(10),
+      idempotencyKey: `${state.currentUserId}__${state.puzzle.dailyDate}`,
+      userId: state.currentUserId,
+      puzzleId: state.puzzle.id,
+      dailyDate: state.puzzle.dailyDate,
+      finalGrid: state.grid,
+      metrics: buildMetrics(state),
+      submittedAt: Date.now(),
+      syncStatus: "pending",
+      retryCount: 0,
+    };
+
+    const alreadyQueued = state.pendingAttempts.some(
+      (queued) => queued.idempotencyKey === attempt.idempotencyKey,
+    );
+
+    if (alreadyQueued) {
+      set({
+        isComplete: true,
+        isRunning: false,
+        lastReceipt: receipt,
+      });
+      return true;
+    }
+
+    const updatedPending = [...state.pendingAttempts, attempt];
+
+    set({
+      isComplete: true,
+      isRunning: false,
+      lastReceipt: receipt,
+      pendingAttempts: updatedPending,
+      syncStatus: "pending",
+      lastSyncError: null,
+    });
+
+    void savePendingAttempts(updatedPending);
+    void get().syncPendingAttempts();
+
+    return true;
+  },
+
+  syncPendingAttempts: async () => {
+    const { pendingAttempts } = get();
+
+    if (pendingAttempts.length === 0) {
+      set({ syncStatus: "synced", lastSyncError: null });
+      return;
+    }
+
+    set({ syncStatus: "pending", lastSyncError: null });
+
+    const nextPending: ClientAttempt[] = [];
+    let syncedCount = 0;
+
+    for (const attempt of pendingAttempts) {
+      if (attempt.retryCount > 0) {
+        await waitForRetryWindow(attempt.retryCount);
+      }
+
+      const result = await syncAttempt(attempt);
+
+      if (result.success) {
+        syncedCount += 1;
+        continue;
+      }
+
+      nextPending.push({
+        ...attempt,
+        retryCount: result.nextRetryCount,
+        syncStatus: "failed",
+      });
+    }
+
+    const syncedAt = syncedCount > 0 ? Date.now() : get().lastSyncedAt;
+
+    set({
+      pendingAttempts: nextPending,
+      syncStatus: nextPending.length === 0 ? "synced" : "failed",
+      lastSyncedAt: syncedAt,
+      lastSyncError:
+        nextPending.length === 0 ? null : "Some attempts could not be synced yet. Will retry.",
+    });
+
+    await savePendingAttempts(nextPending);
+    await saveSyncMeta({ lastSyncedAt: syncedAt });
+  },
+
+  reset: () => {
+    const state = get();
+    const puzzle = state.puzzle;
+    const undoStack = pushUndoSnapshot(state);
+    const grid = createEmptyGrid(puzzle.size);
+    const notes = buildAutoNotes(puzzle, grid);
+
+    set({
+      grid,
+      notes,
+      struckNotes: createEmptyNotes(puzzle.size),
+      elapsedSeconds: 0,
+      hintsUsed: 0,
+      aidsUsed: 0,
+      mistakes: 0,
+      resetsUsed: state.resetsUsed + 1,
+      isRunning: true,
+      isComplete: false,
+      isNoteMode: false,
+      isStrikeMode: false,
+      lastReceipt: null,
+      undoStack,
+    });
+    persistSessionState(get());
+  },
+}));

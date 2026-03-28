@@ -1,0 +1,6 @@
+name = "summa-worker"
+main = "src/index.js"
+compatibility_date = "2026-03-27"
+
+[triggers]
+crons = ["0 0 * * *"]

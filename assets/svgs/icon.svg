@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#000000" />
+  <g transform="translate(262, 262)">
+    <!-- Top-left -->
+    <rect x="0" y="0" width="240" height="240" rx="48" fill="#FFFFFF" />
+    <path d="M 120 70 L 120 170 M 70 120 L 170 120" stroke="#000000" stroke-width="24" stroke-linecap="round" />
+    <!-- Top-right -->
+    <rect x="260" y="0" width="240" height="240" rx="48" fill="#000000" stroke="#FFFFFF" stroke-width="12" />
+    <path d="M 330 120 L 430 120" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" />
+    <!-- Bottom-left -->
+    <rect x="0" y="260" width="240" height="240" rx="48" fill="#000000" stroke="#FFFFFF" stroke-width="12" />
+    <path d="M 85 345 L 155 415 M 155 345 L 85 415" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" />
+    <!-- Bottom-right -->
+    <rect x="260" y="260" width="240" height="240" rx="48" fill="#FFFFFF" />
+    <circle cx="380" cy="335" r="14" fill="#000000" />
+    <path d="M 340 380 L 420 380" stroke="#000000" stroke-width="24" stroke-linecap="round" />
+    <circle cx="380" cy="425" r="14" fill="#000000" />
+  </g>
+</svg>

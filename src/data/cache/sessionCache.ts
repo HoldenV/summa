@@ -1,0 +1,52 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+import type { ClientAttempt } from "../../domain/attempt/types";
+import { reportError } from "../observability/errorReporter";
+import { storageKeys } from "./storageKeys";
+
+export interface PersistedPuzzleSession {
+  grid: number[][];
+  elapsedSeconds: number;
+  hintsUsed: number;
+  aidsUsed: number;
+  mistakes: number;
+  resetsUsed: number;
+}
+
+export async function saveSession(session: PersistedPuzzleSession): Promise<void> {
+  await AsyncStorage.setItem(storageKeys.currentSession, JSON.stringify(session));
+}
+
+export async function loadSession(): Promise<PersistedPuzzleSession | null> {
+  const raw = await AsyncStorage.getItem(storageKeys.currentSession);
+  if (!raw) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(raw) as PersistedPuzzleSession;
+  } catch (error) {
+    reportError(error, { stage: "load-session" });
+    await AsyncStorage.removeItem(storageKeys.currentSession);
+    return null;
+  }
+}
+
+export async function savePendingAttempts(attempts: ClientAttempt[]): Promise<void> {
+  await AsyncStorage.setItem(storageKeys.pendingAttempts, JSON.stringify(attempts));
+}
+
+export async function loadPendingAttempts(): Promise<ClientAttempt[]> {
+  const raw = await AsyncStorage.getItem(storageKeys.pendingAttempts);
+  if (!raw) {
+    return [];
+  }
+
+  try {
+    return JSON.parse(raw) as ClientAttempt[];
+  } catch (error) {
+    reportError(error, { stage: "load-pending-attempts" });
+    await AsyncStorage.removeItem(storageKeys.pendingAttempts);
+    return [];
+  }
+}
