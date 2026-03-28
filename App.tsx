@@ -5,10 +5,10 @@ import type { KenKenDifficulty } from "./src/domain/kenken/types";
 import { useAppSettingsStore } from "./src/state/appSettingsStore";
 import { useGameSettingsStore } from "./src/state/gameSettingsStore";
 import { useFriendStore } from "./src/state/friendStore";
-import { useLeaderboardStore } from "./src/state/leaderboardStore";
 import { reportError } from "./src/data/observability/errorReporter";
 import { usePuzzleStore } from "./src/state/puzzleStore";
 import { useUserStore } from "./src/state/userStore";
+import { AccountSetupScreen } from "./src/ui/screens/AccountSetupScreen";
 import { FriendsScreen } from "./src/ui/screens/FriendsScreen";
 import { GameScreen } from "./src/ui/screens/GameScreen";
 import { GameSettingsScreen } from "./src/ui/screens/GameSettingsScreen";
@@ -28,6 +28,7 @@ type RouteName =
   | "splash"
   | "home"
   | "login"
+  | "account-setup"
   | "global-settings"
   | "account"
   | "game"
@@ -56,11 +57,20 @@ function RouteScreen({
     case "splash":
       return <SplashScreen />;
     case "login":
-      return <LoginScreen onLoginSuccess={() => setRoute("home")} />;
+      return (
+        <LoginScreen
+          onLoginSuccess={() => {
+            const needsUsername = useUserStore.getState().needsUsername;
+            setRoute(needsUsername ? "account-setup" : "home");
+          }}
+        />
+      );
+    case "account-setup":
+      return <AccountSetupScreen onComplete={() => setRoute("home")} />;
     case "global-settings":
       return <GlobalSettingsScreen onBack={() => setRoute("home")} />;
     case "account":
-      return <AccountScreen onBack={() => setRoute("home")} />;
+      return <AccountScreen onBack={() => setRoute("home")} onSignOut={() => setRoute("login")} />;
     case "friends":
       return <FriendsScreen onBack={() => setRoute("home")} />;
     case "game-settings":
@@ -116,7 +126,6 @@ export default function App() {
   const hydrate = usePuzzleStore((state) => state.hydrate);
   const startGame = usePuzzleStore((state) => state.startGame);
   const syncFriends = useFriendStore((state) => state.syncFriends);
-  const ensureFreshLeaderboards = useLeaderboardStore((state) => state.ensureFresh);
   const resetPuzzle = usePuzzleStore((state) => state.reset);
 
   const palette = useThemePalette();
@@ -133,13 +142,14 @@ export default function App() {
         await hydrateGameSettings();
         await initializeUser();
         const user = useUserStore.getState().user;
-        if (user && syncFriends) {
+        if (user) {
           setCurrentUserId(user.id);
-          await syncFriends(user.id);
+          if (!user.isAnonymous && syncFriends) {
+            await syncFriends(user.id);
+          }
         }
 
         await hydrate();
-        await ensureFreshLeaderboards();
       } catch (error) {
         if (error && (error as Error).stack)
           console.error("BOOTSTRAP ERROR FULL STACK:", (error as Error).stack);
@@ -154,7 +164,15 @@ export default function App() {
         if (isActive) {
           setIsBootstrapping(false);
           const user = useUserStore.getState().user;
-          setRoute(user && !user.isAnonymous ? "home" : "login");
+          const needsUsername = useUserStore.getState().needsUsername;
+
+          if (!user || user.isAnonymous) {
+            setRoute("login");
+          } else if (needsUsername) {
+            setRoute("account-setup");
+          } else {
+            setRoute("home");
+          }
         }
       }
     };
@@ -165,7 +183,6 @@ export default function App() {
       isActive = false;
     };
   }, [
-    ensureFreshLeaderboards,
     hydrate,
     hydrateAppSettings,
     hydrateGameSettings,

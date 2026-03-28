@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
+import ReactNativeAsyncStorage from "@react-native-async-storage/async-storage";
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || "",
@@ -22,5 +22,13 @@ try {
 }
 
 export const firebaseApp = hasConfig ? initializeApp(firebaseConfig) : null;
-export const firebaseAuth = firebaseApp ? getAuth(firebaseApp) : null;
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const authModule = require("@firebase/auth");
+export const firebaseAuth = firebaseApp
+  ? authModule.initializeAuth(firebaseApp, {
+      persistence: authModule.getReactNativePersistence(ReactNativeAsyncStorage),
+    })
+  : null;
+
 export const firebaseFirestore = firebaseApp ? getFirestore(firebaseApp) : null;

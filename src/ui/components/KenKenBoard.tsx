@@ -14,11 +14,14 @@ interface KenKenBoardProps {
   grid: number[][];
   notes: number[][][];
   struckNotes: number[][][];
-  selectedCell: SelectedCell | null;
+  selectedCells: SelectedCell[];
   onSelectCell: (row: number, col: number) => void;
+  onDeselectCell: () => void;
   onLongPressCell: (row: number, col: number) => void;
   showCageLabels?: boolean;
   disableHighlighting?: boolean;
+  isNoteMode?: boolean;
+  isStrikeMode?: boolean;
   palette: ThemePalette;
   activeNumpadValue?: number;
   errorMap?: Record<string, boolean>;
@@ -67,11 +70,14 @@ export function KenKenBoard({
   grid,
   notes,
   struckNotes,
-  selectedCell,
+  selectedCells,
   onSelectCell,
+  onDeselectCell,
   onLongPressCell,
   showCageLabels = true,
   disableHighlighting = false,
+  isNoteMode = false,
+  isStrikeMode = false,
   palette,
   activeNumpadValue = 0,
   errorMap = {},
@@ -79,7 +85,6 @@ export function KenKenBoard({
   const cageLabels = useMemo(() => buildCageLabelMap(puzzle), [puzzle]);
   const rowKeys = useMemo(() => buildRowKeys(puzzle.size), [puzzle.size]);
 
-  // Map each cell to its cage ID for boundary calculation
   const cellToCageId = useMemo(() => {
     const map: Record<string, string> = {};
     puzzle.cages.forEach((cage, index) => {
@@ -90,8 +95,11 @@ export function KenKenBoard({
     return map;
   }, [puzzle.cages]);
 
+  const firstSelectedCell = selectedCells[0];
   const selectedValue =
-    selectedCell && grid[selectedCell.row] ? (grid[selectedCell.row][selectedCell.col] ?? 0) : 0;
+    firstSelectedCell && grid[firstSelectedCell.row]
+      ? (grid[firstSelectedCell.row][firstSelectedCell.col] ?? 0)
+      : 0;
 
   const screenWidth = Dimensions.get("window").width;
   const boardSize = Math.min(screenWidth - 32, 390);
@@ -100,8 +108,14 @@ export function KenKenBoard({
   const rowHighlight = withAlphaFromHsl(palette.accent, 0.11);
   const matchHighlight = withAlphaFromHsl(palette.accent, 0.22);
 
+  const isEditMode = isNoteMode || isStrikeMode;
+
+  const isCellSelected = (row: number, col: number): boolean => {
+    return selectedCells.some((c) => c.row === row && c.col === col);
+  };
+
   const getBackgroundColor = (
-    inSelectedAxis: boolean | null,
+    inSelectedAxis: boolean,
     isSameValue: boolean,
     isError: boolean,
     isSelected: boolean,
@@ -135,69 +149,75 @@ export function KenKenBoard({
   };
 
   return (
-    <View
-      style={[
-        styles.grid,
-        {
-          width: cellSize * puzzle.size,
-          borderColor: palette.textPrimary, // Stronger outer border
-          backgroundColor: palette.surface,
-        },
-      ]}
-    >
-      {rowKeys.map((rowKey) => {
-        const rowIndex = Number.parseInt(rowKey.replace("row-", ""), 10);
-        const row = grid[rowIndex] ?? [];
+    <Pressable onPress={onDeselectCell} style={styles.boardWrapper}>
+      <View
+        style={[
+          styles.grid,
+          {
+            width: cellSize * puzzle.size,
+            borderColor: palette.textPrimary,
+            backgroundColor: palette.surface,
+          },
+        ]}
+      >
+        {rowKeys.map((rowKey) => {
+          const rowIndex = Number.parseInt(rowKey.replace("row-", ""), 10);
+          const row = grid[rowIndex] ?? [];
 
-        return (
-          <View key={rowKey} style={styles.row}>
-            {row.map((value, colIndex) => {
-              const key = toCellKey(rowIndex, colIndex);
-              const cageLabel = cageLabels[key];
-              const isSelected = selectedCell?.row === rowIndex && selectedCell?.col === colIndex;
-              const inSelectedAxis =
-                selectedCell && (selectedCell.row === rowIndex || selectedCell.col === colIndex);
+          return (
+            <View key={rowKey} style={styles.row}>
+              {row.map((value, colIndex) => {
+                const key = toCellKey(rowIndex, colIndex);
+                const cageLabel = cageLabels[key];
+                const isSelected = isCellSelected(rowIndex, colIndex);
 
-              const isSameValue = disableHighlighting
-                ? false
-                : (selectedValue > 0 && value === selectedValue) ||
-                  (activeNumpadValue > 0 && value === activeNumpadValue);
-              const isError = errorMap[key] === true;
+                const inSelectedAxis =
+                  !isEditMode &&
+                  firstSelectedCell &&
+                  (firstSelectedCell.row === rowIndex || firstSelectedCell.col === colIndex);
 
-              const backgroundColor = getBackgroundColor(
-                disableHighlighting ? false : inSelectedAxis,
-                isSameValue,
-                isError,
-                isSelected,
-              );
+                const isSameValue = disableHighlighting
+                  ? false
+                  : (selectedValue > 0 && value === selectedValue) ||
+                    (activeNumpadValue > 0 && value === activeNumpadValue);
+                const isError = errorMap[key] === true;
 
-              const myCage = cellToCageId[key];
-              const dynamicBorderStyles = getDynamicBorderStyles(rowIndex, colIndex, myCage);
+                const backgroundColor = getBackgroundColor(
+                  disableHighlighting ? false : inSelectedAxis,
+                  isSameValue,
+                  isError,
+                  isSelected,
+                );
 
-              return (
-                <KenKenCell
-                  key={key}
-                  value={value}
-                  noteValues={notes[rowIndex]?.[colIndex] ?? []}
-                  struckNoteValues={struckNotes[rowIndex]?.[colIndex] ?? []}
-                  cageLabel={showCageLabels ? cageLabel : undefined}
-                  onPress={() => onSelectCell(rowIndex, colIndex)}
-                  onLongPress={() => onLongPressCell(rowIndex, colIndex)}
-                  palette={palette}
-                  puzzleSize={puzzle.size}
-                  cellSize={cellSize}
-                  backgroundColor={backgroundColor}
-                  borderStyles={dynamicBorderStyles}
-                  activeNumpadValue={disableHighlighting ? 0 : activeNumpadValue}
-                  isSelected={isSelected}
-                  isError={isError}
-                />
-              );
-            })}
-          </View>
-        );
-      })}
-    </View>
+                const myCage = cellToCageId[key];
+                const dynamicBorderStyles = getDynamicBorderStyles(rowIndex, colIndex, myCage);
+
+                return (
+                  <KenKenCell
+                    key={key}
+                    value={value}
+                    noteValues={notes[rowIndex]?.[colIndex] ?? []}
+                    struckNoteValues={struckNotes[rowIndex]?.[colIndex] ?? []}
+                    cageLabel={showCageLabels ? cageLabel : undefined}
+                    onPress={() => onSelectCell(rowIndex, colIndex)}
+                    onLongPress={() => onLongPressCell(rowIndex, colIndex)}
+                    palette={palette}
+                    puzzleSize={puzzle.size}
+                    cellSize={cellSize}
+                    backgroundColor={backgroundColor}
+                    borderStyles={dynamicBorderStyles}
+                    activeNumpadValue={disableHighlighting ? 0 : activeNumpadValue}
+                    isSelected={isSelected}
+                    isError={isError}
+                    isEditMode={isEditMode}
+                  />
+                );
+              })}
+            </View>
+          );
+        })}
+      </View>
+    </Pressable>
   );
 }
 
@@ -225,6 +245,7 @@ interface KenKenCellProps {
   activeNumpadValue: number;
   isSelected: boolean;
   isError: boolean;
+  isEditMode: boolean;
 }
 
 const KenKenCell = memo(function KenKenCell({
@@ -242,12 +263,10 @@ const KenKenCell = memo(function KenKenCell({
   activeNumpadValue,
   isSelected,
   isError,
+  isEditMode,
 }: KenKenCellProps) {
-  // Balanced typography metrics
   const cageLabelSize = Math.max(7, Math.floor(cellSize * 0.18));
   const noteSize = Math.max(6, Math.floor(cellSize * 0.18));
-
-  // Adjusted value size to be more conservative on large cells to prevent clipping
   const valueSize = Math.floor(cellSize * 0.38);
 
   const noteSet = useMemo(() => new Set(noteValues), [noteValues]);
@@ -268,8 +287,9 @@ const KenKenCell = memo(function KenKenCell({
         },
         isSelected && {
           zIndex: 1,
+          borderWidth: 2,
           borderColor: palette.accentStrong,
-          borderWidth: isSelected ? 2 : borderStyles.borderTopWidth,
+          borderStyle: isEditMode ? "dotted" : "solid",
         },
       ]}
     >
@@ -348,6 +368,10 @@ const KenKenCell = memo(function KenKenCell({
 });
 
 const styles = StyleSheet.create({
+  boardWrapper: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
   grid: {
     borderWidth: 2,
     borderRadius: 0,
@@ -382,10 +406,10 @@ const styles = StyleSheet.create({
   },
   notesContainer: {
     position: "absolute",
-    bottom: 2,
-    right: 2,
-    width: "45%",
-    height: "45%",
+    bottom: 1,
+    right: 1,
+    width: "50%",
+    height: "50%",
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "flex-end",

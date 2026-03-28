@@ -21,6 +21,8 @@ import {
 import { loadSyncMeta, saveSyncMeta } from "../data/cache/syncMetaCache";
 import { generatePuzzle, getDailyPuzzle } from "../data/repositories/puzzleRepository";
 import { syncAttempt, waitForRetryWindow } from "../data/sync/attemptSyncService";
+import { submitScore } from "../data/firebase/scoreRepository";
+import { useUserStore } from "./userStore";
 
 type SyncStatus = "synced" | "pending" | "failed";
 type StartGameConfig =
@@ -214,7 +216,10 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       loadSyncMeta(),
     ]);
 
-    const hydratedGrid = savedSession?.grid ?? createEmptyGrid(puzzle.size);
+    const hydratedGrid =
+      savedSession?.grid && savedSession.grid.length === puzzle.size
+        ? savedSession.grid
+        : createEmptyGrid(puzzle.size);
     const autoNotes = useGameSettingsStore.getState().autoNoteBehavior
       ? buildAutoNotes(puzzle, hydratedGrid)
       : createEmptyNotes(puzzle.size);
@@ -520,6 +525,26 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       syncStatus: "pending",
       lastSyncError: null,
     });
+
+    // Submit score to Firestore leaderboard
+    const user = useUserStore.getState().user;
+    if (user && !user.isAnonymous) {
+      void submitScore({
+        userId: user.id,
+        displayName: user.username ?? user.displayName,
+        puzzleId: state.puzzle.id,
+        dailyDate: state.puzzle.dailyDate,
+        size: state.puzzle.size,
+        difficulty: state.puzzle.difficulty,
+        score: receipt.totalScore,
+        elapsedSeconds: state.elapsedSeconds,
+        mistakes: state.mistakes,
+        hintsUsed: state.hintsUsed,
+        aidsUsed: state.aidsUsed,
+        resetsUsed: state.resetsUsed,
+        completedAt: Date.now(),
+      });
+    }
 
     void savePendingAttempts(updatedPending);
     void get().syncPendingAttempts();

@@ -8,9 +8,11 @@ const packageJsonPath = resolve(currentDir, "../package.json");
 
 const packageJson = JSON.parse(readFileSync(packageJsonPath, "utf8"));
 const directDependencies = [
-  ...Object.keys(packageJson.dependencies ?? {}),
-  ...Object.keys(packageJson.devDependencies ?? {}),
-];
+  ...Object.entries(packageJson.dependencies ?? {}),
+  ...Object.entries(packageJson.devDependencies ?? {}),
+]
+  .filter(([, version]) => !version.startsWith("file:"))
+  .map(([name]) => name);
 
 const deprecatedPackages = [];
 

@@ -179,7 +179,6 @@ export function HomeScreen({
             Daily KenKen challenge
           </Text>
         </View>
-        Index: 183
         <View style={styles.menuDock}>
           <Animated.View
             pointerEvents={isPlayFlow ? "none" : "auto"}

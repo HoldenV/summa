@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -21,12 +21,23 @@ export function PostGameScreen({ onPlayAgain, onBackHome }: Readonly<PostGameScr
   const palette = useThemePalette();
 
   const receipt = usePuzzleStore((state) => state.lastReceipt);
+  const puzzle = usePuzzleStore((state) => state.puzzle);
 
   const dailyGlobal = useLeaderboardStore((state) => state.dailyGlobal);
   const dailyFriends = useLeaderboardStore((state) => state.dailyFriends);
+  const isRefreshing = useLeaderboardStore((state) => state.isRefreshing);
+  const refreshLeaderboards = useLeaderboardStore((state) => state.refreshLeaderboards);
 
   const relationships = useFriendStore((state) => state.relationships);
   const user = useUserStore((state) => state.user);
+
+  const friendIds = useMemo(() => relationships.map((r) => r.id), [relationships]);
+
+  useEffect(() => {
+    if (user && !user.isAnonymous) {
+      void refreshLeaderboards(user.id, friendIds, puzzle.size, puzzle.difficulty);
+    }
+  }, [user, friendIds, puzzle.size, puzzle.difficulty, refreshLeaderboards]);
 
   const pendingFriends = useMemo(
     () => relationships.filter((friend) => friend.status === "pending"),
@@ -41,15 +52,11 @@ export function PostGameScreen({ onPlayAgain, onBackHome }: Readonly<PostGameScr
         <View style={styles.header}>
           <Text style={[styles.title, { color: palette.textPrimary }]}>Post Game</Text>
           <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-            Review your score and leaderboard position
+            {puzzle.size}x{puzzle.size} {puzzle.difficulty}
           </Text>
         </View>
 
-        <SectionCard
-          title="Score Receipt"
-          subtitle="Server-leaning score breakdown"
-          palette={palette}
-        >
+        <SectionCard title="Score Receipt" palette={palette}>
           {receipt ? (
             <>
               <View style={styles.infoRow}>
@@ -90,7 +97,11 @@ export function PostGameScreen({ onPlayAgain, onBackHome }: Readonly<PostGameScr
           )}
         </SectionCard>
 
-        <SectionCard title="Leaderboard" subtitle="Friends and global tabs" palette={palette}>
+        <SectionCard
+          title="Leaderboard"
+          subtitle={`${puzzle.size}x${puzzle.size} ${puzzle.difficulty}`}
+          palette={palette}
+        >
           <View style={styles.tabRow}>
             <AppChip
               label="Friends"
@@ -129,9 +140,31 @@ export function PostGameScreen({ onPlayAgain, onBackHome }: Readonly<PostGameScr
                 Create an account to participate in the global and friend leaderboards.
               </Text>
             </View>
-          ) : (
+          ) : isRefreshing ? (
+            <Text
+              style={{
+                color: palette.textSecondary,
+                fontSize: 13,
+                fontWeight: "500",
+                paddingVertical: 12,
+              }}
+            >
+              Loading leaderboard...
+            </Text>
+          ) : activeBoard.length > 0 ? (
             activeBoard.slice(0, 4).map((entry) => (
-              <View key={entry.userId} style={styles.infoRow}>
+              <View
+                key={entry.userId}
+                style={[
+                  styles.infoRow,
+                  entry.userId === user?.id && {
+                    backgroundColor: palette.accentSoft + "30",
+                    marginHorizontal: -14,
+                    paddingHorizontal: 14,
+                    paddingVertical: 4,
+                  },
+                ]}
+              >
                 <Text style={[styles.infoLabel, { color: palette.textPrimary }]}>
                   #{entry.rank} {entry.displayName}
                 </Text>
@@ -140,6 +173,17 @@ export function PostGameScreen({ onPlayAgain, onBackHome }: Readonly<PostGameScr
                 </Text>
               </View>
             ))
+          ) : (
+            <Text
+              style={{
+                color: palette.textSecondary,
+                fontSize: 13,
+                fontWeight: "500",
+                paddingVertical: 12,
+              }}
+            >
+              No scores yet. Be the first!
+            </Text>
           )}
         </SectionCard>
 

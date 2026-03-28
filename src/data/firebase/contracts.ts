@@ -3,6 +3,7 @@ export const firestoreCollections = {
   users: "users",
   attempts: "attempts",
   friendships: "friendships",
+  scores: "scores",
   leaderboards: "leaderboards",
   friendLeaderboards: "friendLeaderboards",
 } as const;

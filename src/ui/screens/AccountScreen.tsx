@@ -10,6 +10,7 @@ import { useThemePalette } from "../theme/themePalette";
 
 interface AccountScreenProps {
   onBack: () => void;
+  onSignOut: () => void;
 }
 
 function formatDuration(totalSeconds: number): string {
@@ -23,7 +24,7 @@ function formatDuration(totalSeconds: number): string {
   return `${minutes}:${seconds}`;
 }
 
-export function AccountScreen({ onBack }: Readonly<AccountScreenProps>) {
+export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps>) {
   const palette = useThemePalette();
 
   const user = useUserStore((state) => state.user);
@@ -40,6 +41,9 @@ export function AccountScreen({ onBack }: Readonly<AccountScreenProps>) {
       <View style={styles.content}>
         <View style={styles.header}>
           <Text style={[styles.title, { color: palette.textPrimary }]}>Account</Text>
+          {user?.username ? (
+            <Text style={[styles.subtitle, { color: palette.textPrimary }]}>@{user.username}</Text>
+          ) : null}
           <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
             {user?.displayName ?? "Player"}
           </Text>
@@ -127,7 +131,7 @@ export function AccountScreen({ onBack }: Readonly<AccountScreenProps>) {
             onPress={async () => {
               triggerTapHaptic();
               await signOut();
-              onBack();
+              onSignOut();
             }}
             palette={palette}
           />

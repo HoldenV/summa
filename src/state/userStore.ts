@@ -4,7 +4,10 @@ import type { AuthProvider, UserProfile } from "../data/firebase/authRepository"
 import {
   loadUserProfile,
   signInWithProvider,
-  clearUserProfile,
+  signOutUser,
+  updateUserUsername,
+  reserveUsername,
+  isUsernameAvailable,
 } from "../data/firebase/authRepository";
 import { reportError } from "../data/observability/errorReporter";
 
@@ -12,20 +15,27 @@ interface UserStoreState {
   user: UserProfile | null;
   isLoading: boolean;
   isSwitchingProvider: boolean;
+  needsUsername: boolean;
   initializeUser: () => Promise<void>;
   signIn: (provider: AuthProvider) => Promise<UserProfile | null>;
   signOut: () => Promise<void>;
+  setUsername: (username: string) => Promise<boolean>;
 }
 
-export const useUserStore = create<UserStoreState>((set) => ({
+export const useUserStore = create<UserStoreState>((set, get) => ({
   user: null,
   isLoading: false,
   isSwitchingProvider: false,
+  needsUsername: false,
   initializeUser: async () => {
     set({ isLoading: true });
     try {
       const user = await loadUserProfile();
-      set({ user, isLoading: false });
+      set({
+        user,
+        isLoading: false,
+        needsUsername: !user?.isAnonymous && !user?.username,
+      });
     } catch (error) {
       reportError(error, { stage: "initialize-user" });
       set({ isLoading: false });
@@ -35,7 +45,11 @@ export const useUserStore = create<UserStoreState>((set) => ({
     set({ isSwitchingProvider: true });
     try {
       const user = await signInWithProvider(provider);
-      set({ user, isSwitchingProvider: false });
+      set({
+        user,
+        isSwitchingProvider: false,
+        needsUsername: user != null && !user.isAnonymous && !user.username,
+      });
       return user;
     } catch {
       set({ isSwitchingProvider: false });
@@ -44,10 +58,29 @@ export const useUserStore = create<UserStoreState>((set) => ({
   },
   signOut: async () => {
     try {
-      await clearUserProfile();
-      set({ user: null });
+      await signOutUser();
+      set({ user: null, needsUsername: false });
     } catch (error) {
       reportError(error, { stage: "sign-out" });
     }
+  },
+  setUsername: async (username: string) => {
+    const user = get().user;
+    if (!user) return false;
+
+    const available = await isUsernameAvailable(username);
+    if (!available) return false;
+
+    const reserved = await reserveUsername(user.id, username);
+    if (!reserved) return false;
+
+    await updateUserUsername(user.id, username);
+
+    set({
+      user: { ...user, username },
+      needsUsername: false,
+    });
+
+    return true;
   },
 }));

@@ -1,26 +1,7 @@
 import { collection, doc, getDoc, getDocs, query, setDoc, where } from "firebase/firestore";
 import { firebaseFirestore } from "./config";
 import { firestoreCollections, friendshipDocId } from "./contracts";
-import type { UserProfile } from "./authRepository";
 import type { FriendRelationship } from "../../domain/friends/types";
-
-export async function syncProfileToFirestore(profile: UserProfile): Promise<void> {
-  if (!firebaseFirestore) return;
-
-  const userRef = doc(firebaseFirestore, firestoreCollections.users, profile.id);
-  await setDoc(
-    userRef,
-    {
-      id: profile.id,
-      displayName: profile.displayName,
-      friendCode: profile.friendCode,
-      isAnonymous: profile.isAnonymous,
-      provider: profile.provider,
-      updatedAt: Date.now(),
-    },
-    { merge: true },
-  );
-}
 
 export async function findUserIdByFriendCode(code: string): Promise<string | null> {
   if (!firebaseFirestore) return null;

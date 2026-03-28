@@ -16,13 +16,17 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
   const palette = useThemePalette();
 
   const signIn = useUserStore((state) => state.signIn);
-  const isSwitchingProvider = useUserStore((state) => state.isSwitchingProvider);
   const setCurrentUserId = usePuzzleStore((state) => state.setCurrentUserId);
 
   const [authError, setAuthError] = useState<string | null>(null);
+  const [signingInProvider, setSigningInProvider] = useState<AuthProvider | null>(null);
+
+  const isSigningIn = signingInProvider !== null;
 
   const handleSignIn = async (provider: AuthProvider) => {
     setAuthError(null);
+    setSigningInProvider(provider);
+
     try {
       const user = await signIn(provider);
       if (user) {
@@ -30,9 +34,11 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
         onLoginSuccess();
       } else {
         setAuthError("Sign in failed. Please try again.");
+        setSigningInProvider(null);
       }
     } catch {
       setAuthError("An unexpected error occurred.");
+      setSigningInProvider(null);
     }
   };
 
@@ -53,25 +59,25 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
 
           <View style={styles.buttonStack}>
             <AppButton
-              label={isSwitchingProvider ? "Signing In..." : "Continue with Apple"}
+              label={signingInProvider === "apple" ? "Signing In..." : "Continue with Apple"}
               onPress={() => handleSignIn("apple")}
               palette={palette}
               kind="primary"
-              disabled={isSwitchingProvider}
+              disabled={isSigningIn}
             />
             <AppButton
-              label={isSwitchingProvider ? "Signing In..." : "Continue with Google"}
+              label={signingInProvider === "google" ? "Signing In..." : "Continue with Google"}
               onPress={() => handleSignIn("google")}
               palette={palette}
               kind="primary"
-              disabled={isSwitchingProvider}
+              disabled={isSigningIn}
             />
             <AppButton
-              label={isSwitchingProvider ? "Signing In..." : "Continue as Guest"}
+              label="Continue as Guest"
               onPress={() => handleSignIn("guest")}
               palette={palette}
               kind="secondary"
-              disabled={isSwitchingProvider}
+              disabled={isSigningIn}
             />
           </View>
         </View>

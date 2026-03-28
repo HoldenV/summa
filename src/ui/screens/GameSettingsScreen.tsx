@@ -3,7 +3,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useGameSettingsStore } from "../../state/gameSettingsStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
-import { AppButton, AppChip, SectionCard } from "../components/AppPrimitives";
+import { AppButton, AppCheckbox, SectionCard } from "../components/AppPrimitives";
 import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
@@ -45,63 +45,30 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
 
         <SectionCard title="Board Behavior" subtitle="Input and visibility" palette={palette}>
           <View style={styles.settingRow}>
-            <Text style={[styles.settingLabel, { color: palette.textPrimary }]}>
-              Auto-note behavior
-            </Text>
-            <View style={styles.optionRow}>
-              <AppChip
-                label="On"
-                palette={palette}
-                active={autoNoteBehavior}
-                onPress={() => setAutoNoteBehavior(true)}
-              />
-              <AppChip
-                label="Off"
-                palette={palette}
-                active={!autoNoteBehavior}
-                onPress={() => setAutoNoteBehavior(false)}
-              />
-            </View>
+            <AppCheckbox
+              label="Auto-note"
+              checked={autoNoteBehavior}
+              onToggle={() => setAutoNoteBehavior(!autoNoteBehavior)}
+              palette={palette}
+            />
           </View>
 
           <View style={styles.settingRow}>
-            <Text style={[styles.settingLabel, { color: palette.textPrimary }]}>
-              Disable Highlighting
-            </Text>
-            <View style={styles.optionRow}>
-              <AppChip
-                label="On"
-                palette={palette}
-                active={disableHighlighting}
-                onPress={() => setDisableHighlighting(true)}
-              />
-              <AppChip
-                label="Off"
-                palette={palette}
-                active={!disableHighlighting}
-                onPress={() => setDisableHighlighting(false)}
-              />
-            </View>
+            <AppCheckbox
+              label="Disable Highlighting"
+              checked={disableHighlighting}
+              onToggle={() => setDisableHighlighting(!disableHighlighting)}
+              palette={palette}
+            />
           </View>
 
           <View style={styles.settingRow}>
-            <Text style={[styles.settingLabel, { color: palette.textPrimary }]}>
-              Zen Mode (Hide metrics)
-            </Text>
-            <View style={styles.optionRow}>
-              <AppChip
-                label="On"
-                palette={palette}
-                active={zenMode}
-                onPress={() => setZenMode(true)}
-              />
-              <AppChip
-                label="Off"
-                palette={palette}
-                active={!zenMode}
-                onPress={() => setZenMode(false)}
-              />
-            </View>
+            <AppCheckbox
+              label="Zen Mode (Hide metrics)"
+              checked={zenMode}
+              onToggle={() => setZenMode(!zenMode)}
+              palette={palette}
+            />
           </View>
         </SectionCard>
 
@@ -159,15 +126,6 @@ const styles = StyleSheet.create({
   },
   settingRow: {
     gap: 8,
-  },
-  settingLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  optionRow: {
-    flexDirection: "row",
-    gap: 8,
-    flexWrap: "wrap",
   },
   buttonRow: {
     flexDirection: "row",

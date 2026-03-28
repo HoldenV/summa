@@ -85,12 +85,12 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
   const zenMode = useGameSettingsStore((state) => state.zenMode);
   const disableHighlighting = useGameSettingsStore((state) => state.disableHighlighting);
 
-  const [selectedCell, setSelectedCell] = useState<SelectedCell | null>(null);
+  const [selectedCells, setSelectedCells] = useState<SelectedCell[]>([]);
   const [activeNumpadValue, setActiveNumpadValue] = useState<number>(0);
   const [errorMap, setErrorMap] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    setSelectedCell(null);
+    setSelectedCells([]);
     setActiveNumpadValue(0);
     setErrorMap({});
   }, [puzzle.id]);
@@ -161,7 +161,7 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
       const solved = submit();
       if (solved) {
         triggerSuccessHaptic();
-        setSelectedCell(null);
+        setSelectedCells([]);
         onCompleted();
       } else {
         triggerWarningHaptic();
@@ -177,25 +177,47 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
 
   const padNumbers = useMemo(() => Array.from({ length: 9 }, (_, index) => index + 1), []);
 
+  const handleSelectCell = (row: number, col: number) => {
+    if (isNoteMode || isStrikeMode) {
+      setSelectedCells((prev) => {
+        const existingIndex = prev.findIndex((c) => c.row === row && c.col === col);
+        if (existingIndex >= 0) {
+          return prev.filter((_, i) => i !== existingIndex);
+        }
+        return [...prev, { row, col }];
+      });
+    } else {
+      setSelectedCells([{ row, col }]);
+    }
+    triggerTapHaptic();
+  };
+
+  const handleDeselectCell = () => {
+    setSelectedCells([]);
+  };
+
+  const handleLongPressCell = (row: number, col: number) => {
+    setSelectedCells([{ row, col }]);
+    setNoteMode(true);
+    triggerTapHaptic();
+  };
+
   const applyValue = (value: number) => {
-    if (!selectedCell || value > puzzle.size) {
+    if (selectedCells.length === 0 || value > puzzle.size) {
       return;
     }
 
-    if (isStrikeMode) {
-      triggerTapHaptic();
-      toggleCellStruckNote(selectedCell.row, selectedCell.col, value);
-      return;
-    }
-
-    if (isNoteMode) {
-      triggerTapHaptic();
-      toggleCellNote(selectedCell.row, selectedCell.col, value);
-      return;
-    }
+    selectedCells.forEach((cell) => {
+      if (isStrikeMode) {
+        toggleCellStruckNote(cell.row, cell.col, value);
+      } else if (isNoteMode) {
+        toggleCellNote(cell.row, cell.col, value);
+      } else {
+        setCellValue(cell.row, cell.col, value);
+      }
+    });
 
     triggerTapHaptic();
-    setCellValue(selectedCell.row, selectedCell.col, value);
     setActiveNumpadValue(value);
   };
 
@@ -282,13 +304,12 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
               grid={grid}
               notes={notes}
               struckNotes={struckNotes}
-              selectedCell={selectedCell}
-              onSelectCell={(row, col) => setSelectedCell({ row, col })}
-              onLongPressCell={(row, col) => {
-                setSelectedCell({ row, col });
-                setNoteMode(true);
-                triggerTapHaptic();
-              }}
+              selectedCells={selectedCells}
+              onSelectCell={handleSelectCell}
+              onDeselectCell={handleDeselectCell}
+              onLongPressCell={handleLongPressCell}
+              isNoteMode={isNoteMode}
+              isStrikeMode={isStrikeMode}
               showCageLabels={true}
               disableHighlighting={disableHighlighting}
               palette={palette}

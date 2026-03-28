@@ -1,5 +1,8 @@
 import { create } from "zustand";
 
+import type { KenKenDifficulty } from "../domain/kenken/types";
+import { fetchLeaderboard, fetchFriendLeaderboard } from "../data/firebase/scoreRepository";
+
 export interface LeaderboardEntry {
   userId: string;
   displayName: string;
@@ -12,53 +15,57 @@ interface LeaderboardStoreState {
   dailyFriends: LeaderboardEntry[];
   lastRefreshedAt: number | null;
   isRefreshing: boolean;
-  refreshLeaderboards: () => Promise<void>;
-  ensureFresh: () => Promise<void>;
+  currentSize: number;
+  currentDifficulty: KenKenDifficulty;
+  refreshLeaderboards: (
+    userId: string,
+    friendIds: string[],
+    size: number,
+    difficulty: KenKenDifficulty,
+  ) => Promise<void>;
+  ensureFresh: (
+    userId: string,
+    friendIds: string[],
+    size: number,
+    difficulty: KenKenDifficulty,
+  ) => Promise<void>;
 }
 
-async function fetchMockLeaderboardData(): Promise<{
-  global: LeaderboardEntry[];
-  friends: LeaderboardEntry[];
-}> {
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  return {
-    global: [
-      { userId: "u1", displayName: "Ari", score: 980, rank: 1 },
-      { userId: "u2", displayName: "Sage", score: 930, rank: 2 },
-      { userId: "u3", displayName: "Mina", score: 905, rank: 3 },
-    ],
-    friends: [
-      { userId: "f1", displayName: "River", score: 890, rank: 1 },
-      { userId: "f2", displayName: "Kai", score: 860, rank: 2 },
-      { userId: "f3", displayName: "You", score: 840, rank: 3 },
-    ],
-  };
-}
-
-export const useLeaderboardStore = create<LeaderboardStoreState>((set) => ({
+export const useLeaderboardStore = create<LeaderboardStoreState>((set, get) => ({
   dailyGlobal: [],
   dailyFriends: [],
   lastRefreshedAt: null,
   isRefreshing: false,
-  refreshLeaderboards: async () => {
+  currentSize: 4,
+  currentDifficulty: "Medium",
+  refreshLeaderboards: async (userId, friendIds, size, difficulty) => {
     set({ isRefreshing: true });
 
-    const { global, friends } = await fetchMockLeaderboardData();
+    const [global, friends] = await Promise.all([
+      fetchLeaderboard(size, difficulty),
+      friendIds.length > 0
+        ? fetchFriendLeaderboard(userId, friendIds, size, difficulty)
+        : Promise.resolve([]),
+    ]);
 
     set({
       dailyGlobal: global,
       dailyFriends: friends,
       isRefreshing: false,
       lastRefreshedAt: Date.now(),
+      currentSize: size,
+      currentDifficulty: difficulty,
     });
   },
-  ensureFresh: async () => {
-    const state = useLeaderboardStore.getState();
+  ensureFresh: async (userId, friendIds, size, difficulty) => {
+    const state = get();
     const lastRefreshedAt = state.lastRefreshedAt ?? 0;
+    const sizeChanged = state.currentSize !== size;
+    const difficultyChanged = state.currentDifficulty !== difficulty;
     const isStale = Date.now() - lastRefreshedAt > 5 * 60 * 1000;
 
-    if (isStale || state.dailyGlobal.length === 0) {
-      await state.refreshLeaderboards();
+    if (isStale || sizeChanged || difficultyChanged || state.dailyGlobal.length === 0) {
+      await state.refreshLeaderboards(userId, friendIds, size, difficulty);
     }
   },
 }));

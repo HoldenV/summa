@@ -119,6 +119,38 @@ export function AppChip({ label, palette, active = false, onPress }: Readonly<Ch
   );
 }
 
+interface CheckboxProps {
+  label: string;
+  checked: boolean;
+  onToggle: () => void;
+  palette: ThemePalette;
+}
+
+export function AppCheckbox({ label, checked, onToggle, palette }: Readonly<CheckboxProps>) {
+  const boxBorderColor = checked ? palette.accent : palette.border;
+  const boxBackgroundColor = checked ? palette.accentSoft : palette.surfaceMuted;
+
+  return (
+    <Pressable
+      onPress={() => {
+        triggerTapHaptic();
+        onToggle();
+      }}
+      style={styles.checkboxRow}
+    >
+      <View
+        style={[
+          styles.checkboxBox,
+          { borderColor: boxBorderColor, backgroundColor: boxBackgroundColor },
+        ]}
+      >
+        {checked && <Text style={[styles.checkboxMark, { color: palette.accent }]}>✓</Text>}
+      </View>
+      <Text style={[styles.checkboxLabel, { color: palette.textPrimary }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   button: {
     flex: 1,
@@ -133,6 +165,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "700",
     textAlign: "center",
+    lineHeight: 18,
+    includeFontPadding: false,
   },
   card: {
     width: "100%",
@@ -161,6 +195,28 @@ const styles = StyleSheet.create({
   },
   chipLabel: {
     fontSize: 12,
+    fontWeight: "700",
+  },
+  checkboxRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  checkboxBox: {
+    width: 22,
+    height: 22,
+    borderWidth: 2,
+    borderRadius: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkboxMark: {
+    fontSize: 14,
+    fontWeight: "900",
+    includeFontPadding: false,
+  },
+  checkboxLabel: {
+    fontSize: 14,
     fontWeight: "700",
   },
 });
