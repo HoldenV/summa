@@ -8,6 +8,7 @@ module.exports = [
       "node_modules/**",
       ".expo/**",
       ".agents/**",
+      ".kilo/**",
       "dist/**",
       "eslint.config.js",
       "workers/**",

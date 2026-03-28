@@ -27,6 +27,12 @@ yarn-error.*
 
 # Firebase
 .firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+dataconnect/.dataconnect/
+dataconnect-debug.log
+pglite-debug.log
 
 # macOS
 .DS_Store
