@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { isMoveValid } from "../../domain/kenken/validator";
+import { isMoveValid } from "../../domain/puzzle/validator";
 import { useGameSettingsStore } from "../../state/gameSettingsStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { AppButton } from "../components/AppPrimitives";
-import { KenKenBoard } from "../components/KenKenBoard";
+import { PuzzleBoard } from "../components/PuzzleBoard";
 import { triggerSuccessHaptic, triggerTapHaptic, triggerWarningHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
@@ -300,7 +300,7 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
           ]}
         >
           <View style={styles.boardWrap}>
-            <KenKenBoard
+            <PuzzleBoard
               puzzle={puzzle}
               grid={grid}
               notes={notes}

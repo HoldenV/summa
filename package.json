@@ -7,6 +7,7 @@
     "start:clear": "expo start --clear --dev-client",
     "android": "expo run:android",
     "ios": "expo run:ios",
+    "ios:device-install": "expo run:ios --device \"Holden’s iPhone\"",
     "ios:clean": "expo run:ios --no-build-cache",
     "eas:build:preview": "npx eas-cli@latest build --profile preview",
     "eas:build:production": "npx eas-cli@latest build --profile production",
@@ -33,6 +34,7 @@
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
+    "canvas": "3.2.2",
     "expo": "54.0.33",
     "expo-auth-session": "~55.0.10",
     "expo-crypto": "~15.0.8",

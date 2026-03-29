@@ -68,7 +68,8 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
     setShowResetConfirmation(false);
     void (async () => {
       await resetToDefaults();
-      await resetGameSettingsToDefaults();
+      // `resetGameSettingsToDefaults` is synchronous; do not await a non-Promise
+      resetGameSettingsToDefaults();
     })();
   };
 

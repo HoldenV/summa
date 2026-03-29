@@ -1,12 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import type { ClientAttempt } from "../../domain/attempt/types";
-import type { KenKenPuzzleDefinition } from "../../domain/kenken/types";
+import type { PuzzleDefinition } from "../../domain/puzzle/types";
 import { reportError } from "../observability/errorReporter";
 import { storageKeys } from "./storageKeys";
 
 export interface PersistedPuzzleSession {
-  puzzle?: KenKenPuzzleDefinition;
+  puzzle?: PuzzleDefinition;
   grid: number[][];
   notes?: number[][][];
   struckNotes?: number[][][];

@@ -30,7 +30,7 @@ This project follows strict one-way dependency boundaries (see `docs/adr/0001-ar
 
 _Do not implement features violating these without explicitly asking the user if a new ADR is needed:_
 
-- Puzzle mode is KenKen only.
+- Puzzle mode is Summa only.
 - Social features are limited to a Friends leaderboard.
 - Anonymous-first authentication.
 - Backend is the source of truth for score acceptance and leaderboard writes.

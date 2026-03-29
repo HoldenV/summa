@@ -1,7 +1,7 @@
 import { memo, useMemo } from "react";
 import { Dimensions, Pressable, StyleSheet, Text, View } from "react-native";
 
-import type { KenKenPuzzleDefinition } from "../../domain/kenken/types";
+import type { PuzzleDefinition } from "../../domain/puzzle/types";
 import type { ThemePalette } from "../theme/themePalette";
 
 interface SelectedCell {
@@ -9,8 +9,8 @@ interface SelectedCell {
   col: number;
 }
 
-interface KenKenBoardProps {
-  puzzle: KenKenPuzzleDefinition;
+interface PuzzleBoardProps {
+  puzzle: PuzzleDefinition;
   grid: number[][];
   notes: number[][][];
   struckNotes: number[][][];
@@ -35,7 +35,7 @@ function toCellKey(row: number, col: number): string {
   return `${row}:${col}`;
 }
 
-function buildCageLabelMap(puzzle: KenKenPuzzleDefinition): Record<string, string> {
+function buildCageLabelMap(puzzle: PuzzleDefinition): Record<string, string> {
   const labels: Record<string, string> = {};
 
   for (const cage of puzzle.cages) {
@@ -65,7 +65,7 @@ function withAlphaFromHsl(color: string, alpha: number): string {
   return `hsla(${hue}, ${saturation}%, ${lightness}%, ${alpha})`;
 }
 
-export function KenKenBoard({
+export function PuzzleBoard({
   puzzle,
   grid,
   notes,
@@ -81,7 +81,7 @@ export function KenKenBoard({
   palette,
   activeNumpadValue = 0,
   errorMap = {},
-}: Readonly<KenKenBoardProps>) {
+}: Readonly<PuzzleBoardProps>) {
   const cageLabels = useMemo(() => buildCageLabelMap(puzzle), [puzzle]);
   const rowKeys = useMemo(() => buildRowKeys(puzzle.size), [puzzle.size]);
 
@@ -193,7 +193,7 @@ export function KenKenBoard({
                 const dynamicBorderStyles = getDynamicBorderStyles(rowIndex, colIndex, myCage);
 
                 return (
-                  <KenKenCell
+                  <PuzzleCell
                     key={key}
                     value={value}
                     noteValues={notes[rowIndex]?.[colIndex] ?? []}
@@ -221,7 +221,7 @@ export function KenKenBoard({
   );
 }
 
-interface KenKenCellProps {
+interface PuzzleCellProps {
   value: number;
   noteValues: number[];
   struckNoteValues: number[];
@@ -248,7 +248,7 @@ interface KenKenCellProps {
   isEditMode: boolean;
 }
 
-const KenKenCell = memo(function KenKenCell({
+const PuzzleCell = memo(function PuzzleCell({
   value,
   noteValues,
   struckNoteValues,
@@ -264,7 +264,7 @@ const KenKenCell = memo(function KenKenCell({
   isSelected,
   isError,
   isEditMode,
-}: KenKenCellProps) {
+}: PuzzleCellProps) {
   const cageLabelSize = Math.max(7, Math.floor(cellSize * 0.18));
   const noteSize = Math.max(6, Math.floor(cellSize * 0.18));
   const valueSize = Math.floor(cellSize * 0.38);

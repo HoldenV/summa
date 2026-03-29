@@ -1,6 +1,6 @@
-import type { KenKenPuzzleDefinition } from "./types";
+import type { PuzzleDefinition } from "./types";
 
-export const sampleKenKenPuzzle: KenKenPuzzleDefinition = {
+export const samplePuzzle: PuzzleDefinition = {
   id: "daily-2026-03-27",
   dailyDate: "2026-03-27",
   size: 4,

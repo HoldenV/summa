@@ -1,4 +1,4 @@
-import type { PuzzleAttemptMetrics } from "../kenken/types";
+import type { PuzzleAttemptMetrics } from "../puzzle/types";
 
 export type AttemptSyncStatus = "pending" | "synced" | "failed";
 

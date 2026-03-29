@@ -1,25 +1,25 @@
-export type KenKenOperator = "+" | "-" | "*" | "/" | "=";
+export type PuzzleOperator = "+" | "-" | "*" | "/" | "=";
 
-export type KenKenDifficulty = "Easy" | "Medium" | "Hard" | "Expert" | "Insane";
+export type PuzzleDifficulty = "Easy" | "Medium" | "Hard" | "Expert" | "Insane";
 
-export interface KenKenCellPosition {
+export interface PuzzleCellPosition {
   row: number;
   col: number;
 }
 
-export interface KenKenCage {
+export interface PuzzleCage {
   id: string;
   target: number;
-  operator: KenKenOperator;
-  cells: KenKenCellPosition[];
+  operator: PuzzleOperator;
+  cells: PuzzleCellPosition[];
 }
 
-export interface KenKenPuzzleDefinition {
+export interface PuzzleDefinition {
   id: string;
   dailyDate: string;
   size: number;
-  difficulty: KenKenDifficulty;
-  cages: KenKenCage[];
+  difficulty: PuzzleDifficulty;
+  cages: PuzzleCage[];
   solution: number[][];
 }
 
@@ -44,7 +44,7 @@ export interface ScoreBreakdown {
 
 export interface ScoreReceipt {
   puzzleId: string;
-  difficulty: KenKenDifficulty;
+  difficulty: PuzzleDifficulty;
   elapsedSeconds: number;
   hintsUsed: number;
   aidsUsed: number;

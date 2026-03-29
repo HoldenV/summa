@@ -27,7 +27,7 @@ interface FriendsScreenProps {
 const keyboardAccessoryId = "friend-username-done";
 
 function isValidUsername(username: string): boolean {
-  return /^[a-zA-Z0-9_]{3,20}$/.test(username);
+  return /^\w{3,20}$/.test(username);
 }
 
 export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
@@ -106,7 +106,6 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
                 autoCapitalize="none"
                 autoCorrect={false}
                 returnKeyType="done"
-                blurOnSubmit
                 onSubmitEditing={() => Keyboard.dismiss()}
                 inputAccessoryViewID={Platform.OS === "ios" ? keyboardAccessoryId : undefined}
               />

@@ -1,8 +1,8 @@
-import type { KenKenDifficulty } from "../domain/kenken/types";
+import type { PuzzleDifficulty } from "../domain/puzzle/types";
 
 export type StartGameRequest =
   | { mode: "daily" }
-  | { mode: "custom"; size: number; difficulty: KenKenDifficulty };
+  | { mode: "custom"; size: number; difficulty: PuzzleDifficulty };
 
 export type AppRouteName =
   | "splash"

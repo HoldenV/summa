@@ -1,4 +1,4 @@
-import type { KenKenCage, KenKenPuzzleDefinition } from "./types";
+import type { PuzzleCage, PuzzleDefinition } from "./types";
 
 function cloneGrid(grid: number[][]): number[][] {
   return grid.map((row) => [...row]);
@@ -8,7 +8,7 @@ function getValue(grid: number[][], row: number, col: number): number {
   return grid[row]?.[col] ?? 0;
 }
 
-function getCageValues(cage: KenKenCage, grid: number[][]): number[] {
+function getCageValues(cage: PuzzleCage, grid: number[][]): number[] {
   return cage.cells.map((cell) => getValue(grid, cell.row, cell.col));
 }
 
@@ -137,16 +137,16 @@ function isDivisionCageSatisfied(
 }
 
 export function getCageForCell(
-  puzzle: KenKenPuzzleDefinition,
+  puzzle: PuzzleDefinition,
   row: number,
   col: number,
-): KenKenCage | undefined {
+): PuzzleCage | undefined {
   return puzzle.cages.find((cage) =>
     cage.cells.some((cell) => cell.row === row && cell.col === col),
   );
 }
 
-export function isCageSatisfied(cage: KenKenCage, grid: number[][], partial: boolean): boolean {
+export function isCageSatisfied(cage: PuzzleCage, grid: number[][], partial: boolean): boolean {
   const values = getCageValues(cage, grid);
   const filledValues = values.filter((value) => value > 0);
 
@@ -180,7 +180,7 @@ export function isCageSatisfied(cage: KenKenCage, grid: number[][], partial: boo
 }
 
 export function isMoveValid(
-  puzzle: KenKenPuzzleDefinition,
+  puzzle: PuzzleDefinition,
   currentGrid: number[][],
   row: number,
   col: number,
@@ -214,13 +214,13 @@ function isGridFilled(grid: number[][]): boolean {
   return grid.every((row) => row.every((cell) => cell > 0));
 }
 
-function matchesProvidedSolution(puzzle: KenKenPuzzleDefinition, grid: number[][]): boolean {
+function matchesProvidedSolution(puzzle: PuzzleDefinition, grid: number[][]): boolean {
   return grid.every((row, rowIndex) =>
     row.every((value, colIndex) => value === puzzle.solution[rowIndex][colIndex]),
   );
 }
 
-export function validateCompletedBoard(puzzle: KenKenPuzzleDefinition, grid: number[][]): boolean {
+export function validateCompletedBoard(puzzle: PuzzleDefinition, grid: number[][]): boolean {
   if (!isGridFilled(grid)) {
     return false;
   }

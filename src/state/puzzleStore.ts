@@ -2,14 +2,14 @@ import { create } from "zustand";
 import { nanoid } from "nanoid/non-secure";
 
 import type { ClientAttempt } from "../domain/attempt/types";
-import { sampleKenKenPuzzle } from "../domain/kenken/samplePuzzle";
+import { samplePuzzle } from "../domain/puzzle/samplePuzzle";
 import type {
-  KenKenDifficulty,
-  KenKenPuzzleDefinition,
+  PuzzleDifficulty,
+  PuzzleDefinition,
   PuzzleAttemptMetrics,
   ScoreReceipt,
-} from "../domain/kenken/types";
-import { isMoveValid, validateCompletedBoard } from "../domain/kenken/validator";
+} from "../domain/puzzle/types";
+import { isMoveValid, validateCompletedBoard } from "../domain/puzzle/validator";
 import { buildScoreReceipt } from "../domain/scoring/score";
 import { useGameSettingsStore } from "./gameSettingsStore";
 import {
@@ -29,7 +29,7 @@ import { useUserStore } from "./userStore";
 type SyncStatus = "synced" | "pending" | "failed";
 type StartGameConfig =
   | { mode: "daily" }
-  | { mode: "custom"; size: number; difficulty: KenKenDifficulty };
+  | { mode: "custom"; size: number; difficulty: PuzzleDifficulty };
 
 interface UndoSnapshot {
   grid: number[][];
@@ -53,7 +53,7 @@ function toUniqueSorted(values: number[]): number[] {
   return [...new Set(values)].sort((left, right) => left - right);
 }
 
-function buildAutoNotes(puzzle: KenKenPuzzleDefinition, grid: number[][]): number[][][] {
+function buildAutoNotes(puzzle: PuzzleDefinition, grid: number[][]): number[][][] {
   const notes = createEmptyNotes(puzzle.size);
 
   for (let row = 0; row < puzzle.size; row += 1) {
@@ -91,7 +91,7 @@ function normalizeStruckNotes(notes: number[][][], struckNotes: number[][][]): n
 
 interface PuzzleStoreState {
   currentUserId: string;
-  puzzle: KenKenPuzzleDefinition;
+  puzzle: PuzzleDefinition;
   grid: number[][];
   notes: number[][][];
   struckNotes: number[][][];
@@ -202,10 +202,10 @@ function pushUndoSnapshot(state: PuzzleStoreState): UndoSnapshot[] {
 
 export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
   currentUserId: "local-anonymous",
-  puzzle: sampleKenKenPuzzle,
-  grid: createEmptyGrid(sampleKenKenPuzzle.size),
-  notes: createEmptyNotes(sampleKenKenPuzzle.size),
-  struckNotes: createEmptyNotes(sampleKenKenPuzzle.size),
+  puzzle: samplePuzzle,
+  grid: createEmptyGrid(samplePuzzle.size),
+  notes: createEmptyNotes(samplePuzzle.size),
+  struckNotes: createEmptyNotes(samplePuzzle.size),
   elapsedSeconds: 0,
   hintsUsed: 0,
   aidsUsed: 0,
@@ -243,11 +243,14 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       ? savedSession.grid
       : createEmptyGrid(restoredPuzzle.size);
     const autoNotesEnabled = useGameSettingsStore.getState().autoNoteBehavior;
-    const restoredNotes = autoNotesEnabled
-      ? buildAutoNotes(restoredPuzzle, hydratedGrid)
-      : isNotesGrid(savedSession?.notes, restoredPuzzle.size)
-        ? cloneNotesGrid(savedSession.notes)
-        : createEmptyNotes(restoredPuzzle.size);
+    let restoredNotes: number[][][];
+    if (autoNotesEnabled) {
+      restoredNotes = buildAutoNotes(restoredPuzzle, hydratedGrid);
+    } else if (isNotesGrid(savedSession?.notes, restoredPuzzle.size)) {
+      restoredNotes = cloneNotesGrid(savedSession.notes);
+    } else {
+      restoredNotes = createEmptyNotes(restoredPuzzle.size);
+    }
     const restoredStruckNotes = isNotesGrid(savedSession?.struckNotes, restoredPuzzle.size)
       ? normalizeStruckNotes(restoredNotes, savedSession.struckNotes)
       : createEmptyNotes(restoredPuzzle.size);

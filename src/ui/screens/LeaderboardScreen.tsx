@@ -54,6 +54,47 @@ export function LeaderboardScreen({ onBack }: Readonly<LeaderboardScreenProps>) 
 
   const activeBoard = tab === "friends" ? dailyFriends : dailyGlobal;
 
+  let boardContent: React.ReactNode;
+  if (tab === "friends" && (!user || user.isAnonymous)) {
+    boardContent = (
+      <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
+        Sign in and add friends to see your friend leaderboard.
+      </Text>
+    );
+  } else if (isRefreshing) {
+    boardContent = (
+      <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
+        Loading leaderboard...
+      </Text>
+    );
+  } else if (activeBoard.length > 0) {
+    boardContent = activeBoard.map((entry) => (
+      <View
+        key={entry.userId}
+        style={[
+          styles.infoRow,
+          entry.userId === user?.id && {
+            backgroundColor: currentUserHighlight,
+            marginHorizontal: -14,
+            paddingHorizontal: 14,
+            paddingVertical: 4,
+          },
+        ]}
+      >
+        <Text style={[styles.infoLabel, { color: palette.textPrimary }]}>
+          #{entry.rank} {entry.displayName}
+        </Text>
+        <Text style={[styles.infoValue, { color: palette.textSecondary }]}>{entry.score}</Text>
+      </View>
+    ));
+  } else {
+    boardContent = (
+      <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
+        No scores yet. Be the first!
+      </Text>
+    );
+  }
+
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <View style={styles.content}>
@@ -84,41 +125,7 @@ export function LeaderboardScreen({ onBack }: Readonly<LeaderboardScreenProps>) 
             />
           </View>
 
-          {tab === "friends" && (!user || user.isAnonymous) ? (
-            <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
-              Sign in and add friends to see your friend leaderboard.
-            </Text>
-          ) : isRefreshing ? (
-            <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
-              Loading leaderboard...
-            </Text>
-          ) : activeBoard.length > 0 ? (
-            activeBoard.map((entry) => (
-              <View
-                key={entry.userId}
-                style={[
-                  styles.infoRow,
-                  entry.userId === user?.id && {
-                    backgroundColor: currentUserHighlight,
-                    marginHorizontal: -14,
-                    paddingHorizontal: 14,
-                    paddingVertical: 4,
-                  },
-                ]}
-              >
-                <Text style={[styles.infoLabel, { color: palette.textPrimary }]}>
-                  #{entry.rank} {entry.displayName}
-                </Text>
-                <Text style={[styles.infoValue, { color: palette.textSecondary }]}>
-                  {entry.score}
-                </Text>
-              </View>
-            ))
-          ) : (
-            <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
-              No scores yet. Be the first!
-            </Text>
-          )}
+          {boardContent}
         </SectionCard>
 
         <Pressable

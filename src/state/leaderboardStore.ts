@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-import type { KenKenDifficulty } from "../domain/kenken/types";
+import type { PuzzleDifficulty } from "../domain/puzzle/types";
 import { reportError } from "../data/observability/errorReporter";
 import { fetchLeaderboard, fetchFriendLeaderboard } from "../data/firebase/scoreRepository";
 
@@ -17,20 +17,20 @@ interface LeaderboardStoreState {
   lastRefreshedAt: number | null;
   isRefreshing: boolean;
   currentSize: number;
-  currentDifficulty: KenKenDifficulty;
+  currentDifficulty: PuzzleDifficulty;
   currentDailyDate: string | null;
   refreshLeaderboards: (
     userId: string,
     friendIds: string[],
     size: number,
-    difficulty: KenKenDifficulty,
+    difficulty: PuzzleDifficulty,
     dailyDate: string,
   ) => Promise<void>;
   ensureFresh: (
     userId: string,
     friendIds: string[],
     size: number,
-    difficulty: KenKenDifficulty,
+    difficulty: PuzzleDifficulty,
     dailyDate: string,
   ) => Promise<void>;
 }

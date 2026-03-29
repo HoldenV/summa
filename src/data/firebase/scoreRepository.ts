@@ -1,7 +1,7 @@
 import { addDoc, collection, getDocs, limit, orderBy, query, where } from "firebase/firestore";
 import { nanoid } from "nanoid/non-secure";
 
-import type { KenKenDifficulty } from "../../domain/kenken/types";
+import type { PuzzleDifficulty } from "../../domain/puzzle/types";
 import { firebaseFirestore } from "./config";
 import { firestoreCollections } from "./contracts";
 
@@ -11,7 +11,7 @@ export interface ScoreEntry {
   puzzleId: string;
   dailyDate: string;
   size: number;
-  difficulty: KenKenDifficulty;
+  difficulty: PuzzleDifficulty;
   score: number;
   elapsedSeconds: number;
   mistakes: number;
@@ -47,7 +47,7 @@ export async function submitScore(entry: ScoreEntry): Promise<string | null> {
 
 export async function fetchLeaderboard(
   size: number,
-  difficulty: KenKenDifficulty,
+  difficulty: PuzzleDifficulty,
   dailyDate: string,
   maxEntries = 20,
 ): Promise<LeaderboardEntry[]> {
@@ -86,7 +86,7 @@ export async function fetchFriendLeaderboard(
   userId: string,
   friendIds: string[],
   size: number,
-  difficulty: KenKenDifficulty,
+  difficulty: PuzzleDifficulty,
   dailyDate: string,
   maxEntries = 20,
 ): Promise<LeaderboardEntry[]> {

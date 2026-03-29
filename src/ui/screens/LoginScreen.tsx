@@ -214,7 +214,6 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
                   autoCorrect={false}
                   textContentType="emailAddress"
                   returnKeyType="done"
-                  blurOnSubmit
                   onSubmitEditing={() => Keyboard.dismiss()}
                   inputAccessoryViewID={Platform.OS === "ios" ? keyboardAccessoryId : undefined}
                 />
@@ -236,7 +235,6 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
                   secureTextEntry
                   textContentType="password"
                   returnKeyType="done"
-                  blurOnSubmit
                   onSubmitEditing={() => Keyboard.dismiss()}
                   inputAccessoryViewID={Platform.OS === "ios" ? keyboardAccessoryId : undefined}
                 />

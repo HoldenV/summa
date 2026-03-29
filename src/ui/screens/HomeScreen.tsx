@@ -3,7 +3,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-nativ
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { StartGameRequest } from "../../app/types";
-import type { KenKenDifficulty } from "../../domain/kenken/types";
+import type { PuzzleDifficulty } from "../../domain/puzzle/types";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
 import { triggerTapHaptic } from "../feedback/haptics";
@@ -223,7 +223,7 @@ export function HomeScreen({
     exitPlayFlow();
   };
 
-  const startCustomGame = (difficulty: KenKenDifficulty) => {
+  const startCustomGame = (difficulty: PuzzleDifficulty) => {
     onStartGame({ mode: "custom", size: selectedSize, difficulty });
   };
 

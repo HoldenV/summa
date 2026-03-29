@@ -1,8 +1,8 @@
 import type {
-  KenKenDifficulty,
-  KenKenPuzzleDefinition,
-  KenKenCellPosition,
-} from "../../domain/kenken/types";
+  PuzzleDifficulty,
+  PuzzleDefinition,
+  PuzzleCellPosition,
+} from "../../domain/puzzle/types";
 import { loadDailyPuzzle, saveDailyPuzzle } from "../cache/puzzleCache";
 
 function utcDateKey(date = new Date()): string {
@@ -39,16 +39,16 @@ function buildLatinSolution(size: number): number[][] {
   );
 }
 
-function keyForCell(cell: KenKenCellPosition): string {
+function keyForCell(cell: PuzzleCellPosition): string {
   return `${cell.row},${cell.col}`;
 }
 
-function parseCellKey(key: string): KenKenCellPosition {
+function parseCellKey(key: string): PuzzleCellPosition {
   const [row, col] = key.split(",").map((value) => Number.parseInt(value, 10));
   return { row, col };
 }
 
-function neighbors(cell: KenKenCellPosition, size: number): KenKenCellPosition[] {
+function neighbors(cell: PuzzleCellPosition, size: number): PuzzleCellPosition[] {
   return [
     { row: cell.row - 1, col: cell.col },
     { row: cell.row + 1, col: cell.col },
@@ -60,7 +60,7 @@ function neighbors(cell: KenKenCellPosition, size: number): KenKenCellPosition[]
   );
 }
 
-function difficultyConfig(difficulty: KenKenDifficulty): {
+function difficultyConfig(difficulty: PuzzleDifficulty): {
   minCage: number;
   maxCage: number;
   allowDivideChance: number;
@@ -87,12 +87,12 @@ function randomInt(min: number, max: number): number {
 }
 
 function growCage(
-  start: KenKenCellPosition,
+  start: PuzzleCellPosition,
   size: number,
   unassigned: Set<string>,
   targetSize: number,
-): KenKenCellPosition[] {
-  const cells: KenKenCellPosition[] = [start];
+): PuzzleCellPosition[] {
+  const cells: PuzzleCellPosition[] = [start];
   unassigned.delete(keyForCell(start));
 
   const frontier = new Set<string>();
@@ -129,7 +129,7 @@ function growCage(
 
 function deriveOperationAndTarget(
   values: number[],
-  difficulty: KenKenDifficulty,
+  difficulty: PuzzleDifficulty,
 ): { operator: "+" | "-" | "*" | "/" | "="; target: number } {
   if (values.length === 1) {
     return { operator: "=", target: values[0] };
@@ -157,7 +157,7 @@ function deriveOperationAndTarget(
   return { operator: "+", target: values.reduce((acc, value) => acc + value, 0) };
 }
 
-function buildCages(solution: number[][], difficulty: KenKenDifficulty) {
+function buildCages(solution: number[][], difficulty: PuzzleDifficulty) {
   const size = solution.length;
   const config = difficultyConfig(difficulty);
   const unassigned = new Set<string>();
@@ -167,7 +167,7 @@ function buildCages(solution: number[][], difficulty: KenKenDifficulty) {
     }
   }
 
-  const cages: KenKenPuzzleDefinition["cages"] = [];
+  const cages: PuzzleDefinition["cages"] = [];
   let cageIndex = 0;
 
   while (unassigned.size > 0) {
@@ -193,9 +193,9 @@ function buildCages(solution: number[][], difficulty: KenKenDifficulty) {
 
 export function generatePuzzle(
   size: number,
-  difficulty: KenKenDifficulty,
+  difficulty: PuzzleDifficulty,
   dailyDate?: string,
-): KenKenPuzzleDefinition {
+): PuzzleDefinition {
   const solution = buildLatinSolution(size);
   const cages = buildCages(solution, difficulty);
   const dateKey = dailyDate ?? utcDateKey();
@@ -214,7 +214,7 @@ export function generatePuzzle(
   };
 }
 
-export async function getDailyPuzzle(date = new Date()): Promise<KenKenPuzzleDefinition> {
+export async function getDailyPuzzle(date = new Date()): Promise<PuzzleDefinition> {
   const dailyDate = utcDateKey(date);
   const cached = await loadDailyPuzzle(dailyDate);
   if (cached) {

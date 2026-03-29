@@ -1,11 +1,11 @@
 import type {
-  KenKenDifficulty,
+  PuzzleDifficulty,
   PuzzleAttemptMetrics,
   ScoreBreakdown,
   ScoreReceipt,
-} from "../kenken/types";
+} from "../puzzle/types";
 
-const BASE_SCORE_BY_DIFFICULTY: Record<KenKenDifficulty, number> = {
+const BASE_SCORE_BY_DIFFICULTY: Record<PuzzleDifficulty, number> = {
   Easy: 100,
   Medium: 250,
   Hard: 500,
@@ -13,7 +13,7 @@ const BASE_SCORE_BY_DIFFICULTY: Record<KenKenDifficulty, number> = {
   Insane: 1600,
 };
 
-const TARGET_SECONDS_BY_DIFFICULTY: Record<KenKenDifficulty, number> = {
+const TARGET_SECONDS_BY_DIFFICULTY: Record<PuzzleDifficulty, number> = {
   Easy: 5 * 60,
   Medium: 12 * 60,
   Hard: 25 * 60,
@@ -41,7 +41,7 @@ function getTimeAdjustment(
 
 export function calculateScore(
   metrics: PuzzleAttemptMetrics,
-  difficulty: KenKenDifficulty,
+  difficulty: PuzzleDifficulty,
 ): ScoreBreakdown {
   const baseScore = BASE_SCORE_BY_DIFFICULTY[difficulty];
   const targetSeconds = TARGET_SECONDS_BY_DIFFICULTY[difficulty];
@@ -75,7 +75,7 @@ export function calculateScore(
 
 export function buildScoreReceipt(
   puzzleId: string,
-  difficulty: KenKenDifficulty,
+  difficulty: PuzzleDifficulty,
   metrics: PuzzleAttemptMetrics,
 ): ScoreReceipt {
   const breakdown = calculateScore(metrics, difficulty);
