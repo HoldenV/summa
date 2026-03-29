@@ -9,7 +9,10 @@
     "scheme": "summa",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.summa.kenken"
+      "bundleIdentifier": "com.summa.kenken",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
