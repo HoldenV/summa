@@ -2,23 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import type { StartGameRequest } from "../../app/types";
 import type { KenKenDifficulty } from "../../domain/kenken/types";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
 import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
-
-interface StartDailyGame {
-  mode: "daily";
-}
-
-interface StartCustomGame {
-  mode: "custom";
-  size: number;
-  difficulty: KenKenDifficulty;
-}
-
-type StartGameRequest = StartDailyGame | StartCustomGame;
 
 type PlayStage = "sizes" | "difficulty";
 

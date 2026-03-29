@@ -1,7 +1,10 @@
 import { create } from "zustand";
 
 import { loadUserSettings, saveUserSettings } from "../data/cache/userSettingsCache";
-import { pushUserSettingsToCloud } from "../data/repositories/userSettingsRepository";
+import {
+  loadUserSettingsFromCloud,
+  pushUserSettingsToCloud,
+} from "../data/repositories/userSettingsRepository";
 import { themeDefaults, useThemeStore } from "./themeStore";
 
 export const appSettingsDefaults = {
@@ -13,6 +16,7 @@ interface AppSettingsStoreState {
   lastSettingsSyncedAt: number | null;
   isSyncingSettings: boolean;
   hydrate: () => Promise<void>;
+  refreshFromCloud: (userId: string) => Promise<void>;
   setHapticsEnabled: (value: boolean) => Promise<void>;
   persistCurrentSettings: () => Promise<void>;
   syncSettingsToCloud: () => Promise<void>;
@@ -30,6 +34,13 @@ async function persistSnapshot(
     hapticsEnabled,
     lastSettingsSyncedAt,
   });
+}
+
+async function applySnapshot(
+  hapticsEnabled: boolean,
+  lastSettingsSyncedAt: number | null,
+): Promise<void> {
+  await persistSnapshot(hapticsEnabled, lastSettingsSyncedAt);
 }
 
 export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => ({
@@ -55,6 +66,25 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
     });
   },
 
+  refreshFromCloud: async (userId) => {
+    const cloudSettings = await loadUserSettingsFromCloud(userId);
+    if (!cloudSettings) {
+      return;
+    }
+
+    useThemeStore.setState({
+      mode: cloudSettings.mode,
+      accent: cloudSettings.accent,
+    });
+
+    set({
+      hapticsEnabled: cloudSettings.hapticsEnabled,
+      lastSettingsSyncedAt: cloudSettings.lastSettingsSyncedAt,
+    });
+
+    await applySnapshot(cloudSettings.hapticsEnabled, cloudSettings.lastSettingsSyncedAt);
+  },
+
   setHapticsEnabled: async (value) => {
     set({ hapticsEnabled: value });
     const state = get();
@@ -72,13 +102,17 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
 
     try {
       const theme = useThemeStore.getState();
-      await pushUserSettingsToCloud({
+      const syncedAt = await pushUserSettingsToCloud({
         mode: theme.mode,
         accent: theme.accent,
         hapticsEnabled: state.hapticsEnabled,
       });
 
-      const syncedAt = Date.now();
+      if (syncedAt == null) {
+        set({ isSyncingSettings: false });
+        return;
+      }
+
       set({ lastSettingsSyncedAt: syncedAt, isSyncingSettings: false });
       await persistSnapshot(state.hapticsEnabled, syncedAt);
     } catch {

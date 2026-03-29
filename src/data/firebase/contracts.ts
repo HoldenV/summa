@@ -8,8 +8,8 @@ export const firestoreCollections = {
   friendLeaderboards: "friendLeaderboards",
 } as const;
 
-export function attemptDocId(userId: string, dailyDate: string): string {
-  return `${userId}__${dailyDate}`;
+export function attemptDocId(userId: string, puzzleId: string): string {
+  return `${userId}__${puzzleId}`;
 }
 
 export function friendshipDocId(leftUserId: string, rightUserId: string): string {

@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "Summa",
+    "slug": "summa",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -21,6 +21,11 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.summa.kenken"
     },
-    "plugins": ["expo-web-browser"]
+    "plugins": ["expo-web-browser"],
+    "extra": {
+      "eas": {
+        "projectId": "dddbd8f9-2faf-464c-9356-0c1054cd3375"
+      }
+    }
   }
 }

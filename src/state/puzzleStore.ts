@@ -22,6 +22,7 @@ import {
 import { loadSyncMeta, saveSyncMeta } from "../data/cache/syncMetaCache";
 import { generatePuzzle, getDailyPuzzle } from "../data/repositories/puzzleRepository";
 import { syncAttempt, waitForRetryWindow } from "../data/sync/attemptSyncService";
+import { attemptDocId } from "../data/firebase/contracts";
 import { submitScore } from "../data/firebase/scoreRepository";
 import { useUserStore } from "./userStore";
 
@@ -522,10 +523,11 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
 
     const attempt: ClientAttempt = {
       id: nanoid(10),
-      idempotencyKey: `${state.currentUserId}__${state.puzzle.id}`,
+      idempotencyKey: attemptDocId(state.currentUserId, state.puzzle.id),
       userId: state.currentUserId,
       puzzleId: state.puzzle.id,
       dailyDate: state.puzzle.dailyDate,
+      score: receipt.totalScore,
       finalGrid: state.grid,
       metrics: buildMetrics(state),
       submittedAt: Date.now(),

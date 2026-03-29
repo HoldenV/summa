@@ -8,6 +8,7 @@ export interface ClientAttempt {
   userId: string;
   puzzleId: string;
   dailyDate: string;
+  score: number;
   finalGrid: number[][];
   metrics: PuzzleAttemptMetrics;
   submittedAt: number;

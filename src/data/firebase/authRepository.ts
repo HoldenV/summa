@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AuthRequest, makeRedirectUri, ResponseType } from "expo-auth-session";
+import * as WebBrowser from "expo-web-browser";
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
@@ -15,6 +16,8 @@ import { storageKeys } from "../cache/storageKeys";
 import { reportError } from "../observability/errorReporter";
 import { firebaseAuth, firebaseFirestore } from "./config";
 import { firestoreCollections } from "./contracts";
+
+WebBrowser.maybeCompleteAuthSession();
 
 export type AuthProvider = "guest" | "google" | "email";
 

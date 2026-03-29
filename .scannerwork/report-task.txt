@@ -1,6 +1,0 @@
-projectKey=summa-sonar
-serverUrl=http://localhost:9000
-serverVersion=26.3.0.120487
-dashboardUrl=http://localhost:9000/dashboard?id=summa-sonar
-ceTaskId=b0bbf93a-1122-4ca6-89d7-2361393bd411
-ceTaskUrl=http://localhost:9000/api/ce/task?id=b0bbf93a-1122-4ca6-89d7-2361393bd411

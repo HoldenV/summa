@@ -28,6 +28,7 @@ yarn-error.*
 
 # Firebase
 .firebase/
+.scannerwork/
 firebase-debug.log
 firestore-debug.log
 ui-debug.log

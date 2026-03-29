@@ -10,6 +10,7 @@ function buildAttempt(elapsedSeconds: number): ClientAttempt {
     userId: "u1",
     puzzleId: "daily-2026-03-27",
     dailyDate: "2026-03-27",
+    score: 420,
     finalGrid: [
       [1, 2],
       [2, 1],

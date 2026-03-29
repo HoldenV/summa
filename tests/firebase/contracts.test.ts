@@ -8,7 +8,9 @@ import {
 
 describe("firestore contract helpers", () => {
   it("builds deterministic attempt document ids", () => {
-    expect(attemptDocId("user-1", "2026-03-27")).toBe("user-1__2026-03-27");
+    expect(attemptDocId("user-1", "puzzle-2026-03-27-4-medium")).toBe(
+      "user-1__puzzle-2026-03-27-4-medium",
+    );
   });
 
   it("builds ordered friendship document ids", () => {
