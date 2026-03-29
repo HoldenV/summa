@@ -39,7 +39,7 @@ export async function submitAttemptToBackend(
       puzzleId: attempt.puzzleId,
       dailyDate: attempt.dailyDate,
       score: attempt.score,
-      finalGrid: attempt.finalGrid,
+      finalGrid: JSON.stringify(attempt.finalGrid),
       metrics: attempt.metrics,
       submittedAt: attempt.submittedAt,
     });

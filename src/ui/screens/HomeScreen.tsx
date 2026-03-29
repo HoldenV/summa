@@ -116,11 +116,30 @@ export function HomeScreen({
     };
   }, []);
 
+  const hintTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (hintTimeoutRef.current) {
+        clearTimeout(hintTimeoutRef.current);
+      }
+    };
+  }, []);
+
   const requireAccount = (action: () => void) => () => {
     triggerTapHaptic();
     if (user?.isAnonymous) {
       flashCreateButton();
       setShowGuestPlayHint(true);
+
+      if (hintTimeoutRef.current) {
+        clearTimeout(hintTimeoutRef.current);
+      }
+      hintTimeoutRef.current = setTimeout(() => {
+        setShowGuestPlayHint(false);
+        hintTimeoutRef.current = null;
+      }, 2500);
+
       return;
     }
     action();

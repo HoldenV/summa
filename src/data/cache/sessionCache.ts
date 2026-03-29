@@ -9,6 +9,7 @@ export interface PersistedPuzzleSession {
   puzzle?: PuzzleDefinition;
   grid: number[][];
   notes?: number[][][];
+  excludedNotes?: number[][][];
   struckNotes?: number[][][];
   elapsedSeconds: number;
   hintsUsed: number;

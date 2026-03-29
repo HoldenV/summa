@@ -135,6 +135,7 @@ export async function signInWithGoogle(): Promise<UserProfile> {
     responseType: ResponseType.IdToken,
     scopes: ["openid", "profile", "email"],
     extraParams: { nonce: nanoid(16) },
+    usePKCE: false,
   });
 
   const result = await authRequest.promptAsync({

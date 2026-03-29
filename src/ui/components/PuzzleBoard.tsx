@@ -1,5 +1,5 @@
-import { memo, useMemo } from "react";
-import { Dimensions, Pressable, StyleSheet, Text, View } from "react-native";
+import { memo, useMemo, useRef } from "react";
+import { Dimensions, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { PuzzleDefinition } from "../../domain/puzzle/types";
 import type { ThemePalette } from "../theme/themePalette";
@@ -13,9 +13,13 @@ interface PuzzleBoardProps {
   puzzle: PuzzleDefinition;
   grid: number[][];
   notes: number[][][];
+  systemNotes: number[][][];
+  excludedNotes: number[][][];
   struckNotes: number[][][];
+  autoNoteBehavior: boolean;
   selectedCells: SelectedCell[];
   onSelectCell: (row: number, col: number) => void;
+  onDragSelectCell: (row: number, col: number) => void;
   onDeselectCell: () => void;
   onLongPressCell: (row: number, col: number) => void;
   showCageLabels?: boolean;
@@ -47,7 +51,12 @@ function buildCageLabelMap(puzzle: PuzzleDefinition): Record<string, string> {
       continue;
     }
 
-    const operatorSuffix = cage.operator === "=" ? "" : cage.operator;
+    let operatorSuffix: string = cage.operator;
+    if (cage.operator === "=") {
+      operatorSuffix = "";
+    } else if (cage.operator === "/") {
+      operatorSuffix = "÷";
+    }
     labels[toCellKey(firstCell.row, firstCell.col)] = `${cage.target}${operatorSuffix}`;
   }
 
@@ -69,9 +78,13 @@ export function PuzzleBoard({
   puzzle,
   grid,
   notes,
+  systemNotes,
+  excludedNotes,
   struckNotes,
+  autoNoteBehavior,
   selectedCells,
   onSelectCell,
+  onDragSelectCell,
   onDeselectCell,
   onLongPressCell,
   showCageLabels = true,
@@ -96,10 +109,6 @@ export function PuzzleBoard({
   }, [puzzle.cages]);
 
   const firstSelectedCell = selectedCells[0];
-  const selectedValue =
-    firstSelectedCell && grid[firstSelectedCell.row]
-      ? (grid[firstSelectedCell.row][firstSelectedCell.col] ?? 0)
-      : 0;
 
   const screenWidth = Dimensions.get("window").width;
   const boardSize = Math.min(screenWidth - 32, 390);
@@ -107,6 +116,7 @@ export function PuzzleBoard({
 
   const rowHighlight = withAlphaFromHsl(palette.accent, 0.11);
   const matchHighlight = withAlphaFromHsl(palette.accent, 0.22);
+  const dangerHighlight = withAlphaFromHsl(palette.danger, 0.15);
 
   const isEditMode = isNoteMode || isStrikeMode;
 
@@ -117,14 +127,18 @@ export function PuzzleBoard({
   const getBackgroundColor = (
     inSelectedAxis: boolean,
     isSameValue: boolean,
+    hasStruckActive: boolean,
     isError: boolean,
     isSelected: boolean,
   ) => {
     let backgroundColor = palette.surface;
     if (inSelectedAxis) backgroundColor = rowHighlight;
+    if (hasStruckActive) backgroundColor = dangerHighlight;
     if (isSameValue) backgroundColor = matchHighlight;
-    if (isError) backgroundColor = "rgba(255, 0, 0, 0.22)";
-    if (isSelected) backgroundColor = palette.accentSoft;
+    if (isError) backgroundColor = dangerHighlight;
+    if (isSelected) {
+      backgroundColor = isStrikeMode ? dangerHighlight : palette.accentSoft;
+    }
     return backgroundColor;
   };
 
@@ -148,9 +162,112 @@ export function PuzzleBoard({
     };
   };
 
+  const isDraggingRef = useRef(false);
+  const lastSelectedCellRef = useRef<{ row: number; col: number } | null>(null);
+  const panStartRef = useRef<{
+    x: number;
+    y: number;
+    row: number;
+    col: number;
+    timeout?: NodeJS.Timeout;
+  } | null>(null);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponderCapture: () => false,
+        onMoveShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponderCapture: () => false,
+        onPanResponderGrant: (evt) => {
+          const { locationX, locationY } = evt.nativeEvent;
+          const col = Math.floor(locationX / cellSize);
+          const row = Math.floor(locationY / cellSize);
+
+          if (row < 0 || row >= puzzle.size || col < 0 || col >= puzzle.size) return;
+
+          const isImmediateDrag = isNoteMode || isStrikeMode;
+
+          panStartRef.current = {
+            x: locationX,
+            y: locationY,
+            row,
+            col,
+            timeout: isImmediateDrag
+              ? undefined
+              : setTimeout(() => {
+                  isDraggingRef.current = true;
+                  lastSelectedCellRef.current = { row, col };
+                  if (panStartRef.current) panStartRef.current.timeout = undefined;
+                  onLongPressCell(row, col);
+                }, 220),
+          };
+
+          if (isImmediateDrag) {
+            isDraggingRef.current = true;
+            lastSelectedCellRef.current = { row, col };
+            onSelectCell(row, col);
+          }
+        },
+        onPanResponderMove: (evt) => {
+          if (!panStartRef.current) return;
+
+          const { locationX, locationY } = evt.nativeEvent;
+          const { x, y, timeout } = panStartRef.current;
+
+          if (!isDraggingRef.current) {
+            const dx = Math.abs(locationX - x);
+            const dy = Math.abs(locationY - y);
+            if (dx > 10 || dy > 10) {
+              if (timeout) clearTimeout(timeout);
+              panStartRef.current.timeout = undefined;
+            }
+          } else {
+            const col = Math.floor(locationX / cellSize);
+            const row = Math.floor(locationY / cellSize);
+
+            if (row >= 0 && row < puzzle.size && col >= 0 && col < puzzle.size) {
+              const lastSelection = lastSelectedCellRef.current;
+              if (!lastSelection || lastSelection.row !== row || lastSelection.col !== col) {
+                lastSelectedCellRef.current = { row, col };
+                onDragSelectCell(row, col);
+              }
+            }
+          }
+        },
+        onPanResponderRelease: () => {
+          if (panStartRef.current?.timeout) {
+            clearTimeout(panStartRef.current.timeout);
+            onSelectCell(panStartRef.current.row, panStartRef.current.col);
+          }
+          isDraggingRef.current = false;
+          lastSelectedCellRef.current = null;
+          panStartRef.current = null;
+        },
+        onPanResponderTerminate: () => {
+          if (panStartRef.current?.timeout) {
+            clearTimeout(panStartRef.current.timeout);
+          }
+          isDraggingRef.current = false;
+          lastSelectedCellRef.current = null;
+          panStartRef.current = null;
+        },
+      }),
+    [
+      cellSize,
+      puzzle.size,
+      onSelectCell,
+      onLongPressCell,
+      onDragSelectCell,
+      isNoteMode,
+      isStrikeMode,
+    ],
+  );
+
   return (
     <Pressable onPress={onDeselectCell} style={styles.boardWrapper}>
       <View
+        {...panResponder.panHandlers}
         style={[
           styles.grid,
           {
@@ -160,62 +277,72 @@ export function PuzzleBoard({
           },
         ]}
       >
-        {rowKeys.map((rowKey) => {
-          const rowIndex = Number.parseInt(rowKey.replace("row-", ""), 10);
-          const row = grid[rowIndex] ?? [];
+        <View style={{ pointerEvents: "none" }}>
+          {rowKeys.map((rowKey) => {
+            const rowIndex = Number.parseInt(rowKey.replace("row-", ""), 10);
+            const row = grid[rowIndex] ?? [];
+            const hasSelectedInRow = row.some((_, colIndex) => isCellSelected(rowIndex, colIndex));
 
-          return (
-            <View key={rowKey} style={styles.row}>
-              {row.map((value, colIndex) => {
-                const key = toCellKey(rowIndex, colIndex);
-                const cageLabel = cageLabels[key];
-                const isSelected = isCellSelected(rowIndex, colIndex);
+            return (
+              <View key={rowKey} style={[styles.row, { zIndex: hasSelectedInRow ? 10 : 0 }]}>
+                {row.map((value, colIndex) => {
+                  const key = toCellKey(rowIndex, colIndex);
+                  const cageLabel = cageLabels[key];
+                  const isSelected = isCellSelected(rowIndex, colIndex);
 
-                const inSelectedAxis =
-                  !isEditMode &&
-                  firstSelectedCell &&
-                  (firstSelectedCell.row === rowIndex || firstSelectedCell.col === colIndex);
+                  const inSelectedAxis =
+                    !isEditMode &&
+                    firstSelectedCell &&
+                    (firstSelectedCell.row === rowIndex || firstSelectedCell.col === colIndex);
 
-                const isSameValue = disableHighlighting
-                  ? false
-                  : (selectedValue > 0 && value === selectedValue) ||
-                    (activeNumpadValue > 0 && value === activeNumpadValue);
-                const isError = errorMap[key] === true;
+                  const isSameValue = disableHighlighting
+                    ? false
+                    : activeNumpadValue > 0 && value === activeNumpadValue;
 
-                const backgroundColor = getBackgroundColor(
-                  disableHighlighting ? false : inSelectedAxis,
-                  isSameValue,
-                  isError,
-                  isSelected,
-                );
+                  const hasStruckActive =
+                    !disableHighlighting &&
+                    activeNumpadValue > 0 &&
+                    struckNotes[rowIndex]?.[colIndex]?.includes(activeNumpadValue);
+                  const isError = errorMap[key] === true;
 
-                const myCage = cellToCageId[key];
-                const dynamicBorderStyles = getDynamicBorderStyles(rowIndex, colIndex, myCage);
+                  const backgroundColor = getBackgroundColor(
+                    disableHighlighting ? false : inSelectedAxis,
+                    isSameValue,
+                    hasStruckActive,
+                    isError,
+                    isSelected,
+                  );
 
-                return (
-                  <PuzzleCell
-                    key={key}
-                    value={value}
-                    noteValues={notes[rowIndex]?.[colIndex] ?? []}
-                    struckNoteValues={struckNotes[rowIndex]?.[colIndex] ?? []}
-                    cageLabel={showCageLabels ? cageLabel : undefined}
-                    onPress={() => onSelectCell(rowIndex, colIndex)}
-                    onLongPress={() => onLongPressCell(rowIndex, colIndex)}
-                    palette={palette}
-                    puzzleSize={puzzle.size}
-                    cellSize={cellSize}
-                    backgroundColor={backgroundColor}
-                    borderStyles={dynamicBorderStyles}
-                    activeNumpadValue={disableHighlighting ? 0 : activeNumpadValue}
-                    isSelected={isSelected}
-                    isError={isError}
-                    isEditMode={isEditMode}
-                  />
-                );
-              })}
-            </View>
-          );
-        })}
+                  const myCage = cellToCageId[key];
+                  const dynamicBorderStyles = getDynamicBorderStyles(rowIndex, colIndex, myCage);
+
+                  return (
+                    <PuzzleCell
+                      key={key}
+                      value={value}
+                      noteValues={notes[rowIndex]?.[colIndex] ?? []}
+                      systemNoteValues={systemNotes[rowIndex]?.[colIndex] ?? []}
+                      excludedNoteValues={excludedNotes[rowIndex]?.[colIndex] ?? []}
+                      autoNoteBehavior={autoNoteBehavior}
+                      struckNoteValues={struckNotes[rowIndex]?.[colIndex] ?? []}
+                      cageLabel={showCageLabels ? cageLabel : undefined}
+                      palette={palette}
+                      puzzleSize={puzzle.size}
+                      cellSize={cellSize}
+                      backgroundColor={backgroundColor}
+                      borderStyles={dynamicBorderStyles}
+                      activeNumpadValue={disableHighlighting ? 0 : activeNumpadValue}
+                      isSelected={isSelected}
+                      isError={isError}
+                      isEditMode={isEditMode}
+                      selectedBorderColor={isStrikeMode ? palette.danger : palette.accentStrong}
+                    />
+                  );
+                })}
+              </View>
+            );
+          })}
+        </View>
       </View>
     </Pressable>
   );
@@ -224,10 +351,11 @@ export function PuzzleBoard({
 interface PuzzleCellProps {
   value: number;
   noteValues: number[];
+  systemNoteValues: number[];
+  excludedNoteValues: number[];
+  autoNoteBehavior: boolean;
   struckNoteValues: number[];
   cageLabel?: string;
-  onPress: () => void;
-  onLongPress: () => void;
   palette: ThemePalette;
   puzzleSize: number;
   cellSize: number;
@@ -246,15 +374,17 @@ interface PuzzleCellProps {
   isSelected: boolean;
   isError: boolean;
   isEditMode: boolean;
+  selectedBorderColor: string;
 }
 
 const PuzzleCell = memo(function PuzzleCell({
   value,
   noteValues,
+  systemNoteValues,
+  excludedNoteValues,
+  autoNoteBehavior,
   struckNoteValues,
   cageLabel,
-  onPress,
-  onLongPress,
   palette,
   puzzleSize,
   cellSize,
@@ -264,41 +394,48 @@ const PuzzleCell = memo(function PuzzleCell({
   isSelected,
   isError,
   isEditMode,
+  selectedBorderColor,
 }: PuzzleCellProps) {
   const cageLabelSize = Math.max(7, Math.floor(cellSize * 0.18));
   const noteSize = Math.max(6, Math.floor(cellSize * 0.18));
   const valueSize = Math.floor(cellSize * 0.38);
 
   const noteSet = useMemo(() => new Set(noteValues), [noteValues]);
+  const systemNoteSet = useMemo(() => new Set(systemNoteValues), [systemNoteValues]);
+  const excludedNoteSet = useMemo(() => new Set(excludedNoteValues), [excludedNoteValues]);
   const struckSet = useMemo(() => new Set(struckNoteValues), [struckNoteValues]);
 
   return (
-    <Pressable
-      onPress={(event) => {
-        event.stopPropagation();
-        onPress();
-      }}
-      onLongPress={(event) => {
-        event.stopPropagation();
-        onLongPress();
-      }}
-      delayLongPress={220}
+    <View
       style={[
         styles.cell,
         {
           width: cellSize,
           height: cellSize,
           backgroundColor,
-          ...borderStyles,
-        },
-        isSelected && {
-          zIndex: 1,
-          borderWidth: 2,
-          borderColor: palette.accentStrong,
-          borderStyle: isEditMode ? "dotted" : "solid",
+          borderWidth: 1,
+          borderColor: palette.border,
+          zIndex: isSelected ? 10 : 0,
         },
       ]}
     >
+      <View style={[StyleSheet.absoluteFill, borderStyles, { pointerEvents: "none" }]} />
+
+      {isSelected && (
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              zIndex: 1,
+              borderWidth: 2,
+              borderColor: selectedBorderColor,
+              borderStyle: isEditMode ? "dotted" : "solid",
+              pointerEvents: "none",
+            },
+          ]}
+        />
+      )}
+
       {isError && (
         <View
           style={[
@@ -339,15 +476,21 @@ const PuzzleCell = memo(function PuzzleCell({
       <View style={styles.notesContainer}>
         {Array.from({ length: 9 }, (_, index) => index + 1).map((noteValue) => {
           const isOutOfRange = noteValue > puzzleSize;
-          const isPresent = noteSet.has(noteValue);
+          const hasManual = noteSet.has(noteValue);
+          const hasSystem = systemNoteSet.has(noteValue);
+          const isExcluded = excludedNoteSet.has(noteValue);
+          const isPresent = autoNoteBehavior ? hasManual || (hasSystem && !isExcluded) : hasManual;
+
           const isStruck = struckSet.has(noteValue);
-          const isHighlighted = activeNumpadValue === noteValue && isPresent;
+          const isHighlighted = activeNumpadValue === noteValue && (isPresent || isStruck);
 
           let noteColor = palette.textSecondary;
-          if (isOutOfRange || !isPresent) {
+          if (isOutOfRange || (!isPresent && !isStruck)) {
             noteColor = "transparent";
+          } else if (isStruck) {
+            noteColor = palette.danger;
           } else if (isHighlighted) {
-            noteColor = palette.accent;
+            noteColor = palette.accentStrong;
           }
 
           return (
@@ -369,7 +512,7 @@ const PuzzleCell = memo(function PuzzleCell({
           );
         })}
       </View>
-    </Pressable>
+    </View>
   );
 });
 
@@ -379,7 +522,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   grid: {
-    borderWidth: 2,
+    borderWidth: 3.5,
     borderRadius: 0,
     overflow: "hidden",
   },

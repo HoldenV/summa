@@ -51,6 +51,8 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
   const puzzle = usePuzzleStore((state) => state.puzzle);
   const grid = usePuzzleStore((state) => state.grid);
   const notes = usePuzzleStore((state) => state.notes);
+  const systemNotes = usePuzzleStore((state) => state.systemNotes);
+  const excludedNotes = usePuzzleStore((state) => state.excludedNotes);
   const struckNotes = usePuzzleStore((state) => state.struckNotes);
   const elapsedSeconds = usePuzzleStore((state) => state.elapsedSeconds);
   const isHydrating = usePuzzleStore((state) => state.isHydrating);
@@ -69,6 +71,7 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
   const toggleNoteMode = () => {
     const nextValue = !isNoteMode;
     setNoteMode(nextValue);
+    setSelectedCells([]);
     if (nextValue) {
       setStrikeMode(false);
     }
@@ -77,6 +80,7 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
   const toggleStrikeMode = () => {
     const nextValue = !isStrikeMode;
     setStrikeMode(nextValue);
+    setSelectedCells([]);
     if (nextValue) {
       setNoteMode(false);
     }
@@ -84,6 +88,7 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
 
   const zenMode = useGameSettingsStore((state) => state.zenMode);
   const disableHighlighting = useGameSettingsStore((state) => state.disableHighlighting);
+  const autoNoteBehavior = useGameSettingsStore((state) => state.autoNoteBehavior);
 
   const [selectedCells, setSelectedCells] = useState<SelectedCell[]>([]);
   const [activeNumpadValue, setActiveNumpadValue] = useState<number>(0);
@@ -178,22 +183,44 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
   const padNumbers = useMemo(() => Array.from({ length: 9 }, (_, index) => index + 1), []);
 
   const handleSelectCell = (row: number, col: number) => {
-    if (isNoteMode || isStrikeMode) {
-      setSelectedCells((prev) => {
-        const existingIndex = prev.findIndex((c) => c.row === row && c.col === col);
-        if (existingIndex >= 0) {
-          return prev.filter((_, i) => i !== existingIndex);
-        }
-        return [...prev, { row, col }];
-      });
+    const isAlreadySelected = selectedCells.some((c) => c.row === row && c.col === col);
+
+    if (isAlreadySelected) {
+      if (selectedCells.length === 1) {
+        setSelectedCells([]);
+        setNoteMode(false);
+        setStrikeMode(false);
+      } else {
+        setSelectedCells((prev) => prev.filter((c) => c.row !== row || c.col !== col));
+      }
     } else {
       setSelectedCells([{ row, col }]);
     }
+
+    const cellValue = grid[row][col];
+    if (cellValue > 0) {
+      setActiveNumpadValue(cellValue);
+    } else {
+      setActiveNumpadValue(0);
+    }
+
     triggerTapHaptic();
   };
 
-  const handleDeselectCell = () => {
+  const handleDragSelectCell = (row: number, col: number) => {
+    setSelectedCells((prev) => {
+      const exists = prev.some((c) => c.row === row && c.col === col);
+      if (!exists) {
+        return [...prev, { row, col }];
+      }
+      return prev;
+    });
+    triggerTapHaptic();
+  };
+
+  const handleBackgroundPress = () => {
     setSelectedCells([]);
+    setActiveNumpadValue(0);
   };
 
   const handleLongPressCell = (row: number, col: number) => {
@@ -204,7 +231,13 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
   };
 
   const applyValue = (value: number) => {
-    if (selectedCells.length === 0 || value > puzzle.size) {
+    if (value > puzzle.size) {
+      return;
+    }
+
+    if (selectedCells.length === 0) {
+      triggerTapHaptic();
+      setActiveNumpadValue(value === activeNumpadValue ? 0 : value);
       return;
     }
 
@@ -214,7 +247,12 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
       } else if (isNoteMode) {
         toggleCellNote(cell.row, cell.col, value);
       } else {
-        setCellValue(cell.row, cell.col, value);
+        // Clear if tapping the exact same value
+        if (grid[cell.row][cell.col] === value) {
+          setCellValue(cell.row, cell.col, 0);
+        } else {
+          setCellValue(cell.row, cell.col, value);
+        }
       }
     });
 
@@ -230,7 +268,7 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]}>
-      <View style={styles.content}>
+      <Pressable style={styles.content} onPress={handleBackgroundPress}>
         <View
           style={[styles.topBar, { borderColor: palette.border, backgroundColor: palette.surface }]}
         >
@@ -255,7 +293,7 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
                   <Text
                     style={[
                       styles.metricValue,
-                      { color: errorCount > 0 ? "red" : palette.textPrimary },
+                      { color: errorCount > 0 ? palette.danger : palette.textPrimary },
                     ]}
                   >
                     {errorCount}
@@ -304,10 +342,14 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
               puzzle={puzzle}
               grid={grid}
               notes={notes}
+              systemNotes={systemNotes}
+              excludedNotes={excludedNotes}
               struckNotes={struckNotes}
+              autoNoteBehavior={autoNoteBehavior}
               selectedCells={selectedCells}
               onSelectCell={handleSelectCell}
-              onDeselectCell={handleDeselectCell}
+              onDragSelectCell={handleDragSelectCell}
+              onDeselectCell={handleBackgroundPress}
               onLongPressCell={handleLongPressCell}
               isNoteMode={isNoteMode}
               isStrikeMode={isStrikeMode}
@@ -383,7 +425,7 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
             />
           </View>
         </View>
-      </View>
+      </Pressable>
     </SafeAreaView>
   );
 }
