@@ -45,6 +45,30 @@ async function removeAllNodeModules() {
   );
 }
 
+async function removeNativeDirectories() {
+  const dirs = ["ios", "android"];
+  const dirsToRemove = [];
+
+  for (const dir of dirs) {
+    const dirPath = path.join(rootDir, dir);
+    try {
+      await readdir(dirPath);
+      // Directory exists
+      dirsToRemove.push(dirPath);
+    } catch {
+      // Directory doesn't exist, skip
+    }
+  }
+
+  if (dirsToRemove.length === 0) {
+    console.log("[clean:install] No ios/android directories found to remove.");
+    return;
+  }
+
+  console.log(`[clean:install] Removing ${dirsToRemove.join(", ")} directories...`);
+  await Promise.all(dirsToRemove.map((dirPath) => rm(dirPath, { recursive: true, force: true })));
+}
+
 function runNvmUseAndNpmCi() {
   const shellScript = `
 set -euo pipefail
@@ -80,6 +104,7 @@ npm ci
 
 try {
   await removeAllNodeModules();
+  await removeNativeDirectories();
   runNvmUseAndNpmCi();
   console.log("[clean:install] Done");
 } catch (error) {
