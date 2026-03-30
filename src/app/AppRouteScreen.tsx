@@ -15,6 +15,7 @@ import { HomeScreen } from "../ui/screens/HomeScreen";
 import { LeaderboardScreen } from "../ui/screens/LeaderboardScreen";
 import { LoginScreen } from "../ui/screens/LoginScreen";
 import { GameReceiptScreen } from "../ui/screens/PostGameScreen";
+import { LoadingScreen } from "../ui/screens/LoadingScreen";
 import { SplashScreen } from "../ui/screens/SplashScreen";
 import type { AppRouteName, GameSettingsReturnRoute, StartGameRequest } from "./types";
 
@@ -77,6 +78,9 @@ export function AppRouteScreen({
     if (to === "global-settings") return -1;
     if (from === "home" && to === "login") return -1;
     if (from === "game-settings" && to === "game") return -1;
+    if (from === "home" && to === "loading") return 1;
+    if (from === "loading" && to === "game") return 1;
+    if (from === "loading" && to === "home") return -1;
     if (
       to === "home" &&
       (from === "game-receipt" ||
@@ -197,6 +201,8 @@ export function AppRouteScreen({
             onLeaveGame={() => setRoute("home")}
           />
         );
+      case "loading":
+        return <LoadingScreen />;
       case "game":
         return (
           <GameScreen

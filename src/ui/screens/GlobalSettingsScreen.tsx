@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { appSettingsDefaults, useAppSettingsStore } from "../../state/appSettingsStore";
@@ -19,6 +19,10 @@ const accentOptions: ReadonlyArray<{ value: AccentName; label: string }> = [
   { value: "violet", label: "Violet" },
 ];
 
+const DEV_TAP_THRESHOLD = 10;
+const DEV_TAP_WINDOW_MS = 5000;
+const DEV_TAP_HINT_START = 5;
+
 export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenProps>) {
   const palette = useThemePalette();
   const [showResetConfirmation, setShowResetConfirmation] = useState(false);
@@ -34,10 +38,35 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
   const setAnimationsDisabled = useAppSettingsStore((state) => state.setAnimationsDisabled);
   const persistCurrentSettings = useAppSettingsStore((state) => state.persistCurrentSettings);
   const resetToDefaults = useAppSettingsStore((state) => state.resetToDefaults);
+  const isDeveloper = useAppSettingsStore((state) => state.isDeveloper);
+  const setDeveloper = useAppSettingsStore((state) => state.setDeveloper);
   const resetGameSettingsToDefaults = useGameSettingsStore((state) => state.resetToDefaults);
   const autoNoteBehavior = useGameSettingsStore((state) => state.autoNoteBehavior);
   const disableHighlighting = useGameSettingsStore((state) => state.disableHighlighting);
   const zenMode = useGameSettingsStore((state) => state.zenMode);
+
+  // Developer mode tap tracking
+  const darkTapTimestamps = useRef<number[]>([]);
+  const [devHintRemaining, setDevHintRemaining] = useState<number | null>(null);
+  const devResetTimer = useRef<NodeJS.Timeout | null>(null);
+
+  const clearDevProgress = useCallback(() => {
+    darkTapTimestamps.current = [];
+    setDevHintRemaining(null);
+    if (devResetTimer.current) {
+      clearTimeout(devResetTimer.current);
+      devResetTimer.current = null;
+    }
+  }, []);
+
+  // Clean up timer on unmount
+  useEffect(() => {
+    return () => {
+      if (devResetTimer.current) {
+        clearTimeout(devResetTimer.current);
+      }
+    };
+  }, []);
 
   const hasNonDefaultSettings =
     mode !== themeDefaults.mode ||
@@ -48,10 +77,37 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
     disableHighlighting !== gameSettingsDefaults.disableHighlighting ||
     zenMode !== gameSettingsDefaults.zenMode;
 
-  const onModeChange = (nextMode: "light" | "dark") => {
+  const onDarkModePress = () => {
     setShowResetConfirmation(false);
-    setMode(nextMode);
+    setMode("dark");
     void persistCurrentSettings();
+
+    if (isDeveloper) return;
+
+    const now = Date.now();
+    const cutoff = now - DEV_TAP_WINDOW_MS;
+    // Keep only taps within the window
+    darkTapTimestamps.current = darkTapTimestamps.current.filter((t) => t > cutoff);
+    darkTapTimestamps.current.push(now);
+
+    const count = darkTapTimestamps.current.length;
+
+    // Reset the 5-second inactivity timer on every tap
+    if (devResetTimer.current) {
+      clearTimeout(devResetTimer.current);
+    }
+    devResetTimer.current = setTimeout(() => {
+      clearDevProgress();
+    }, DEV_TAP_WINDOW_MS);
+
+    if (count >= DEV_TAP_THRESHOLD) {
+      setDeveloper(true);
+      clearDevProgress();
+    } else if (count >= DEV_TAP_HINT_START) {
+      setDevHintRemaining(DEV_TAP_THRESHOLD - count);
+    } else {
+      setDevHintRemaining(null);
+    }
   };
 
   const onAccentChange = (nextAccent: AccentName) => {
@@ -75,30 +131,48 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
     })();
   };
 
+  const handleBack = () => {
+    clearDevProgress();
+    triggerTapHaptic();
+    onBack();
+  };
+
   return (
     <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <View style={styles.content}>
         <View style={styles.header}>
           <Text style={[styles.title, { color: palette.textPrimary }]}>Global Settings</Text>
           <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-            Tune your app profile
+            Tune your app profile{isDeveloper ? ", developer" : ""}
           </Text>
         </View>
 
         <SectionCard title="Theme Mode" subtitle="Light or dark interface" palette={palette}>
-          <View style={styles.optionRow}>
-            <AppChip
-              label="Dark"
-              palette={palette}
-              active={mode === "dark"}
-              onPress={() => onModeChange("dark")}
-            />
-            <AppChip
-              label="Light"
-              palette={palette}
-              active={mode === "light"}
-              onPress={() => onModeChange("light")}
-            />
+          <View style={styles.themeRow}>
+            <View style={styles.optionRow}>
+              <AppChip
+                label="Dark"
+                palette={palette}
+                active={mode === "dark"}
+                onPress={onDarkModePress}
+              />
+              <AppChip
+                label="Light"
+                palette={palette}
+                active={mode === "light"}
+                onPress={() => {
+                  setShowResetConfirmation(false);
+                  setMode("light");
+                  void persistCurrentSettings();
+                }}
+              />
+            </View>
+            {devHintRemaining != null ? (
+              <Text style={[styles.devHint, { color: palette.textSecondary }]}>
+                {devHintRemaining} more {devHintRemaining === 1 ? "press" : "presses"} to become a
+                developer
+              </Text>
+            ) : null}
           </View>
         </SectionCard>
 
@@ -186,10 +260,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
         ) : null}
 
         <Pressable
-          onPress={() => {
-            triggerTapHaptic();
-            onBack();
-          }}
+          onPress={handleBack}
           style={[
             styles.backButton,
             { borderColor: palette.border, backgroundColor: palette.surface },
@@ -227,10 +298,18 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 0.7,
   },
+  themeRow: {
+    gap: 8,
+  },
   optionRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
+  },
+  devHint: {
+    fontSize: 11,
+    fontWeight: "600",
+    letterSpacing: 0.3,
   },
   actionRow: {
     minHeight: 56,

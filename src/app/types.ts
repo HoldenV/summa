@@ -11,6 +11,7 @@ export type AppRouteName =
   | "account-setup"
   | "global-settings"
   | "account"
+  | "loading"
   | "game"
   | "game-settings"
   | "game-receipt"

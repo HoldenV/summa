@@ -31,7 +31,6 @@ export function useAppBootstrap(): AppBootstrapState {
 
     const bootstrap = async () => {
       const bootStartedAt = Date.now();
-      const minSplashDurationMs = 1200;
 
       try {
         await hydrateAppSettings();
@@ -57,6 +56,8 @@ export function useAppBootstrap(): AppBootstrapState {
 
         reportError(error, { stage: "app-bootstrap" });
       } finally {
+        const isDeveloper = useAppSettingsStore.getState().isDeveloper;
+        const minSplashDurationMs = isDeveloper ? 1000 : 0;
         const elapsedMs = Date.now() - bootStartedAt;
         if (elapsedMs < minSplashDurationMs) {
           await new Promise((resolve) => setTimeout(resolve, minSplashDurationMs - elapsedMs));

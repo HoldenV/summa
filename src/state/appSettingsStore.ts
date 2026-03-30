@@ -15,12 +15,14 @@ export const appSettingsDefaults = {
 interface AppSettingsStoreState {
   hapticsEnabled: boolean;
   animationsDisabled: boolean;
+  isDeveloper: boolean;
   lastSettingsSyncedAt: number | null;
   isSyncingSettings: boolean;
   hydrate: () => Promise<void>;
   refreshFromCloud: (userId: string) => Promise<void>;
   setHapticsEnabled: (value: boolean) => Promise<void>;
   setAnimationsDisabled: (value: boolean) => Promise<void>;
+  setDeveloper: (value: boolean) => void;
   persistCurrentSettings: () => Promise<void>;
   syncSettingsToCloud: () => Promise<void>;
   resetToDefaults: () => Promise<void>;
@@ -52,6 +54,7 @@ async function applySnapshot(
 export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => ({
   hapticsEnabled: appSettingsDefaults.hapticsEnabled,
   animationsDisabled: appSettingsDefaults.animationsDisabled,
+  isDeveloper: false,
   lastSettingsSyncedAt: null,
   isSyncingSettings: false,
 
@@ -113,6 +116,10 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
     set({ animationsDisabled: value });
     const state = get();
     await persistSnapshot(state.hapticsEnabled, value, state.lastSettingsSyncedAt);
+  },
+
+  setDeveloper: (value) => {
+    set({ isDeveloper: value });
   },
 
   persistCurrentSettings: async () => {

@@ -16,7 +16,7 @@
     "eas:build:local:ios:simulator": "npx eas-cli@latest build --platform ios --profile preview-simulator --local",
     "eas:submit:production": "npx eas-cli@latest submit --profile production",
     "prepare": "simple-git-hooks",
-    "precommit": "npm run verify:fix",
+    "precommit": "npm run verify",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix --max-warnings=0",

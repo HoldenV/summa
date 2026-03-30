@@ -3,6 +3,7 @@ import { useState } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { reportError } from "../data/observability/errorReporter";
+import { useAppSettingsStore } from "../state/appSettingsStore";
 import { usePuzzleStore } from "../state/puzzleStore";
 import { useThemePalette } from "../ui/theme/themePalette";
 import { AppRouteScreen } from "./AppRouteScreen";
@@ -21,12 +22,22 @@ export default function SummaApp() {
   const palette = useThemePalette();
 
   const startRequestedGame = (request: StartGameRequest) => {
+    setRoute("loading");
+    const loadingStartedAt = Date.now();
+
     void startGame(request)
-      .then(() => {
+      .then(async () => {
+        const isDeveloper = useAppSettingsStore.getState().isDeveloper;
+        const minLoadingMs = isDeveloper ? 1000 : 0;
+        const elapsed = Date.now() - loadingStartedAt;
+        if (elapsed < minLoadingMs) {
+          await new Promise((resolve) => setTimeout(resolve, minLoadingMs - elapsed));
+        }
         setRoute("game");
       })
       .catch((error) => {
         reportError(error, { stage: "start-requested-game", mode: request.mode });
+        setRoute("home");
       });
   };
 
