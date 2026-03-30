@@ -72,28 +72,25 @@ export function AppRouteScreen({
   // Ref-mirror of frontLayer so the effect doesn't depend on the state variable
   const frontLayerRef = useRef<"A" | "B">("A");
 
-  const getSlideDirection = useCallback(
-    (from: AppRouteName, to: AppRouteName): number => {
-      if (from === to) return 1;
-      if (to === "global-settings") return -1;
-      if (from === "home" && to === "login") return -1;
-      if (from === "game-settings" && to === "game") return -1;
-      if (
-        to === "home" &&
-        (from === "game-receipt" ||
-          from === "game-settings" ||
-          from === "splash" ||
-          from === "login" ||
-          from === "account-setup")
-      ) {
-        return 1;
-      }
-      if (from === "global-settings") return 1;
-      if (to === "home") return -1;
+  const getSlideDirection = useCallback((from: AppRouteName, to: AppRouteName): number => {
+    if (from === to) return 1;
+    if (to === "global-settings") return -1;
+    if (from === "home" && to === "login") return -1;
+    if (from === "game-settings" && to === "game") return -1;
+    if (
+      to === "home" &&
+      (from === "game-receipt" ||
+        from === "game-settings" ||
+        from === "splash" ||
+        from === "login" ||
+        from === "account-setup")
+    ) {
       return 1;
-    },
-    [],
-  );
+    }
+    if (from === "global-settings") return 1;
+    if (to === "home") return -1;
+    return 1;
+  }, []);
 
   useLayoutEffect(() => {
     if (route === currentRouteRef.current) return;
