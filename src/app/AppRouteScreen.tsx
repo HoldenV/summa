@@ -63,6 +63,7 @@ export function AppRouteScreen({
   const [layerBRoute, setLayerBRoute] = useState<AppRouteName>(route);
   // Which layer is currently the "front" (destination) layer — used for render
   const [frontLayer, setFrontLayer] = useState<"A" | "B">("A");
+  const [isTransitioning, setIsTransitioning] = useState(false);
 
   const layerATranslateX = useRef(new Animated.Value(0)).current;
   const layerBTranslateX = useRef(new Animated.Value(0)).current;
@@ -132,6 +133,15 @@ export function AppRouteScreen({
       incomingTranslateX.setValue(0);
       outgoingTranslateX.setValue(-width * direction);
       setFrontLayer(newFrontLayer);
+      setIsTransitioning(false);
+
+      // Pre-warm the other layer so the next transition is "A -> A -> C" instead of "A -> B -> C"
+      // This eliminates the stale-screen flash.
+      if (newFrontLayer === "A") {
+        setLayerBRoute(route);
+      } else {
+        setLayerARoute(route);
+      }
       return;
     }
 
@@ -139,8 +149,9 @@ export function AppRouteScreen({
     // useLayoutEffect runs before paint, so the user never sees it at x=0.
     incomingTranslateX.setValue(width * direction);
 
-    // Flip z-order so incoming is on top
+    // Flip z-order so incoming is on top and mark transitioning
     setFrontLayer(newFrontLayer);
+    setIsTransitioning(true);
 
     // Animate both layers simultaneously
     const anim = Animated.parallel([
@@ -165,11 +176,20 @@ export function AppRouteScreen({
     anim.start(() => {
       if (gen === generationRef.current) {
         animRef.current = null;
+        setIsTransitioning(false);
+
+        // After the animation finishes, update the back layer to match the front layer.
+        // This ensures the next navigation starts from a "clean" slate.
+        if (frontLayerRef.current === "A") {
+          setLayerBRoute(route);
+        } else {
+          setLayerARoute(route);
+        }
       }
     });
   }, [route, layerATranslateX, layerBTranslateX, width, animationsDisabled, getSlideDirection]);
 
-  const renderScreen = (targetRoute: AppRouteName) => {
+  const renderScreen = (targetRoute: AppRouteName, isActive: boolean) => {
     switch (targetRoute) {
       case "splash":
         return <SplashScreen />;
@@ -183,26 +203,31 @@ export function AppRouteScreen({
           />
         );
       case "account-setup":
-        return <AccountSetupScreen onComplete={() => setRoute("home")} />;
+        return <AccountSetupScreen onComplete={() => setRoute("home")} isActive={isActive} />;
       case "global-settings":
-        return <GlobalSettingsScreen onBack={() => setRoute("home")} />;
+        return <GlobalSettingsScreen onBack={() => setRoute("home")} isActive={isActive} />;
       case "account":
         return (
-          <AccountScreen onBack={() => setRoute("home")} onSignOut={() => setRoute("login")} />
+          <AccountScreen
+            onBack={() => setRoute("home")}
+            onSignOut={() => setRoute("login")}
+            isActive={isActive}
+          />
         );
       case "friends":
-        return <FriendsScreen onBack={() => setRoute("home")} />;
+        return <FriendsScreen onBack={() => setRoute("home")} isActive={isActive} />;
       case "leaderboard":
-        return <LeaderboardScreen onBack={() => setRoute("home")} />;
+        return <LeaderboardScreen onBack={() => setRoute("home")} isActive={isActive} />;
       case "game-settings":
         return (
           <GameSettingsScreen
             onBack={() => setRoute(gameSettingsReturnRoute)}
             onLeaveGame={() => setRoute("home")}
+            isActive={isActive}
           />
         );
       case "loading":
-        return <LoadingScreen />;
+        return <LoadingScreen isActive={isActive} />;
       case "game":
         return (
           <GameScreen
@@ -211,6 +236,7 @@ export function AppRouteScreen({
               setRoute("game-settings");
             }}
             onCompleted={() => setRoute("game-receipt")}
+            isActive={isActive}
           />
         );
       case "game-receipt":
@@ -221,6 +247,7 @@ export function AppRouteScreen({
               setRoute("game");
             }}
             onBackHome={() => setRoute("home")}
+            isActive={isActive}
           />
         );
       case "home":
@@ -234,6 +261,7 @@ export function AppRouteScreen({
             onOpenFriends={() => setRoute("friends")}
             onOpenLeaderboard={() => setRoute("leaderboard")}
             onNavigateToLogin={() => setRoute("login")}
+            isActive={isActive}
           />
         );
     }
@@ -252,6 +280,11 @@ export function AppRouteScreen({
   // so the user can tap mid-transition and trigger the next navigation.
   const layerAIsFront = frontLayer === "A";
 
+  // During transition, BOTH layers are active to ensure internal animations/effects
+  // don't freeze while a screen is sliding away.
+  const layerAActive = layerAIsFront || isTransitioning;
+  const layerBActive = !layerAIsFront || isTransitioning;
+
   return (
     <View style={[styles.container, { backgroundColor: palette.background }]}>
       <Animated.View
@@ -264,7 +297,7 @@ export function AppRouteScreen({
           },
         ]}
       >
-        {renderScreen(layerARoute)}
+        {renderScreen(layerARoute, layerAActive)}
       </Animated.View>
       <Animated.View
         pointerEvents={layerAIsFront ? "none" : "auto"}
@@ -276,7 +309,7 @@ export function AppRouteScreen({
           },
         ]}
       >
-        {renderScreen(layerBRoute)}
+        {renderScreen(layerBRoute, layerBActive)}
       </Animated.View>
     </View>
   );

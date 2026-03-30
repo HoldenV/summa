@@ -13,6 +13,7 @@ type BoardTab = "friends" | "global";
 interface GameReceiptScreenProps {
   onPlayAgain: () => void;
   onBackHome: () => void;
+  isActive?: boolean;
 }
 
 function withAlphaFromHsl(color: string, alpha: number): string {

@@ -9,6 +9,7 @@ import { useThemePalette } from "../theme/themePalette";
 interface GameSettingsScreenProps {
   onBack: () => void;
   onLeaveGame: () => void;
+  isActive?: boolean;
 }
 
 export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSettingsScreenProps>) {

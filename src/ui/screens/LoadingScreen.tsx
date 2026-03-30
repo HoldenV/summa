@@ -5,17 +5,21 @@ import { useThemePalette } from "../theme/themePalette";
 
 const INDICATOR_DELAY_MS = 500;
 
-export function LoadingScreen() {
+export function LoadingScreen({ isActive = true }: { isActive?: boolean }) {
   const palette = useThemePalette();
   const [showIndicator, setShowIndicator] = useState(false);
 
   useEffect(() => {
+    if (!isActive) {
+      return;
+    }
+
     const timer = setTimeout(() => {
       setShowIndicator(true);
     }, INDICATOR_DELAY_MS);
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [isActive]);
 
   return (
     <View style={[styles.container, { backgroundColor: palette.background }]}>

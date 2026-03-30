@@ -19,6 +19,7 @@ import { useThemePalette } from "../theme/themePalette";
 
 interface AccountSetupScreenProps {
   onComplete: () => void;
+  isActive?: boolean;
 }
 
 const keyboardAccessoryId = "username-done";
