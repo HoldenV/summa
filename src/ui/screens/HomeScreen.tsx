@@ -19,6 +19,7 @@ interface HomeScreenProps {
   onOpenFriends: () => void;
   onOpenLeaderboard: () => void;
   onNavigateToLogin: () => void;
+  isActive?: boolean;
 }
 
 export function HomeScreen({

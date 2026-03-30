@@ -12,6 +12,7 @@ import { useThemePalette } from "../theme/themePalette";
 interface GameScreenProps {
   onOpenGameSettings: () => void;
   onCompleted: () => void;
+  isActive?: boolean;
 }
 
 interface SelectedCell {
@@ -44,7 +45,11 @@ function buildHelperText(isHydrating: boolean, isNoteMode: boolean, isStrikeMode
   return "Tapping a number on the board highlights it.";
 }
 
-export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScreenProps>) {
+export function GameScreen({
+  onOpenGameSettings,
+  onCompleted,
+  isActive = true,
+}: Readonly<GameScreenProps>) {
   const palette = useThemePalette();
 
   const puzzle = usePuzzleStore((state) => state.puzzle);
@@ -102,12 +107,16 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
   const helperText = buildHelperText(isHydrating, isNoteMode, isStrikeMode);
 
   useEffect(() => {
+    if (!isActive) {
+      return;
+    }
+
     const interval = setInterval(() => {
       tick();
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [tick]);
+  }, [tick, isActive]);
 
   const validateCell = (
     r: number,

@@ -161,6 +161,7 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
     set({
       hapticsEnabled: appSettingsDefaults.hapticsEnabled,
       animationsDisabled: appSettingsDefaults.animationsDisabled,
+      isDeveloper: false,
       lastSettingsSyncedAt: null,
       isSyncingSettings: false,
     });

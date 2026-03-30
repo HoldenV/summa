@@ -11,6 +11,7 @@ import { useThemePalette } from "../theme/themePalette";
 interface AccountScreenProps {
   onBack: () => void;
   onSignOut: () => void;
+  isActive?: boolean;
 }
 
 function formatDuration(totalSeconds: number): string {

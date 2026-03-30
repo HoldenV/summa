@@ -21,6 +21,7 @@ import { useThemePalette } from "../theme/themePalette";
 
 interface FriendsScreenProps {
   onBack: () => void;
+  isActive?: boolean;
 }
 
 const keyboardAccessoryId = "friend-username-done";

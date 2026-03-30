@@ -13,6 +13,7 @@ type BoardTab = "friends" | "global";
 
 interface LeaderboardScreenProps {
   onBack: () => void;
+  isActive?: boolean;
 }
 
 function withAlphaFromHsl(color: string, alpha: number): string {

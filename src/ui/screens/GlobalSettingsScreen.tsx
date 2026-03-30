@@ -10,6 +10,7 @@ import { useThemePalette } from "../theme/themePalette";
 
 interface GlobalSettingsScreenProps {
   onBack: () => void;
+  isActive?: boolean;
 }
 
 const accentOptions: ReadonlyArray<{ value: AccentName; label: string }> = [
@@ -75,7 +76,8 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
     animationsDisabled !== appSettingsDefaults.animationsDisabled ||
     autoNoteBehavior !== gameSettingsDefaults.autoNoteBehavior ||
     disableHighlighting !== gameSettingsDefaults.disableHighlighting ||
-    zenMode !== gameSettingsDefaults.zenMode;
+    zenMode !== gameSettingsDefaults.zenMode ||
+    isDeveloper;
 
   const onDarkModePress = () => {
     setShowResetConfirmation(false);
