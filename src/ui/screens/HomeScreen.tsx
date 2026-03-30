@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { StartGameRequest } from "../../app/types";
 import type { PuzzleDifficulty } from "../../domain/puzzle/types";
+import { useAppSettingsStore } from "../../state/appSettingsStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
 import { triggerTapHaptic } from "../feedback/haptics";
@@ -145,6 +145,8 @@ export function HomeScreen({
     action();
   };
 
+  const animationsDisabled = useAppSettingsStore((state) => state.animationsDisabled);
+
   const [isPlayFlow, setIsPlayFlow] = useState(false);
   const [playStage, setPlayStage] = useState<PlayStage>("sizes");
   const [selectedSize, setSelectedSize] = useState<number>(4);
@@ -154,47 +156,177 @@ export function HomeScreen({
   const playOpacity = useRef(new Animated.Value(0)).current;
   const playTranslateX = useRef(new Animated.Value(120)).current;
 
+  const sizeOpacity = useRef(new Animated.Value(1)).current;
+  const sizeTranslateX = useRef(new Animated.Value(0)).current;
+  const diffOpacity = useRef(new Animated.Value(0)).current;
+  const diffTranslateX = useRef(new Animated.Value(120)).current;
+
+  // Track running animations so we can stop them on interruption
+  const playFlowAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+  const stageAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+
   useEffect(() => {
     if (!isPlayFlow) {
       setShowGuestPlayHint(false);
     }
   }, [isPlayFlow]);
 
+  const stopPlayFlowAnim = () => {
+    if (playFlowAnimRef.current) {
+      playFlowAnimRef.current.stop();
+      playFlowAnimRef.current = null;
+    }
+  };
+
+  const stopStageAnim = () => {
+    if (stageAnimRef.current) {
+      stageAnimRef.current.stop();
+      stageAnimRef.current = null;
+    }
+  };
+
   const beginPlayFlow = () => {
     if (isPlayFlow) {
       return;
     }
 
+    stopPlayFlowAnim();
+    stopStageAnim();
+
     setPlayStage("sizes");
     setSelectedSize(4);
     setIsPlayFlow(true);
+    sizeOpacity.setValue(1);
+    sizeTranslateX.setValue(0);
+    diffOpacity.setValue(0);
+    diffTranslateX.setValue(120);
 
-    Animated.parallel([
+    if (animationsDisabled) {
+      homeOptionsOpacity.setValue(0);
+      homeOptionsTranslateX.setValue(-460);
+      playOpacity.setValue(1);
+      playTranslateX.setValue(0);
+      return;
+    }
+
+    const anim = Animated.parallel([
       Animated.timing(homeOptionsOpacity, {
         toValue: 0,
-        duration: 320,
+        duration: 550,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(homeOptionsTranslateX, {
         toValue: -460,
-        duration: 380,
+        duration: 550,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(playOpacity, {
         toValue: 1,
-        duration: 260,
+        duration: 550,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(playTranslateX, {
         toValue: 0,
-        duration: 260,
+        duration: 550,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
-    ]).start();
+    ]);
+    playFlowAnimRef.current = anim;
+    anim.start(() => {
+      playFlowAnimRef.current = null;
+    });
+  };
+
+  const enterDifficultyFlow = () => {
+    stopStageAnim();
+    setPlayStage("difficulty");
+
+    if (animationsDisabled) {
+      sizeOpacity.setValue(0);
+      sizeTranslateX.setValue(-120);
+      diffOpacity.setValue(1);
+      diffTranslateX.setValue(0);
+      return;
+    }
+
+    const anim = Animated.parallel([
+      Animated.timing(sizeOpacity, {
+        toValue: 0,
+        duration: 550,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(sizeTranslateX, {
+        toValue: -120,
+        duration: 550,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(diffOpacity, {
+        toValue: 1,
+        duration: 550,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(diffTranslateX, {
+        toValue: 0,
+        duration: 550,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]);
+    stageAnimRef.current = anim;
+    anim.start(() => {
+      stageAnimRef.current = null;
+    });
+  };
+
+  const exitDifficultyFlow = () => {
+    stopStageAnim();
+    setPlayStage("sizes");
+
+    if (animationsDisabled) {
+      sizeOpacity.setValue(1);
+      sizeTranslateX.setValue(0);
+      diffOpacity.setValue(0);
+      diffTranslateX.setValue(120);
+      return;
+    }
+
+    const anim = Animated.parallel([
+      Animated.timing(sizeOpacity, {
+        toValue: 1,
+        duration: 550,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(sizeTranslateX, {
+        toValue: 0,
+        duration: 550,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(diffOpacity, {
+        toValue: 0,
+        duration: 550,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(diffTranslateX, {
+        toValue: 120,
+        duration: 550,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]);
+    stageAnimRef.current = anim;
+    anim.start(() => {
+      stageAnimRef.current = null;
+    });
   };
 
   const exitPlayFlow = () => {
@@ -202,40 +334,55 @@ export function HomeScreen({
       return;
     }
 
-    Animated.parallel([
+    stopPlayFlowAnim();
+    stopStageAnim();
+
+    setIsPlayFlow(false);
+    setPlayStage("sizes");
+
+    if (animationsDisabled) {
+      homeOptionsOpacity.setValue(1);
+      homeOptionsTranslateX.setValue(0);
+      playOpacity.setValue(0);
+      playTranslateX.setValue(120);
+      return;
+    }
+
+    const anim = Animated.parallel([
       Animated.timing(homeOptionsOpacity, {
         toValue: 1,
-        duration: 220,
+        duration: 550,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(homeOptionsTranslateX, {
         toValue: 0,
-        duration: 220,
+        duration: 550,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(playOpacity, {
         toValue: 0,
-        duration: 180,
+        duration: 550,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(playTranslateX, {
         toValue: 120,
-        duration: 180,
+        duration: 550,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
-    ]).start(() => {
-      setIsPlayFlow(false);
-      setPlayStage("sizes");
+    ]);
+    playFlowAnimRef.current = anim;
+    anim.start(() => {
+      playFlowAnimRef.current = null;
     });
   };
 
   const onPlayBack = () => {
     if (playStage === "difficulty") {
-      setPlayStage("sizes");
+      exitDifficultyFlow();
       return;
     }
 
@@ -258,7 +405,7 @@ export function HomeScreen({
   const showResumeButton = canResumeGame && !showGuestOnlyHint;
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]}>
+    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <View style={styles.content}>
         <View style={styles.hero}>
           <Text style={[styles.title, { color: palette.textPrimary }]}>Summa</Text>
@@ -323,64 +470,76 @@ export function HomeScreen({
               },
             ]}
           >
-            {playStage === "sizes" ? (
-              <>
-                <Text style={[styles.stageLabel, { color: palette.textSecondary }]}>
-                  Choose grid size
-                </Text>
-                {sizeOptions.map((size) => (
-                  <Pressable
-                    key={size}
-                    onPress={() => {
-                      triggerTapHaptic();
-                      setSelectedSize(size);
-                      setPlayStage("difficulty");
-                    }}
-                    style={styles.wordPressable}
-                  >
-                    <Text
-                      style={[styles.actionWord, { color: palette.textPrimary }]}
-                    >{`${size}x${size}`}</Text>
-                  </Pressable>
-                ))}
-              </>
-            ) : (
-              <>
-                <Text style={[styles.stageLabel, { color: palette.textSecondary }]}>
-                  Size {selectedSize}x{selectedSize}
-                </Text>
+            <Animated.View
+              pointerEvents={playStage === "sizes" ? "auto" : "none"}
+              style={[
+                StyleSheet.absoluteFill,
+                { gap: 14 },
+                { opacity: sizeOpacity, transform: [{ translateX: sizeTranslateX }] },
+              ]}
+            >
+              <Text style={[styles.stageLabel, { color: palette.textSecondary }]}>
+                Choose grid size
+              </Text>
+              {sizeOptions.map((size) => (
                 <Pressable
-                  onPress={onPressWithHaptic(() => startCustomGame("Easy"))}
+                  key={size}
+                  onPress={() => {
+                    triggerTapHaptic();
+                    setSelectedSize(size);
+                    enterDifficultyFlow();
+                  }}
                   style={styles.wordPressable}
                 >
-                  <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Easy</Text>
+                  <Text
+                    style={[styles.actionWord, { color: palette.textPrimary }]}
+                  >{`${size}x${size}`}</Text>
                 </Pressable>
-                <Pressable
-                  onPress={onPressWithHaptic(() => startCustomGame("Medium"))}
-                  style={styles.wordPressable}
-                >
-                  <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Medium</Text>
-                </Pressable>
-                <Pressable
-                  onPress={onPressWithHaptic(() => startCustomGame("Hard"))}
-                  style={styles.wordPressable}
-                >
-                  <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Hard</Text>
-                </Pressable>
-                <Pressable
-                  onPress={onPressWithHaptic(() => startCustomGame("Expert"))}
-                  style={styles.wordPressable}
-                >
-                  <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Expert</Text>
-                </Pressable>
-                <Pressable
-                  onPress={onPressWithHaptic(() => startCustomGame("Insane"))}
-                  style={styles.wordPressable}
-                >
-                  <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Insane</Text>
-                </Pressable>
-              </>
-            )}
+              ))}
+            </Animated.View>
+
+            <Animated.View
+              pointerEvents={playStage === "difficulty" ? "auto" : "none"}
+              style={[
+                StyleSheet.absoluteFill,
+                { gap: 14 },
+                { opacity: diffOpacity, transform: [{ translateX: diffTranslateX }] },
+              ]}
+            >
+              <Text style={[styles.stageLabel, { color: palette.textSecondary }]}>
+                Size {selectedSize}x{selectedSize}
+              </Text>
+              <Pressable
+                onPress={onPressWithHaptic(() => startCustomGame("Easy"))}
+                style={styles.wordPressable}
+              >
+                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Easy</Text>
+              </Pressable>
+              <Pressable
+                onPress={onPressWithHaptic(() => startCustomGame("Medium"))}
+                style={styles.wordPressable}
+              >
+                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Medium</Text>
+              </Pressable>
+              <Pressable
+                onPress={onPressWithHaptic(() => startCustomGame("Hard"))}
+                style={styles.wordPressable}
+              >
+                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Hard</Text>
+              </Pressable>
+              <Pressable
+                onPress={onPressWithHaptic(() => startCustomGame("Expert"))}
+                style={styles.wordPressable}
+              >
+                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Expert</Text>
+              </Pressable>
+              <Pressable
+                onPress={onPressWithHaptic(() => startCustomGame("Insane"))}
+                style={styles.wordPressable}
+              >
+                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Insane</Text>
+              </Pressable>
+            </Animated.View>
           </Animated.View>
         </View>
         <Animated.View
@@ -447,7 +606,7 @@ export function HomeScreen({
           </View>
         </Animated.View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 

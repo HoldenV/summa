@@ -1,5 +1,6 @@
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { reportError } from "../data/observability/errorReporter";
 import { usePuzzleStore } from "../state/puzzleStore";
@@ -36,7 +37,7 @@ export default function SummaApp() {
   const activeRoute = route === "splash" || isBootstrapping ? "splash" : route;
 
   return (
-    <>
+    <SafeAreaProvider>
       <AppRouteScreen
         route={activeRoute}
         gameSettingsReturnRoute={gameSettingsReturnRoute}
@@ -47,6 +48,6 @@ export default function SummaApp() {
         resumeGame={resumeGame}
       />
       <StatusBar style={palette.isDark ? "light" : "dark"} />
-    </>
+    </SafeAreaProvider>
   );
 }

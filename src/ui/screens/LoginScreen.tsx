@@ -9,7 +9,6 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { isGoogleSignInConfigured } from "../../data/firebase/authRepository";
 import { useFriendStore } from "../../state/friendStore";
@@ -130,7 +129,7 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]}>
+    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={styles.keyboardView}
@@ -286,7 +285,7 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
       </KeyboardAvoidingView>
 
       <KeyboardDoneAccessory nativeId={keyboardAccessoryId} palette={palette} />
-    </SafeAreaView>
+    </View>
   );
 }
 

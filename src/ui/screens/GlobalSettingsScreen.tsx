@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { appSettingsDefaults, useAppSettingsStore } from "../../state/appSettingsStore";
 import { gameSettingsDefaults, useGameSettingsStore } from "../../state/gameSettingsStore";
@@ -31,6 +30,8 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
 
   const hapticsEnabled = useAppSettingsStore((state) => state.hapticsEnabled);
   const setHapticsEnabled = useAppSettingsStore((state) => state.setHapticsEnabled);
+  const animationsDisabled = useAppSettingsStore((state) => state.animationsDisabled);
+  const setAnimationsDisabled = useAppSettingsStore((state) => state.setAnimationsDisabled);
   const persistCurrentSettings = useAppSettingsStore((state) => state.persistCurrentSettings);
   const resetToDefaults = useAppSettingsStore((state) => state.resetToDefaults);
   const resetGameSettingsToDefaults = useGameSettingsStore((state) => state.resetToDefaults);
@@ -42,6 +43,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
     mode !== themeDefaults.mode ||
     accent !== themeDefaults.accent ||
     hapticsEnabled !== appSettingsDefaults.hapticsEnabled ||
+    animationsDisabled !== appSettingsDefaults.animationsDisabled ||
     autoNoteBehavior !== gameSettingsDefaults.autoNoteBehavior ||
     disableHighlighting !== gameSettingsDefaults.disableHighlighting ||
     zenMode !== gameSettingsDefaults.zenMode;
@@ -74,7 +76,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]}>
+    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <View style={styles.content}>
         <View style={styles.header}>
           <Text style={[styles.title, { color: palette.textPrimary }]}>Global Settings</Text>
@@ -145,6 +147,33 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
           </View>
         </SectionCard>
 
+        <SectionCard title="Animations" subtitle="Screen transition effects" palette={palette}>
+          <Pressable
+            onPress={() => {
+              triggerTapHaptic();
+              setShowResetConfirmation(false);
+              void setAnimationsDisabled(!animationsDisabled);
+            }}
+            style={styles.checkboxRow}
+          >
+            <View
+              style={[
+                styles.checkbox,
+                { borderColor: palette.border },
+                animationsDisabled && {
+                  backgroundColor: palette.accent,
+                  borderColor: palette.accent,
+                },
+              ]}
+            >
+              {animationsDisabled && <Text style={styles.checkmark}>✓</Text>}
+            </View>
+            <Text style={[styles.checkboxLabel, { color: palette.textPrimary }]}>
+              Disable animations
+            </Text>
+          </Pressable>
+        </SectionCard>
+
         {hasNonDefaultSettings ? (
           <View style={styles.actionRow}>
             <AppButton
@@ -170,7 +199,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
           <Text style={[styles.backLabel, { color: palette.textPrimary }]}>Back</Text>
         </Pressable>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -226,5 +255,29 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     textTransform: "uppercase",
     letterSpacing: 1.1,
+  },
+  checkboxRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 4,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderWidth: 2,
+    borderRadius: 4,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkmark: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#ffffff",
+    lineHeight: 16,
+  },
+  checkboxLabel: {
+    fontSize: 15,
+    fontWeight: "600",
   },
 });

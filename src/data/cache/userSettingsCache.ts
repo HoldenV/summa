@@ -10,6 +10,7 @@ export interface PersistedUserSettings {
   mode: PersistedThemeMode;
   accent: PersistedAccentName;
   hapticsEnabled: boolean;
+  animationsDisabled: boolean;
   lastSettingsSyncedAt: number | null;
 }
 

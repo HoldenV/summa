@@ -8,6 +8,7 @@ export interface CloudUserSettings {
   mode: "light" | "dark";
   accent: "ocean" | "sunset" | "forest" | "violet";
   hapticsEnabled: boolean;
+  animationsDisabled: boolean;
   lastSettingsSyncedAt: number;
 }
 

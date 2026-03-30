@@ -1,4 +1,10 @@
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { useAppSettingsStore } from "../state/appSettingsStore";
 import { useUserStore } from "../state/userStore";
+import { useThemePalette } from "../ui/theme/themePalette";
 import { AccountScreen } from "../ui/screens/AccountScreen";
 import { AccountSetupScreen } from "../ui/screens/AccountSetupScreen";
 import { FriendsScreen } from "../ui/screens/FriendsScreen";
@@ -22,6 +28,20 @@ interface AppRouteScreenProps {
   resumeGame: () => void;
 }
 
+/**
+ * Two-layer screen transition engine.
+ *
+ * Layer A and Layer B alternate roles as "front" and "back" screens.
+ * Both layers are ALWAYS mounted — we never conditionally add/remove them,
+ * which eliminates the mount-flash that caused the flicker.
+ *
+ * Each layer has its own Animated.Value for translateX driven with
+ * useNativeDriver: true so animations run on the UI thread (no JS jank).
+ *
+ * On interruption mid-flight, the outgoing layer simply starts animating
+ * from wherever it currently is — no snap, no reset. The incoming layer
+ * always starts from fully offscreen.
+ */
 export function AppRouteScreen({
   route,
   gameSettingsReturnRoute,
@@ -31,67 +51,236 @@ export function AppRouteScreen({
   startRequestedGame,
   resumeGame,
 }: Readonly<AppRouteScreenProps>) {
-  switch (route) {
-    case "splash":
-      return <SplashScreen />;
-    case "login":
-      return (
-        <LoginScreen
-          onLoginSuccess={() => {
-            const needsUsername = useUserStore.getState().needsUsername;
-            setRoute(needsUsername ? "account-setup" : "home");
-          }}
-        />
-      );
-    case "account-setup":
-      return <AccountSetupScreen onComplete={() => setRoute("home")} />;
-    case "global-settings":
-      return <GlobalSettingsScreen onBack={() => setRoute("home")} />;
-    case "account":
-      return <AccountScreen onBack={() => setRoute("home")} onSignOut={() => setRoute("login")} />;
-    case "friends":
-      return <FriendsScreen onBack={() => setRoute("home")} />;
-    case "leaderboard":
-      return <LeaderboardScreen onBack={() => setRoute("home")} />;
-    case "game-settings":
-      return (
-        <GameSettingsScreen
-          onBack={() => setRoute(gameSettingsReturnRoute)}
-          onLeaveGame={() => setRoute("home")}
-        />
-      );
-    case "game":
-      return (
-        <GameScreen
-          onOpenGameSettings={() => {
-            setGameSettingsReturnRoute("game");
-            setRoute("game-settings");
-          }}
-          onCompleted={() => setRoute("game-receipt")}
-        />
-      );
-    case "game-receipt":
-      return (
-        <GameReceiptScreen
-          onPlayAgain={() => {
-            resetPuzzle();
-            setRoute("game");
-          }}
-          onBackHome={() => setRoute("home")}
-        />
-      );
-    case "home":
-    default:
-      return (
-        <HomeScreen
-          onStartGame={startRequestedGame}
-          onResumeGame={resumeGame}
-          onOpenGlobalSettings={() => setRoute("global-settings")}
-          onOpenAccount={() => setRoute("account")}
-          onOpenFriends={() => setRoute("friends")}
-          onOpenLeaderboard={() => setRoute("leaderboard")}
-          onNavigateToLogin={() => setRoute("login")}
-        />
-      );
-  }
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const palette = useThemePalette();
+  const animationsDisabled = useAppSettingsStore((state) => state.animationsDisabled);
+
+  // Layer state: each layer holds a route and an Animated.Value for translateX.
+  // We alternate which layer is "front" (visible, interactive).
+  const [layerARoute, setLayerARoute] = useState<AppRouteName>(route);
+  const [layerBRoute, setLayerBRoute] = useState<AppRouteName>(route);
+  // Which layer is currently the "front" (destination) layer — used for render
+  const [frontLayer, setFrontLayer] = useState<"A" | "B">("A");
+
+  const layerATranslateX = useRef(new Animated.Value(0)).current;
+  const layerBTranslateX = useRef(new Animated.Value(0)).current;
+
+  const animRef = useRef<Animated.CompositeAnimation | null>(null);
+  const generationRef = useRef(0);
+  const currentRouteRef = useRef<AppRouteName>(route);
+  // Ref-mirror of frontLayer so the effect doesn't depend on the state variable
+  const frontLayerRef = useRef<"A" | "B">("A");
+
+  const getSlideDirection = useCallback(
+    (from: AppRouteName, to: AppRouteName): number => {
+      if (from === to) return 1;
+      if (to === "global-settings") return -1;
+      if (from === "home" && to === "login") return -1;
+      if (from === "game-settings" && to === "game") return -1;
+      if (
+        to === "home" &&
+        (from === "game-receipt" ||
+          from === "game-settings" ||
+          from === "splash" ||
+          from === "login" ||
+          from === "account-setup")
+      ) {
+        return 1;
+      }
+      if (from === "global-settings") return 1;
+      if (to === "home") return -1;
+      return 1;
+    },
+    [],
+  );
+
+  useLayoutEffect(() => {
+    if (route === currentRouteRef.current) return;
+
+    const gen = ++generationRef.current;
+    const prevRoute = currentRouteRef.current;
+    currentRouteRef.current = route;
+
+    // Stop any in-flight animation — layers freeze where they are
+    if (animRef.current) {
+      animRef.current.stop();
+      animRef.current = null;
+    }
+
+    const direction = getSlideDirection(prevRoute, route);
+
+    // Determine which layer becomes the new front (toggle A↔B)
+    const currentFront = frontLayerRef.current;
+    const newFrontLayer = currentFront === "A" ? "B" : "A";
+    frontLayerRef.current = newFrontLayer;
+
+    const incomingTranslateX = newFrontLayer === "A" ? layerATranslateX : layerBTranslateX;
+    const outgoingTranslateX = newFrontLayer === "A" ? layerBTranslateX : layerATranslateX;
+
+    // Set the new route on the incoming layer BEFORE making it visible.
+    // The outgoing layer keeps its current route (it's sliding away).
+    if (newFrontLayer === "A") {
+      setLayerARoute(route);
+    } else {
+      setLayerBRoute(route);
+    }
+
+    if (animationsDisabled) {
+      // Instant transition — no animation
+      incomingTranslateX.setValue(0);
+      outgoingTranslateX.setValue(-width * direction);
+      setFrontLayer(newFrontLayer);
+      return;
+    }
+
+    // Position the incoming layer fully offscreen BEFORE React paints.
+    // useLayoutEffect runs before paint, so the user never sees it at x=0.
+    incomingTranslateX.setValue(width * direction);
+
+    // Flip z-order so incoming is on top
+    setFrontLayer(newFrontLayer);
+
+    // Animate both layers simultaneously
+    const anim = Animated.parallel([
+      // Incoming: slide from offscreen to center
+      Animated.timing(incomingTranslateX, {
+        toValue: 0,
+        duration: 400,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      // Outgoing: slide from current position to offscreen
+      // If interrupted mid-flight, it starts from wherever it is — no snap
+      Animated.timing(outgoingTranslateX, {
+        toValue: -width * direction,
+        duration: 400,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]);
+
+    animRef.current = anim;
+    anim.start(() => {
+      if (gen === generationRef.current) {
+        animRef.current = null;
+      }
+    });
+  }, [route, layerATranslateX, layerBTranslateX, width, animationsDisabled, getSlideDirection]);
+
+  const renderScreen = (targetRoute: AppRouteName) => {
+    switch (targetRoute) {
+      case "splash":
+        return <SplashScreen />;
+      case "login":
+        return (
+          <LoginScreen
+            onLoginSuccess={() => {
+              const needsUsername = useUserStore.getState().needsUsername;
+              setRoute(needsUsername ? "account-setup" : "home");
+            }}
+          />
+        );
+      case "account-setup":
+        return <AccountSetupScreen onComplete={() => setRoute("home")} />;
+      case "global-settings":
+        return <GlobalSettingsScreen onBack={() => setRoute("home")} />;
+      case "account":
+        return (
+          <AccountScreen onBack={() => setRoute("home")} onSignOut={() => setRoute("login")} />
+        );
+      case "friends":
+        return <FriendsScreen onBack={() => setRoute("home")} />;
+      case "leaderboard":
+        return <LeaderboardScreen onBack={() => setRoute("home")} />;
+      case "game-settings":
+        return (
+          <GameSettingsScreen
+            onBack={() => setRoute(gameSettingsReturnRoute)}
+            onLeaveGame={() => setRoute("home")}
+          />
+        );
+      case "game":
+        return (
+          <GameScreen
+            onOpenGameSettings={() => {
+              setGameSettingsReturnRoute("game");
+              setRoute("game-settings");
+            }}
+            onCompleted={() => setRoute("game-receipt")}
+          />
+        );
+      case "game-receipt":
+        return (
+          <GameReceiptScreen
+            onPlayAgain={() => {
+              resetPuzzle();
+              setRoute("game");
+            }}
+            onBackHome={() => setRoute("home")}
+          />
+        );
+      case "home":
+      default:
+        return (
+          <HomeScreen
+            onStartGame={startRequestedGame}
+            onResumeGame={resumeGame}
+            onOpenGlobalSettings={() => setRoute("global-settings")}
+            onOpenAccount={() => setRoute("account")}
+            onOpenFriends={() => setRoute("friends")}
+            onOpenLeaderboard={() => setRoute("leaderboard")}
+            onNavigateToLogin={() => setRoute("login")}
+          />
+        );
+    }
+  };
+
+  const layerStyle = {
+    position: "absolute" as const,
+    left: 0,
+    right: 0,
+    top: insets.top,
+    bottom: insets.bottom,
+  };
+
+  // Front layer gets pointer events; back layer is touch-disabled.
+  // Buttons on the front layer are always active, even during animations,
+  // so the user can tap mid-transition and trigger the next navigation.
+  const layerAIsFront = frontLayer === "A";
+
+  return (
+    <View style={[styles.container, { backgroundColor: palette.background }]}>
+      <Animated.View
+        pointerEvents={layerAIsFront ? "auto" : "none"}
+        style={[
+          layerStyle,
+          {
+            zIndex: layerAIsFront ? 2 : 1,
+            transform: [{ translateX: layerATranslateX }],
+          },
+        ]}
+      >
+        {renderScreen(layerARoute)}
+      </Animated.View>
+      <Animated.View
+        pointerEvents={layerAIsFront ? "none" : "auto"}
+        style={[
+          layerStyle,
+          {
+            zIndex: layerAIsFront ? 1 : 2,
+            transform: [{ translateX: layerBTranslateX }],
+          },
+        ]}
+      >
+        {renderScreen(layerBRoute)}
+      </Animated.View>
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+});

@@ -1,5 +1,4 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useGameSettingsStore } from "../../state/gameSettingsStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
@@ -32,7 +31,7 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]}>
+    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <View style={styles.content}>
         <View style={styles.header}>
           <Text style={[styles.title, { color: palette.textPrimary }]}>Game Settings</Text>
@@ -94,7 +93,7 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
           <Text style={[styles.backLabel, { color: palette.textPrimary }]}>Back</Text>
         </Pressable>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 

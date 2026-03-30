@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useFriendStore } from "../../state/friendStore";
 import { useLeaderboardStore } from "../../state/leaderboardStore";
@@ -60,7 +59,7 @@ export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameRece
   const currentUserHighlight = useMemo(() => withAlphaFromHsl(palette.accentSoft, 0.38), [palette]);
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]}>
+    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <View style={styles.content}>
         <View style={styles.header}>
           <Text style={[styles.title, { color: palette.textPrimary }]}>Game Receipt</Text>
@@ -206,7 +205,7 @@ export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameRece
           <AppButton label="Home" onPress={onBackHome} palette={palette} />
         </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 

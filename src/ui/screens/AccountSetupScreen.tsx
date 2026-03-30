@@ -9,7 +9,6 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { isUsernameAvailable } from "../../data/firebase/authRepository";
 import { useUserStore } from "../../state/userStore";
@@ -129,7 +128,7 @@ export function AccountSetupScreen({ onComplete }: Readonly<AccountSetupScreenPr
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]}>
+    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={styles.keyboardView}
@@ -198,7 +197,7 @@ export function AccountSetupScreen({ onComplete }: Readonly<AccountSetupScreenPr
         </View>
       </KeyboardAvoidingView>
       <KeyboardDoneAccessory nativeId={keyboardAccessoryId} palette={palette} />
-    </SafeAreaView>
+    </View>
   );
 }
 

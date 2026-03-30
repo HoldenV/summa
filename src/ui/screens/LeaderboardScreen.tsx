@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useFriendStore } from "../../state/friendStore";
 import { useLeaderboardStore } from "../../state/leaderboardStore";
@@ -96,7 +95,7 @@ export function LeaderboardScreen({ onBack }: Readonly<LeaderboardScreenProps>) 
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]}>
+    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <View style={styles.content}>
         <View style={styles.header}>
           <Text style={[styles.title, { color: palette.textPrimary }]}>Leaderboard</Text>
@@ -142,7 +141,7 @@ export function LeaderboardScreen({ onBack }: Readonly<LeaderboardScreenProps>) 
           <Text style={[styles.backLabel, { color: palette.textPrimary }]}>Back</Text>
         </Pressable>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 

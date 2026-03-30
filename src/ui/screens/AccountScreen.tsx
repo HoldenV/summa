@@ -1,5 +1,4 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useFriendStore } from "../../state/friendStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
@@ -38,7 +37,7 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
   const resetsUsed = usePuzzleStore((state) => state.resetsUsed);
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]}>
+    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <View style={styles.content}>
         <View style={styles.header}>
           <Text style={[styles.title, { color: palette.textPrimary }]}>Account</Text>
@@ -143,7 +142,7 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
           </Pressable>
         </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 

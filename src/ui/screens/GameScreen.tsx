@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { isMoveValid } from "../../domain/puzzle/validator";
 import { useGameSettingsStore } from "../../state/gameSettingsStore";
@@ -267,7 +266,7 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
     .filter((v) => v > 0).length;
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]}>
+    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <Pressable style={styles.content} onPress={handleBackgroundPress}>
         <View
           style={[styles.topBar, { borderColor: palette.border, backgroundColor: palette.surface }]}
@@ -426,7 +425,7 @@ export function GameScreen({ onOpenGameSettings, onCompleted }: Readonly<GameScr
           </View>
         </View>
       </Pressable>
-    </SafeAreaView>
+    </View>
   );
 }
 
