@@ -72,11 +72,11 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
       >
         <View style={styles.content}>
           <View style={styles.header}>
-            <Text style={[styles.title, { color: palette.textPrimary }]}>Friends</Text>
+            <Text style={[styles.title, { color: palette.accentStrong }]}>Friends</Text>
             {user?.username ? (
               <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
                 Add friends by username. Share{" "}
-                <Text style={{ color: palette.accentStrong }}>@{user.username}</Text>
+                <Text style={{ color: palette.accentSecondary }}>@{user.username}</Text>
               </Text>
             ) : null}
           </View>
@@ -84,7 +84,7 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
           <View
             style={[
               styles.authPanel,
-              { borderColor: palette.border, backgroundColor: palette.surface },
+              { borderColor: palette.border, backgroundColor: palette.surfaceAccented },
             ]}
           >
             <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>Add a Friend</Text>

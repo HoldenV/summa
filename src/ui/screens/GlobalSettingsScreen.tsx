@@ -14,8 +14,8 @@ interface GlobalSettingsScreenProps {
 }
 
 const accentOptions: ReadonlyArray<{ value: AccentName; label: string }> = [
-  { value: "ocean", label: "Ocean" },
-  { value: "sunset", label: "Sunset" },
+  { value: "obsidian", label: "Obsidian" },
+  { value: "dune", label: "Dune" },
   { value: "forest", label: "Forest" },
   { value: "violet", label: "Violet" },
 ];
@@ -28,9 +28,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
   const palette = useThemePalette();
   const [showResetConfirmation, setShowResetConfirmation] = useState(false);
 
-  const mode = useThemeStore((state) => state.mode);
   const accent = useThemeStore((state) => state.accent);
-  const setMode = useThemeStore((state) => state.setMode);
   const setAccent = useThemeStore((state) => state.setAccent);
 
   const hapticsEnabled = useAppSettingsStore((state) => state.hapticsEnabled);
@@ -70,7 +68,6 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
   }, []);
 
   const hasNonDefaultSettings =
-    mode !== themeDefaults.mode ||
     accent !== themeDefaults.accent ||
     hapticsEnabled !== appSettingsDefaults.hapticsEnabled ||
     animationsDisabled !== appSettingsDefaults.animationsDisabled ||
@@ -79,13 +76,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
     zenMode !== gameSettingsDefaults.zenMode ||
     isDeveloper;
 
-  const onDarkModePress = () => {
-    setShowResetConfirmation(false);
-    setMode("dark");
-    void persistCurrentSettings();
-
-    if (isDeveloper) return;
-
+  const onTitlePress = () => {
     const now = Date.now();
     const cutoff = now - DEV_TAP_WINDOW_MS;
     // Keep only taps within the window
@@ -143,44 +134,25 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
     <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <View style={styles.content}>
         <View style={styles.header}>
-          <Text style={[styles.title, { color: palette.textPrimary }]}>Global Settings</Text>
+          <Pressable onPress={onTitlePress}>
+            <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>
+              Global Settings
+            </Text>
+          </Pressable>
           <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
             Tune your app profile{isDeveloper ? ", developer" : ""}
           </Text>
+          {devHintRemaining != null ? (
+            <Text style={[styles.devHint, { color: palette.textSecondary, marginTop: 8 }]}>
+              {devHintRemaining} more {devHintRemaining === 1 ? "press" : "presses"} to become a
+              developer
+            </Text>
+          ) : null}
         </View>
 
-        <SectionCard title="Theme Mode" subtitle="Light or dark interface" palette={palette}>
-          <View style={styles.themeRow}>
-            <View style={styles.optionRow}>
-              <AppChip
-                label="Dark"
-                palette={palette}
-                active={mode === "dark"}
-                onPress={onDarkModePress}
-              />
-              <AppChip
-                label="Light"
-                palette={palette}
-                active={mode === "light"}
-                onPress={() => {
-                  setShowResetConfirmation(false);
-                  setMode("light");
-                  void persistCurrentSettings();
-                }}
-              />
-            </View>
-            {devHintRemaining != null ? (
-              <Text style={[styles.devHint, { color: palette.textSecondary }]}>
-                {devHintRemaining} more {devHintRemaining === 1 ? "press" : "presses"} to become a
-                developer
-              </Text>
-            ) : null}
-          </View>
-        </SectionCard>
-
         <SectionCard
-          title="Accent Hue"
-          subtitle="A compact palette of pleasant accents"
+          title="Accent Theme"
+          subtitle="Two-tone color pairs for your interface"
           palette={palette}
         >
           <View style={styles.optionRow}>

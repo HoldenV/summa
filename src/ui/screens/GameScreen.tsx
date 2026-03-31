@@ -278,11 +278,14 @@ export function GameScreen({
     <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <Pressable style={styles.content} onPress={handleBackgroundPress}>
         <View
-          style={[styles.topBar, { borderColor: palette.border, backgroundColor: palette.surface }]}
+          style={[
+            styles.topBar,
+            { borderColor: palette.border, backgroundColor: palette.surfaceAccented },
+          ]}
         >
           <View style={styles.topHeaderInfo}>
             <View>
-              <Text style={[styles.title, { color: palette.textPrimary }]}>Game</Text>
+              <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>Game</Text>
               <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
                 {puzzle.size}x{puzzle.size} | {puzzle.difficulty}
               </Text>
@@ -291,13 +294,13 @@ export function GameScreen({
             {!zenMode && (
               <View style={styles.metricsGroup}>
                 <View style={styles.metricItem}>
-                  <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>Time</Text>
+                  <Text style={[styles.metricLabel, { color: palette.accentSecondary }]}>Time</Text>
                   <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
                     {formatElapsed(elapsedSeconds)}
                   </Text>
                 </View>
                 <View style={styles.metricItem}>
-                  <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>Err</Text>
+                  <Text style={[styles.metricLabel, { color: palette.accentSecondary }]}>Err</Text>
                   <Text
                     style={[
                       styles.metricValue,
@@ -308,13 +311,13 @@ export function GameScreen({
                   </Text>
                 </View>
                 <View style={styles.metricItem}>
-                  <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>Note</Text>
+                  <Text style={[styles.metricLabel, { color: palette.accentSecondary }]}>Note</Text>
                   <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
                     {notesCount}
                   </Text>
                 </View>
                 <View style={styles.metricItem}>
-                  <Text style={[styles.metricLabel, { color: palette.textSecondary }]}>Hint</Text>
+                  <Text style={[styles.metricLabel, { color: palette.accentSecondary }]}>Hint</Text>
                   <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
                     {hintsUsed}
                   </Text>
@@ -375,7 +378,7 @@ export function GameScreen({
           <View
             style={[
               styles.numberPad,
-              { borderColor: palette.border, backgroundColor: palette.surface },
+              { borderColor: palette.accentSecondary, backgroundColor: palette.surface },
             ]}
           >
             {padNumbers.map((value) => {
@@ -386,7 +389,7 @@ export function GameScreen({
               if (!isEnabled) {
                 backgroundColor = palette.surfaceMuted;
               } else if (isSelected) {
-                backgroundColor = palette.accentSoft;
+                backgroundColor = palette.accentSecondarySoft;
               }
 
               return (

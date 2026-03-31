@@ -5,8 +5,7 @@ import { firestoreCollections } from "../firebase/contracts";
 import { reportError } from "../observability/errorReporter";
 
 export interface CloudUserSettings {
-  mode: "light" | "dark";
-  accent: "ocean" | "sunset" | "forest" | "violet";
+  accent: "obsidian" | "dune" | "forest" | "violet";
   hapticsEnabled: boolean;
   animationsDisabled: boolean;
   lastSettingsSyncedAt: number;
@@ -18,11 +17,7 @@ function isCloudSettings(value: unknown): value is Omit<CloudUserSettings, "last
   }
 
   const settings = value as Record<string, unknown>;
-  return (
-    typeof settings.mode === "string" &&
-    typeof settings.accent === "string" &&
-    typeof settings.hapticsEnabled === "boolean"
-  );
+  return typeof settings.accent === "string" && typeof settings.hapticsEnabled === "boolean";
 }
 
 export async function pushUserSettingsToCloud(

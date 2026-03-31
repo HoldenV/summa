@@ -99,7 +99,7 @@ export function LeaderboardScreen({ onBack }: Readonly<LeaderboardScreenProps>) 
     <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <View style={styles.content}>
         <View style={styles.header}>
-          <Text style={[styles.title, { color: palette.textPrimary }]}>Leaderboard</Text>
+          <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>Leaderboard</Text>
           <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
             {puzzle.size}x{puzzle.size} {puzzle.difficulty}
           </Text>

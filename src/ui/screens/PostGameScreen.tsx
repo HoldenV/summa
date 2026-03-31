@@ -63,7 +63,7 @@ export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameRece
     <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <View style={styles.content}>
         <View style={styles.header}>
-          <Text style={[styles.title, { color: palette.textPrimary }]}>Game Receipt</Text>
+          <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>Game Receipt</Text>
           <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
             {puzzle.size}x{puzzle.size} {puzzle.difficulty}
           </Text>
@@ -99,7 +99,7 @@ export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameRece
               </View>
               <View style={[styles.infoRow, styles.totalRow]}>
                 <Text style={[styles.totalLabel, { color: palette.textPrimary }]}>Total</Text>
-                <Text style={[styles.totalValue, { color: palette.accentStrong }]}>
+                <Text style={[styles.totalValue, { color: palette.accentSecondary }]}>
                   {receipt.totalScore}
                 </Text>
               </View>

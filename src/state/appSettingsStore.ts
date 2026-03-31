@@ -35,7 +35,6 @@ async function persistSnapshot(
 ): Promise<void> {
   const theme = useThemeStore.getState();
   await saveUserSettings({
-    mode: theme.mode,
     accent: theme.accent,
     hapticsEnabled,
     animationsDisabled,
@@ -70,8 +69,9 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
     }
 
     useThemeStore.setState({
-      mode: saved.mode,
-      accent: saved.accent,
+      accent: !["obsidian", "dune", "forest", "violet"].includes(saved.accent as string)
+        ? "obsidian"
+        : saved.accent,
     });
 
     set({
@@ -88,8 +88,9 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
     }
 
     useThemeStore.setState({
-      mode: cloudSettings.mode,
-      accent: cloudSettings.accent,
+      accent: !["obsidian", "dune", "forest", "violet"].includes(cloudSettings.accent as string)
+        ? "obsidian"
+        : cloudSettings.accent,
     });
 
     set({
@@ -138,7 +139,6 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
     try {
       const theme = useThemeStore.getState();
       const syncedAt = await pushUserSettingsToCloud({
-        mode: theme.mode,
         accent: theme.accent,
         hapticsEnabled: state.hapticsEnabled,
         animationsDisabled: state.animationsDisabled,
@@ -166,7 +166,6 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
       isSyncingSettings: false,
     });
     await saveUserSettings({
-      mode: themeDefaults.mode,
       accent: themeDefaults.accent,
       hapticsEnabled: appSettingsDefaults.hapticsEnabled,
       animationsDisabled: appSettingsDefaults.animationsDisabled,

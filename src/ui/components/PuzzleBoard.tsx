@@ -137,7 +137,7 @@ export function PuzzleBoard({
     if (isSameValue) backgroundColor = matchHighlight;
     if (isError) backgroundColor = dangerHighlight;
     if (isSelected) {
-      backgroundColor = isStrikeMode ? dangerHighlight : palette.accentSoft;
+      backgroundColor = isStrikeMode ? dangerHighlight : palette.accentSecondarySoft;
     }
     return backgroundColor;
   };

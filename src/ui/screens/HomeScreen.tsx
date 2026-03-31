@@ -409,7 +409,7 @@ export function HomeScreen({
     <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <View style={styles.content}>
         <View style={styles.hero}>
-          <Text style={[styles.title, { color: palette.textPrimary }]}>Summa</Text>
+          <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>Summa</Text>
           <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
             A math sudoku game
           </Text>
@@ -429,7 +429,7 @@ export function HomeScreen({
               <Text style={[styles.actionWord, { color: palette.accentStrong }]}>Daily</Text>
             </Pressable>
 
-            <View style={[styles.divider, { backgroundColor: palette.border }]} />
+            <View style={[styles.divider, { backgroundColor: palette.accentSecondary }]} />
 
             <View style={styles.inlineActionRow}>
               <Pressable onPress={onPressWithHaptic(beginPlayFlow)} style={styles.wordPressable}>
@@ -557,7 +557,7 @@ export function HomeScreen({
             onPress={onPressWithHaptic(onPlayBack)}
             style={[
               styles.backButton,
-              { borderColor: palette.border, backgroundColor: palette.surface },
+              { borderColor: palette.accentSecondary, backgroundColor: palette.surface },
             ]}
           >
             <Text style={[styles.backIcon, { color: palette.textPrimary }]}>{"<"}</Text>

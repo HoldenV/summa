@@ -3,11 +3,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { storageKeys } from "./storageKeys";
 import { reportError } from "../observability/errorReporter";
 
-type PersistedThemeMode = "light" | "dark";
-type PersistedAccentName = "ocean" | "sunset" | "forest" | "violet";
+type PersistedAccentName = "obsidian" | "dune" | "forest" | "violet";
 
 export interface PersistedUserSettings {
-  mode: PersistedThemeMode;
   accent: PersistedAccentName;
   hapticsEnabled: boolean;
   animationsDisabled: boolean;

@@ -1,17 +1,20 @@
 import { useMemo } from "react";
 
-import { type AccentName, type ThemeMode, useThemeStore } from "../../state/themeStore";
+import { type AccentName, useThemeStore } from "../../state/themeStore";
 
 interface AccentConfig {
   hue: number;
   saturation: number;
+  secondaryHue: number;
+  secondarySaturation: number;
+  isDark: boolean;
 }
 
 const accentConfigs: Record<AccentName, AccentConfig> = {
-  ocean: { hue: 197, saturation: 74 },
-  sunset: { hue: 18, saturation: 81 },
-  forest: { hue: 148, saturation: 47 },
-  violet: { hue: 266, saturation: 62 },
+  obsidian: { hue: 215, saturation: 20, secondaryHue: 10, secondarySaturation: 85, isDark: true },
+  dune: { hue: 25, saturation: 50, secondaryHue: 185, secondarySaturation: 65, isDark: true },
+  forest: { hue: 148, saturation: 47, secondaryHue: 35, secondarySaturation: 68, isDark: true },
+  violet: { hue: 266, saturation: 62, secondaryHue: 340, secondarySaturation: 65, isDark: true },
 };
 
 function hsl(hue: number, saturation: number, lightness: number): string {
@@ -22,48 +25,88 @@ export interface ThemePalette {
   isDark: boolean;
   background: string;
   backgroundAlt: string;
+  backgroundTintPrimary: string;
+  backgroundTintSecondary: string;
   surface: string;
   surfaceMuted: string;
+  surfaceAccented: string;
   textPrimary: string;
   textSecondary: string;
   border: string;
   accent: string;
   accentStrong: string;
   accentSoft: string;
+  accentSecondary: string;
+  accentSecondaryStrong: string;
+  accentSecondarySoft: string;
   danger: string;
   success: string;
 }
 
-export function buildThemePalette(mode: ThemeMode, accent: AccentName): ThemePalette {
-  const isDark = mode === "dark";
-  const accentConfig = accentConfigs[accent];
+export function buildThemePalette(accent: AccentName): ThemePalette {
+  const cfg = accentConfigs[accent] || accentConfigs.obsidian;
+  const isDark = cfg.isDark;
+  const pH = cfg.hue;
+  const pS = cfg.saturation;
+  const sH = cfg.secondaryHue;
+  const sS = cfg.secondarySaturation;
+
+  // Saturation factors — enough color to feel themed, not so much it's garish
+  const bgSat = Math.floor(pS * 0.35);
+  const bgSatAlt = Math.floor(sS * 0.3);
+  const surfSat = Math.floor(pS * 0.28);
+  const textSat = Math.floor(pS * 0.18);
+  const borderSat = Math.floor(pS * 0.25);
 
   return {
     isDark,
-    background: isDark ? hsl(0, 0, 4) : hsl(0, 0, 99),
-    backgroundAlt: isDark ? hsl(0, 0, 8) : hsl(0, 0, 95),
-    surface: isDark ? hsl(0, 0, 12) : hsl(0, 0, 100),
-    surfaceMuted: isDark ? hsl(0, 0, 16) : hsl(0, 0, 93),
-    textPrimary: isDark ? hsl(0, 0, 96) : hsl(0, 0, 8),
-    textSecondary: isDark ? hsl(0, 0, 74) : hsl(0, 0, 34),
-    border: isDark ? hsl(0, 0, 24) : hsl(0, 0, 82),
-    accent: isDark
-      ? hsl(accentConfig.hue, accentConfig.saturation, 64)
-      : hsl(accentConfig.hue, accentConfig.saturation, 45),
-    accentStrong: isDark
-      ? hsl(accentConfig.hue, Math.min(accentConfig.saturation + 10, 92), 74)
-      : hsl(accentConfig.hue, Math.min(accentConfig.saturation + 10, 92), 33),
-    accentSoft: isDark
-      ? hsl(accentConfig.hue, Math.max(accentConfig.saturation - 30, 20), 28)
-      : hsl(accentConfig.hue, Math.max(accentConfig.saturation - 30, 20), 88),
-    danger: isDark ? hsl(4, 87, 69) : hsl(4, 77, 47),
-    success: isDark ? hsl(150, 54, 63) : hsl(150, 54, 35),
+
+    // ── Backgrounds ──
+    background: isDark ? hsl(pH, bgSat, 8) : hsl(pH, bgSat, 93),
+    backgroundAlt: isDark ? hsl(sH, bgSatAlt, 11) : hsl(sH, bgSatAlt, 90),
+    backgroundTintPrimary: isDark
+      ? hsl(pH, Math.floor(pS * 0.45), 11)
+      : hsl(pH, Math.floor(pS * 0.4), 90),
+    backgroundTintSecondary: isDark
+      ? hsl(sH, Math.floor(sS * 0.4), 10)
+      : hsl(sH, Math.floor(sS * 0.35), 91),
+
+    // ── Surfaces ──
+    surface: isDark ? hsl(pH, surfSat, 14) : hsl(pH, surfSat, 97),
+    surfaceMuted: isDark ? hsl(pH, Math.floor(pS * 0.2), 18) : hsl(pH, Math.floor(pS * 0.18), 89),
+    surfaceAccented: isDark
+      ? hsl(pH, Math.floor(pS * 0.5), 16)
+      : hsl(pH, Math.floor(pS * 0.35), 94),
+
+    // ── Text: auto contrast ──
+    textPrimary: isDark ? hsl(pH, textSat, 92) : hsl(pH, textSat, 12),
+    textSecondary: isDark ? hsl(sH, Math.floor(sS * 0.15), 62) : hsl(sH, Math.floor(sS * 0.15), 40),
+
+    // ── Borders ──
+    border: isDark ? hsl(pH, borderSat, 24) : hsl(pH, borderSat, 80),
+
+    // ── Primary accent ──
+    accent: isDark ? hsl(pH, pS, 62) : hsl(pH, pS, 42),
+    accentStrong: isDark ? hsl(pH, Math.min(pS + 10, 92), 72) : hsl(pH, Math.min(pS + 10, 92), 30),
+    accentSoft: isDark ? hsl(pH, Math.floor(pS * 0.55), 25) : hsl(pH, Math.floor(pS * 0.45), 85),
+
+    // ── Secondary accent ──
+    accentSecondary: isDark ? hsl(sH, sS, 62) : hsl(sH, sS, 42),
+    accentSecondaryStrong: isDark
+      ? hsl(sH, Math.min(sS + 10, 92), 72)
+      : hsl(sH, Math.min(sS + 10, 92), 30),
+    accentSecondarySoft: isDark
+      ? hsl(sH, Math.floor(sS * 0.55), 25)
+      : hsl(sH, Math.floor(sS * 0.45), 85),
+
+    // ── Semantic ──
+    danger: isDark ? hsl(4, 82, 67) : hsl(4, 72, 44),
+    success: isDark ? hsl(150, 50, 60) : hsl(150, 50, 32),
   };
 }
 
 export function useThemePalette(): ThemePalette {
-  const mode = useThemeStore((state) => state.mode);
   const accent = useThemeStore((state) => state.accent);
 
-  return useMemo(() => buildThemePalette(mode, accent), [accent, mode]);
+  return useMemo(() => buildThemePalette(accent), [accent]);
 }

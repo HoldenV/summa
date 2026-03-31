@@ -41,16 +41,19 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
     <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <View style={styles.content}>
         <View style={styles.header}>
-          <Text style={[styles.title, { color: palette.textPrimary }]}>Account</Text>
+          <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>Account</Text>
         </View>
 
         <View
-          style={[styles.panel, { borderColor: palette.border, backgroundColor: palette.surface }]}
+          style={[
+            styles.panel,
+            { borderColor: palette.border, backgroundColor: palette.surfaceAccented },
+          ]}
         >
           <View style={styles.statsRow}>
             {/* Last Completed Block */}
             <View style={styles.statsCol}>
-              <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
+              <Text style={[styles.sectionTitle, { color: palette.accentStrong }]}>
                 Last completed
               </Text>
               {receipt ? (
@@ -82,11 +85,13 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
             </View>
 
             {/* Vertical Divider */}
-            <View style={[styles.verticalDivider, { backgroundColor: palette.border }]} />
+            <View style={[styles.verticalDivider, { backgroundColor: palette.accentSecondary }]} />
 
             {/* Current Run Block */}
             <View style={styles.statsCol}>
-              <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>Current Run</Text>
+              <Text style={[styles.sectionTitle, { color: palette.accentSecondary }]}>
+                Current Run
+              </Text>
               <View style={styles.infoRow}>
                 <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>Elapsed</Text>
                 <Text style={[styles.infoValue, { color: palette.textPrimary }]}>

@@ -48,7 +48,7 @@ export default function SummaApp() {
   const activeRoute = route === "splash" || isBootstrapping ? "splash" : route;
 
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider style={{ flex: 1, backgroundColor: palette.background }}>
       <AppRouteScreen
         route={activeRoute}
         gameSettingsReturnRoute={gameSettingsReturnRoute}

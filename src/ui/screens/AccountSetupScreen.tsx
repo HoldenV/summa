@@ -136,7 +136,7 @@ export function AccountSetupScreen({ onComplete }: Readonly<AccountSetupScreenPr
       >
         <View style={styles.content}>
           <View style={styles.hero}>
-            <Text style={[styles.title, { color: palette.textPrimary }]}>Welcome</Text>
+            <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>Welcome</Text>
             <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
               Choose a username to get started
             </Text>
@@ -146,7 +146,7 @@ export function AccountSetupScreen({ onComplete }: Readonly<AccountSetupScreenPr
             <View
               style={[
                 styles.inputPanel,
-                { borderColor: palette.border, backgroundColor: palette.surface },
+                { borderColor: palette.accentSecondary, backgroundColor: palette.surface },
               ]}
             >
               <Text style={[styles.inputLabel, { color: palette.textSecondary }]}>USERNAME</Text>
