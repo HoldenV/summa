@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "144032591085",
+    "project_id": "summa-d6c9f",
+    "storage_bucket": "summa-d6c9f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:144032591085:android:30033b1609ea30fbacf0e4",
+        "android_client_info": {
+          "package_name": "com.holdenv.summa"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "144032591085-phlgi9ol785o3eue4ltoa7g30bsrq4ju.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBDHhly8YP7HuGjj6mLgTCGVlwE2FOIrag"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "144032591085-phlgi9ol785o3eue4ltoa7g30bsrq4ju.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "144032591085-cqdk1ccl80muj2e4ob9i5o01oh53bp9i.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.holdenv.summa"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

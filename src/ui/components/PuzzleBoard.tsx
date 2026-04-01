@@ -2,7 +2,7 @@ import { memo, useMemo, useRef } from "react";
 import { Dimensions, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { PuzzleDefinition } from "../../domain/puzzle/types";
-import type { ThemePalette } from "../theme/themePalette";
+import { type ThemePalette, withAlphaFromHsl } from "../theme/themePalette";
 
 interface SelectedCell {
   row: number;
@@ -61,17 +61,6 @@ function buildCageLabelMap(puzzle: PuzzleDefinition): Record<string, string> {
   }
 
   return labels;
-}
-
-function withAlphaFromHsl(color: string, alpha: number): string {
-  const regex = /^hsl\((\d+)\s+(\d+)%\s+(\d+)%\)$/i;
-  const match = regex.exec(color);
-  if (!match) {
-    return color;
-  }
-
-  const [, hue, saturation, lightness] = match;
-  return `hsla(${hue}, ${saturation}%, ${lightness}%, ${alpha})`;
 }
 
 export function PuzzleBoard({
@@ -440,7 +429,7 @@ const PuzzleCell = memo(function PuzzleCell({
         <View
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: "rgba(255, 0, 0, 0.05)", pointerEvents: "none" },
+            { backgroundColor: withAlphaFromHsl(palette.danger, 0.12), pointerEvents: "none" },
           ]}
         />
       )}

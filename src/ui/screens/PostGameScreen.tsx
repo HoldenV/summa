@@ -6,7 +6,7 @@ import { useLeaderboardStore } from "../../state/leaderboardStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
 import { AppButton, AppChip, SectionCard } from "../components/AppPrimitives";
-import { useThemePalette } from "../theme/themePalette";
+import { useThemePalette, withAlphaFromHsl } from "../theme/themePalette";
 
 type BoardTab = "friends" | "global";
 
@@ -14,17 +14,6 @@ interface GameReceiptScreenProps {
   onPlayAgain: () => void;
   onBackHome: () => void;
   isActive?: boolean;
-}
-
-function withAlphaFromHsl(color: string, alpha: number): string {
-  const regex = /^hsl\((\d+)\s+(\d+)%\s+(\d+)%\)$/i;
-  const match = regex.exec(color);
-  if (!match) {
-    return color;
-  }
-
-  const [, hue, saturation, lightness] = match;
-  return `hsla(${hue}, ${saturation}%, ${lightness}%, ${alpha})`;
 }
 
 export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameReceiptScreenProps>) {

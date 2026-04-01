@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import type { ViewStyle } from "react-native";
 
 import { triggerTapHaptic } from "../feedback/haptics";
 import type { ThemePalette } from "../theme/themePalette";
@@ -10,6 +11,8 @@ interface ButtonProps {
   palette: ThemePalette;
   kind?: "primary" | "secondary" | "ghost" | "danger";
   disabled?: boolean;
+  isLoading?: boolean;
+  style?: ViewStyle;
 }
 
 export function AppButton({
@@ -18,6 +21,8 @@ export function AppButton({
   palette,
   kind = "secondary",
   disabled = false,
+  isLoading = false,
+  style,
 }: Readonly<ButtonProps>) {
   const isPrimary = kind === "primary";
   const isGhost = kind === "ghost";
@@ -27,7 +32,7 @@ export function AppButton({
   if (isPrimary) {
     backgroundColor = palette.accent;
   } else if (isDanger) {
-    backgroundColor = "#ef4444";
+    backgroundColor = palette.danger;
   } else if (isGhost) {
     backgroundColor = "transparent";
   }
@@ -36,7 +41,7 @@ export function AppButton({
   if (isPrimary) {
     borderColor = palette.accent;
   } else if (isDanger) {
-    borderColor = "#dc2626";
+    borderColor = palette.danger;
   }
 
   return (
@@ -51,18 +56,33 @@ export function AppButton({
         {
           borderColor,
           backgroundColor,
-          opacity: disabled ? 0.65 : 1,
+          opacity: disabled || isLoading ? 0.65 : 1,
         },
+        style,
       ]}
     >
-      <Text
-        style={[
-          styles.buttonLabel,
-          { color: isPrimary || isDanger ? "#ffffff" : palette.textPrimary },
-        ]}
-      >
-        {label}
-      </Text>
+      {isLoading ? (
+        <ActivityIndicator
+          color={
+            isPrimary ? palette.textOnAccent : isDanger ? palette.textOnDanger : palette.textPrimary
+          }
+        />
+      ) : (
+        <Text
+          style={[
+            styles.buttonLabel,
+            {
+              color: isPrimary
+                ? palette.textOnAccent
+                : isDanger
+                  ? palette.textOnDanger
+                  : palette.textPrimary,
+            },
+          ]}
+        >
+          {label}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -153,12 +173,11 @@ export function AppCheckbox({ label, checked, onToggle, palette }: Readonly<Chec
 
 const styles = StyleSheet.create({
   button: {
-    flex: 1,
     borderRadius: 0,
     borderWidth: 1,
-    minHeight: 54,
-    paddingVertical: 14,
-    paddingHorizontal: 10,
+    minHeight: 48,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     alignItems: "center",
     justifyContent: "center",
   },

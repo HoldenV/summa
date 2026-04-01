@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { AuthRequest, makeRedirectUri, ResponseType } from "expo-auth-session";
-import * as WebBrowser from "expo-web-browser";
+import { GoogleSignin } from "@react-native-google-signin/google-signin";
+import { Platform } from "react-native";
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
@@ -17,8 +17,6 @@ import { reportError } from "../observability/errorReporter";
 import { firebaseAuth, firebaseFirestore } from "./config";
 import { firestoreCollections } from "./contracts";
 
-WebBrowser.maybeCompleteAuthSession();
-
 export type AuthProvider = "guest" | "google" | "email";
 
 export interface UserProfile {
@@ -30,9 +28,26 @@ export interface UserProfile {
 }
 
 const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || "";
+const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || "";
+const GOOGLE_ANDROID_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || "";
+
+try {
+  GoogleSignin.configure({
+    webClientId: GOOGLE_WEB_CLIENT_ID,
+    iosClientId: GOOGLE_IOS_CLIENT_ID,
+  });
+} catch {
+  // Ignore missing/unsupported configuration safely
+}
+
+function getActiveGoogleClientId(): string {
+  if (Platform.OS === "ios" && GOOGLE_IOS_CLIENT_ID) return GOOGLE_IOS_CLIENT_ID;
+  if (Platform.OS === "android" && GOOGLE_ANDROID_CLIENT_ID) return GOOGLE_ANDROID_CLIENT_ID;
+  return GOOGLE_WEB_CLIENT_ID;
+}
 
 export function isGoogleSignInConfigured(): boolean {
-  return GOOGLE_WEB_CLIENT_ID.length > 0;
+  return getActiveGoogleClientId().length > 0;
 }
 
 async function saveUserProfile(profile: UserProfile): Promise<void> {
@@ -128,25 +143,10 @@ export async function signInWithGoogle(): Promise<UserProfile> {
     throw new Error("Google Sign-In is not configured.");
   }
 
-  const redirectUri = makeRedirectUri({ scheme: "summa", path: "auth" });
-  const authRequest = new AuthRequest({
-    clientId: GOOGLE_WEB_CLIENT_ID,
-    redirectUri,
-    responseType: ResponseType.IdToken,
-    scopes: ["openid", "profile", "email"],
-    extraParams: { nonce: nanoid(16) },
-    usePKCE: false,
-  });
+  await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+  const userInfo = await GoogleSignin.signIn();
 
-  const result = await authRequest.promptAsync({
-    authorizationEndpoint: "https://accounts.google.com/o/oauth2/v2/auth",
-  });
-
-  if (result.type !== "success") {
-    throw new Error("Google sign-in was cancelled or failed.");
-  }
-
-  const idToken = result.params.id_token;
+  const idToken = userInfo?.data?.idToken;
   if (!idToken) {
     throw new Error("No ID token returned from Google.");
   }

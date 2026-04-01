@@ -15,6 +15,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.holdenv.summa",
+      "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -27,9 +28,18 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.holdenv.summa"
+      "package": "com.holdenv.summa",
+      "googleServicesFile": "./google-services.json"
     },
-    "plugins": ["expo-web-browser"],
+    "plugins": [
+      "expo-web-browser",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.144032591085-cqdk1ccl80muj2e4ob9i5o01oh53bp9i"
+        }
+      ]
+    ],
     "extra": {
       "eas": {
         "projectId": "dddbd8f9-2faf-464c-9356-0c1054cd3375"

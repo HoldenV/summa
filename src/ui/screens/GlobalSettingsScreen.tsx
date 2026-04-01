@@ -214,7 +214,9 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
                 },
               ]}
             >
-              {animationsDisabled && <Text style={styles.checkmark}>✓</Text>}
+              {animationsDisabled && (
+                <Text style={[styles.checkmark, { color: palette.textOnAccent }]}>✓</Text>
+              )}
             </View>
             <Text style={[styles.checkboxLabel, { color: palette.textPrimary }]}>
               Disable animations
@@ -326,7 +328,6 @@ const styles = StyleSheet.create({
   checkmark: {
     fontSize: 14,
     fontWeight: "900",
-    color: "#ffffff",
     lineHeight: 16,
   },
   checkboxLabel: {

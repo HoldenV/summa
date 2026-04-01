@@ -1,4 +1,14 @@
-import { collection, doc, getDoc, getDocs, query, setDoc, where } from "firebase/firestore";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+} from "firebase/firestore";
 import { firebaseFirestore } from "./config";
 import { firestoreCollections, friendshipDocId } from "./contracts";
 import type { FriendRelationship } from "../../domain/friends/types";
@@ -29,10 +39,33 @@ export async function createFriendship(currentUserId: string, targetUserId: stri
     {
       participants: [currentUserId, targetUserId],
       createdAt: Date.now(),
-      status: "accepted", // Starting with simple 1-way for now
+      status: "pending",
+      initiatorId: currentUserId,
     },
     { merge: true },
   );
+}
+
+export async function updateFriendshipStatus(
+  currentUserId: string,
+  targetUserId: string,
+  status: "accepted",
+): Promise<void> {
+  if (!firebaseFirestore) return;
+
+  const docId = friendshipDocId(currentUserId, targetUserId);
+  const friendRef = doc(firebaseFirestore, firestoreCollections.friendships, docId);
+
+  await updateDoc(friendRef, { status });
+}
+
+export async function deleteFriendship(currentUserId: string, targetUserId: string): Promise<void> {
+  if (!firebaseFirestore) return;
+
+  const docId = friendshipDocId(currentUserId, targetUserId);
+  const friendRef = doc(firebaseFirestore, firestoreCollections.friendships, docId);
+
+  await deleteDoc(friendRef);
 }
 
 export async function loadFriendships(userId: string): Promise<FriendRelationship[]> {
@@ -60,6 +93,7 @@ export async function loadFriendships(userId: string): Promise<FriendRelationshi
           displayName: userData.displayName || "Unknown Solver",
           username: userData.username || "",
           status: data.status || "accepted",
+          initiatorId: data.initiatorId || "",
         });
       }
     }

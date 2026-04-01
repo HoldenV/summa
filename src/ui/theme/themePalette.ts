@@ -41,6 +41,8 @@ export interface ThemePalette {
   accentSecondarySoft: string;
   danger: string;
   success: string;
+  textOnAccent: string;
+  textOnDanger: string;
 }
 
 export function buildThemePalette(accent: AccentName): ThemePalette {
@@ -100,8 +102,12 @@ export function buildThemePalette(accent: AccentName): ThemePalette {
       : hsl(sH, Math.floor(sS * 0.45), 85),
 
     // ── Semantic ──
-    danger: isDark ? hsl(4, 82, 67) : hsl(4, 72, 44),
-    success: isDark ? hsl(150, 50, 60) : hsl(150, 50, 32),
+    danger: isDark ? hsl(4, 90, 62) : hsl(4, 75, 48),
+    success: isDark ? hsl(150, 55, 58) : hsl(150, 55, 38),
+
+    // ── Button Text ──
+    textOnAccent: "#ffffff",
+    textOnDanger: "#ffffff",
   };
 }
 
@@ -109,4 +115,18 @@ export function useThemePalette(): ThemePalette {
   const accent = useThemeStore((state) => state.accent);
 
   return useMemo(() => buildThemePalette(accent), [accent]);
+}
+
+/**
+ * Utility to apply alpha transparency to an HSL color string.
+ */
+export function withAlphaFromHsl(color: string, alpha: number): string {
+  const regex = /^hsl\((\d+)\s+(\d+)%\s+(\d+)%\)$/i;
+  const match = regex.exec(color);
+  if (!match) {
+    return color;
+  }
+
+  const [, hue, saturation, lightness] = match;
+  return `hsla(${hue}, ${saturation}%, ${lightness}%, ${alpha})`;
 }

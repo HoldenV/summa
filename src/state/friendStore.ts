@@ -3,6 +3,8 @@ import {
   loadFriendships,
   createFriendship,
   findUserIdByUsername,
+  updateFriendshipStatus,
+  deleteFriendship,
 } from "../data/firebase/friendRepository";
 import type { FriendRelationship } from "../domain/friends/types";
 import { reportError } from "../data/observability/errorReporter";
@@ -17,10 +19,11 @@ interface FriendStoreState {
     myUserId: string,
     username: string,
   ) => Promise<{ success: boolean; message: string }>;
-  acceptFriend: (id: string) => void;
+  acceptFriendRequest: (myUserId: string, targetUserId: string) => Promise<void>;
+  declineFriendRequest: (myUserId: string, targetUserId: string) => Promise<void>;
 }
 
-export const useFriendStore = create<FriendStoreState>((set) => ({
+export const useFriendStore = create<FriendStoreState>((set, get) => ({
   relationships: [],
   isLoading: false,
   error: null,
@@ -51,21 +54,43 @@ export const useFriendStore = create<FriendStoreState>((set) => ({
         return { success: false, message: "You cannot add yourself." };
       }
 
+      // Check if relationship already exists
+      const existing = get().relationships.find((r) => r.id === targetUserId);
+      if (existing) {
+        set({ isLoading: false });
+        return {
+          success: false,
+          message: existing.status === "accepted" ? "Already friends." : "Request already pending.",
+        };
+      }
+
       await createFriendship(myUserId, targetUserId);
-      const friendships = await loadFriendships(myUserId);
-      set({ relationships: friendships, isLoading: false });
-      return { success: true, message: "Friend added!" };
+      await get().syncFriends(myUserId);
+      return { success: true, message: "Friend request sent!" };
     } catch (error) {
       reportError(error, { stage: "add-friend-by-username" });
       set({ error: "Failed to add friend.", isLoading: false });
       return { success: false, message: "An unexpected error occurred." };
     }
   },
-  acceptFriend: (id: string) => {
-    set((state: FriendStoreState) => ({
-      relationships: state.relationships.map((friend: FriendRelationship) =>
-        friend.id === id ? { ...friend, status: "accepted" } : friend,
-      ),
-    }));
+  acceptFriendRequest: async (myUserId: string, targetUserId: string) => {
+    set({ isLoading: true });
+    try {
+      await updateFriendshipStatus(myUserId, targetUserId, "accepted");
+      await get().syncFriends(myUserId);
+    } catch (error) {
+      reportError(error, { stage: "accept-friend-request" });
+      set({ isLoading: false });
+    }
+  },
+  declineFriendRequest: async (myUserId: string, targetUserId: string) => {
+    set({ isLoading: true });
+    try {
+      await deleteFriendship(myUserId, targetUserId);
+      await get().syncFriends(myUserId);
+    } catch (error) {
+      reportError(error, { stage: "decline-friend-request" });
+      set({ isLoading: false });
+    }
   },
 }));

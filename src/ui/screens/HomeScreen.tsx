@@ -592,7 +592,13 @@ export function HomeScreen({
                     { backgroundColor: palette.accent },
                   ]}
                 >
-                  <Text style={[styles.cornerWidgetText, styles.createWidgetText]}>
+                  <Text
+                    style={[
+                      styles.cornerWidgetText,
+                      styles.createWidgetText,
+                      { color: palette.textOnAccent },
+                    ]}
+                  >
                     Create Account
                   </Text>
                 </Pressable>
@@ -727,9 +733,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 2,
   },
-  createWidgetText: {
-    color: "#ffffff",
-  },
+  createWidgetText: {},
   backButton: {
     marginTop: "auto",
     height: 56,
