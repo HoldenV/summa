@@ -5,7 +5,7 @@ import { useFriendStore } from "../../state/friendStore";
 import { useLeaderboardStore } from "../../state/leaderboardStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
-import { AppButton, AppChip, SectionCard } from "../components/AppPrimitives";
+import { AppButton, AppChip, SectionCard, StatBlock } from "../components/AppPrimitives";
 import { useThemePalette, withAlphaFromHsl } from "../theme/themePalette";
 
 type BoardTab = "friends" | "global";
@@ -86,11 +86,13 @@ export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameRece
                     receipt.breakdown.resetPenalty}
                 </Text>
               </View>
-              <View style={[styles.infoRow, styles.totalRow]}>
-                <Text style={[styles.totalLabel, { color: palette.textPrimary }]}>Total</Text>
-                <Text style={[styles.totalValue, { color: palette.accentSecondary }]}>
-                  {receipt.totalScore}
-                </Text>
+              <View style={styles.totalBlock}>
+                <StatBlock
+                  label="Final Score"
+                  value={receipt.totalScore}
+                  palette={palette}
+                  color={palette.accentSecondaryStrong}
+                />
               </View>
             </>
           ) : (
@@ -214,14 +216,16 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   title: {
-    fontSize: 42,
+    fontSize: 58,
     fontWeight: "900",
-    letterSpacing: 0.8,
+    letterSpacing: -1,
+    lineHeight: 60,
   },
   subtitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "700",
-    letterSpacing: 0.7,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
   },
   tabRow: {
     flexDirection: "row",
@@ -253,6 +257,9 @@ const styles = StyleSheet.create({
   totalValue: {
     fontSize: 21,
     fontWeight: "900",
+  },
+  totalBlock: {
+    marginTop: 12,
   },
   buttonRow: {
     flexDirection: "row",

@@ -426,21 +426,39 @@ export function HomeScreen({
               onPress={requireAccount(() => onStartGame({ mode: "daily" }))}
               style={styles.wordPressable}
             >
-              <Text style={[styles.actionWord, { color: palette.accentStrong }]}>Daily</Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[styles.actionWord, { color: palette.accentStrong }]}
+              >
+                Daily
+              </Text>
             </Pressable>
 
             <View style={[styles.divider, { backgroundColor: palette.accentSecondary }]} />
 
             <View style={styles.inlineActionRow}>
               <Pressable onPress={onPressWithHaptic(beginPlayFlow)} style={styles.wordPressable}>
-                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Play</Text>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[styles.actionWord, { color: palette.textPrimary }]}
+                >
+                  Play
+                </Text>
               </Pressable>
 
               {showResumeButton ? (
                 <>
                   <Text style={[styles.actionSlash, { color: palette.textSecondary }]}>/</Text>
                   <Pressable onPress={onPressWithHaptic(onResumeGame)} style={styles.wordPressable}>
-                    <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Resume</Text>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={[styles.actionWord, { color: palette.textPrimary }]}
+                    >
+                      Resume
+                    </Text>
                   </Pressable>
                 </>
               ) : null}
@@ -453,11 +471,23 @@ export function HomeScreen({
             </View>
 
             <Pressable onPress={requireAccount(onOpenFriends)} style={styles.wordPressable}>
-              <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Friends</Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[styles.actionWord, { color: palette.textPrimary }]}
+              >
+                Friends
+              </Text>
             </Pressable>
 
             <Pressable onPress={requireAccount(onOpenLeaderboard)} style={styles.wordPressable}>
-              <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Leaderboard</Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[styles.actionWord, { color: palette.textPrimary }]}
+              >
+                Leaderboard
+              </Text>
             </Pressable>
           </Animated.View>
 
@@ -628,18 +658,21 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
   },
   hero: {
-    gap: 8,
+    gap: 12,
+    marginBottom: 10,
   },
   title: {
-    fontSize: 68,
+    fontSize: 72,
     fontWeight: "900",
-    letterSpacing: 1.1,
-    lineHeight: 74,
+    letterSpacing: -1,
+    lineHeight: 72,
   },
   subtitle: {
-    fontSize: 22,
-    fontWeight: "600",
-    lineHeight: 28,
+    fontSize: 20,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+    lineHeight: 24,
+    textTransform: "uppercase",
   },
   menuDock: {
     flex: 1,
@@ -682,10 +715,10 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
   },
   actionWord: {
-    fontSize: 41,
-    fontWeight: "800",
-    letterSpacing: 0.9,
-    lineHeight: 46,
+    fontSize: 36,
+    fontWeight: "900",
+    letterSpacing: 1.2,
+    lineHeight: 40,
     textTransform: "uppercase",
   },
   divider: {

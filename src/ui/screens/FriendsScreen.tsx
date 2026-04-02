@@ -16,7 +16,7 @@ import { findUserIdByUsername } from "../../data/firebase/friendRepository";
 import { useUserStore } from "../../state/userStore";
 import { useFriendStore } from "../../state/friendStore";
 import type { FriendRelationship } from "../../domain/friends/types";
-import { AppButton } from "../components/AppPrimitives";
+import { AppButton, SectionCard } from "../components/AppPrimitives";
 import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
@@ -112,21 +112,17 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
                 <Text style={[styles.title, { color: palette.accentStrong }]}>Friends</Text>
                 {user?.username ? (
                   <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-                    Connect with others. Your username is{" "}
-                    <Text style={{ color: palette.accentSecondary }}>@{user.username}</Text>
+                    Your username:{" "}
+                    <Text style={{ color: palette.accentSecondaryStrong }}>@{user.username}</Text>
                   </Text>
-                ) : null}
+                ) : (
+                  <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
+                    Connect with others and play.
+                  </Text>
+                )}
               </View>
 
-              <View
-                style={[
-                  styles.authPanel,
-                  { borderColor: palette.border, backgroundColor: palette.surfaceAccented },
-                ]}
-              >
-                <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
-                  Add by Username
-                </Text>
+              <SectionCard title="Add by Username" palette={palette}>
                 <View style={styles.providerRow}>
                   <TextInput
                     style={[
@@ -157,7 +153,7 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
                     style={{ flex: 1, height: 48 }}
                   />
                 </View>
-              </View>
+              </SectionCard>
             </View>
 
             <ScrollView
@@ -173,7 +169,12 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
                   <View
                     style={[
                       styles.panel,
-                      { borderColor: palette.border, backgroundColor: palette.surface },
+                      {
+                        borderColor: palette.border,
+                        backgroundColor: palette.surface,
+                        borderLeftWidth: 3,
+                        borderLeftColor: palette.accentSecondary,
+                      },
                     ]}
                   >
                     {incoming.map((req: FriendRelationship) => (
@@ -232,7 +233,12 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
                   <View
                     style={[
                       styles.panel,
-                      { borderColor: palette.border, backgroundColor: palette.surface },
+                      {
+                        borderColor: palette.border,
+                        backgroundColor: palette.surface,
+                        borderLeftWidth: 3,
+                        borderLeftColor: palette.accentSecondary,
+                      },
                     ]}
                   >
                     {outgoing.map((req: FriendRelationship) => (
@@ -278,7 +284,12 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
                 <View
                   style={[
                     styles.panel,
-                    { borderColor: palette.border, backgroundColor: palette.surface },
+                    {
+                      borderColor: palette.border,
+                      backgroundColor: palette.surface,
+                      borderLeftWidth: 3,
+                      borderLeftColor: palette.accent,
+                    },
                   ]}
                 >
                   {accepted.length > 0 ? (
@@ -388,15 +399,17 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   title: {
-    fontSize: 52,
+    fontSize: 68,
     fontWeight: "900",
-    letterSpacing: 0.8,
-    lineHeight: 56,
+    letterSpacing: -1,
+    lineHeight: 68,
   },
   subtitle: {
-    fontSize: 20,
-    fontWeight: "600",
-    lineHeight: 24,
+    fontSize: 16,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+    lineHeight: 20,
+    textTransform: "uppercase",
   },
   authPanel: {
     borderWidth: 1,
@@ -455,14 +468,15 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   friendName: {
-    fontSize: 21,
-    fontWeight: "800",
-    letterSpacing: 0.2,
+    fontSize: 22,
+    fontWeight: "900",
+    letterSpacing: -0.2,
   },
   friendMeta: {
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 1,
+    fontSize: 11,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 1.1,
   },
   dot: {
     width: 12,

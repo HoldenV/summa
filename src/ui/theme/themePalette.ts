@@ -54,35 +54,35 @@ export function buildThemePalette(accent: AccentName): ThemePalette {
   const sS = cfg.secondarySaturation;
 
   // Saturation factors — enough color to feel themed, not so much it's garish
-  const bgSat = Math.floor(pS * 0.35);
-  const bgSatAlt = Math.floor(sS * 0.3);
-  const surfSat = Math.floor(pS * 0.28);
-  const textSat = Math.floor(pS * 0.18);
-  const borderSat = Math.floor(pS * 0.25);
+  const bgSat = Math.floor(pS * 0.42);
+  const bgSatAlt = Math.floor(sS * 0.38);
+  const surfSat = Math.floor(pS * 0.4);
+  const textSat = Math.floor(pS * 0.22);
+  const borderSat = Math.floor(pS * 0.32);
 
   return {
     isDark,
 
     // ── Backgrounds ──
-    background: isDark ? hsl(pH, bgSat, 8) : hsl(pH, bgSat, 93),
-    backgroundAlt: isDark ? hsl(sH, bgSatAlt, 11) : hsl(sH, bgSatAlt, 90),
+    background: isDark ? hsl(pH, bgSat, 6) : hsl(pH, bgSat, 96),
+    backgroundAlt: isDark ? hsl(sH, bgSatAlt, 10) : hsl(sH, bgSatAlt, 92),
     backgroundTintPrimary: isDark
-      ? hsl(pH, Math.floor(pS * 0.45), 11)
-      : hsl(pH, Math.floor(pS * 0.4), 90),
+      ? hsl(pH, Math.floor(pS * 0.5), 9)
+      : hsl(pH, Math.floor(pS * 0.45), 92),
     backgroundTintSecondary: isDark
-      ? hsl(sH, Math.floor(sS * 0.4), 10)
-      : hsl(sH, Math.floor(sS * 0.35), 91),
+      ? hsl(sH, Math.floor(sS * 0.45), 8)
+      : hsl(sH, Math.floor(sS * 0.4), 93),
 
     // ── Surfaces ──
-    surface: isDark ? hsl(pH, surfSat, 14) : hsl(pH, surfSat, 97),
-    surfaceMuted: isDark ? hsl(pH, Math.floor(pS * 0.2), 18) : hsl(pH, Math.floor(pS * 0.18), 89),
+    surface: isDark ? hsl(pH, surfSat, 11) : hsl(pH, surfSat, 98),
+    surfaceMuted: isDark ? hsl(pH, Math.floor(pS * 0.25), 16) : hsl(pH, Math.floor(pS * 0.2), 87),
     surfaceAccented: isDark
-      ? hsl(pH, Math.floor(pS * 0.5), 16)
-      : hsl(pH, Math.floor(pS * 0.35), 94),
+      ? hsl(pH, Math.floor(pS * 0.55), 14)
+      : hsl(pH, Math.floor(pS * 0.4), 93),
 
     // ── Text: auto contrast ──
-    textPrimary: isDark ? hsl(pH, textSat, 92) : hsl(pH, textSat, 12),
-    textSecondary: isDark ? hsl(sH, Math.floor(sS * 0.15), 62) : hsl(sH, Math.floor(sS * 0.15), 40),
+    textPrimary: isDark ? hsl(pH, textSat, 94) : hsl(pH, textSat, 10),
+    textSecondary: isDark ? hsl(sH, Math.floor(sS * 0.25), 62) : hsl(sH, Math.floor(sS * 0.25), 38),
 
     // ── Borders ──
     border: isDark ? hsl(pH, borderSat, 24) : hsl(pH, borderSat, 80),

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useFriendStore } from "../../state/friendStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
-import { AppButton } from "../components/AppPrimitives";
+import { AppButton, SectionCard, StatBlock } from "../components/AppPrimitives";
 import { SettingsSyncPanel } from "../components/SettingsSyncPanel";
 import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
@@ -44,79 +44,61 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
           <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>Account</Text>
         </View>
 
-        <View
-          style={[
-            styles.panel,
-            { borderColor: palette.border, backgroundColor: palette.surfaceAccented },
-          ]}
-        >
-          <View style={styles.statsRow}>
-            {/* Last Completed Block */}
-            <View style={styles.statsCol}>
-              <Text style={[styles.sectionTitle, { color: palette.accentStrong }]}>
-                Last completed
-              </Text>
-              {receipt ? (
-                <>
-                  <View style={styles.infoRow}>
-                    <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>Score</Text>
-                    <Text style={[styles.infoValue, { color: palette.accentStrong }]}>
-                      {receipt.totalScore}
-                    </Text>
-                  </View>
-                  <View style={styles.infoRow}>
-                    <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>
-                      Difficulty
-                    </Text>
-                    <Text style={[styles.infoValue, { color: palette.textPrimary }]}>
-                      {receipt.difficulty}
-                    </Text>
-                  </View>
-                  <View style={styles.infoRow}>
-                    <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>Time</Text>
-                    <Text style={[styles.infoValue, { color: palette.textPrimary }]}>
-                      {formatDuration(receipt.elapsedSeconds)}
-                    </Text>
-                  </View>
-                </>
-              ) : (
-                <Text style={[styles.emptyText, { color: palette.textSecondary }]}>None yet.</Text>
-              )}
+        <SectionCard title="Last Completed Session" palette={palette}>
+          {receipt ? (
+            <View style={styles.dashboard}>
+              <StatBlock
+                label="Total Score"
+                value={receipt.totalScore}
+                palette={palette}
+                color={palette.accentStrong}
+                subValue={receipt.difficulty}
+              />
+              <View style={styles.infoGridRow}>
+                <View style={styles.infoItem}>
+                  <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>Time</Text>
+                  <Text style={[styles.infoValue, { color: palette.textPrimary }]}>
+                    {formatDuration(receipt.elapsedSeconds)}
+                  </Text>
+                </View>
+                <View style={styles.infoItem}>
+                  <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>Mistakes</Text>
+                  <Text style={[styles.infoValue, { color: palette.textPrimary }]}>
+                    {receipt.breakdown.mistakePenalty / 50}
+                  </Text>
+                </View>
+              </View>
             </View>
+          ) : (
+            <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
+              No session data yet. Complete a puzzle!
+            </Text>
+          )}
+        </SectionCard>
 
-            {/* Vertical Divider */}
-            <View style={[styles.verticalDivider, { backgroundColor: palette.accentSecondary }]} />
-
-            {/* Current Run Block */}
-            <View style={styles.statsCol}>
-              <Text style={[styles.sectionTitle, { color: palette.accentSecondary }]}>
-                Current Run
-              </Text>
-              <View style={styles.infoRow}>
-                <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>Elapsed</Text>
-                <Text style={[styles.infoValue, { color: palette.textPrimary }]}>
-                  {formatDuration(elapsedSeconds)}
-                </Text>
-              </View>
-              <View style={styles.infoRow}>
-                <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>Hints</Text>
-                <Text style={[styles.infoValue, { color: palette.textPrimary }]}>{hintsUsed}</Text>
-              </View>
-              <View style={styles.infoRow}>
-                <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>Mistakes</Text>
-                <Text style={[styles.infoValue, { color: palette.textPrimary }]}>{mistakes}</Text>
-              </View>
-              <View style={styles.infoRow}>
-                <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>Aids</Text>
-                <Text style={[styles.infoValue, { color: palette.textPrimary }]}>{aidsUsed}</Text>
-              </View>
-              <View style={styles.infoRow}>
-                <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>Resets</Text>
-                <Text style={[styles.infoValue, { color: palette.textPrimary }]}>{resetsUsed}</Text>
-              </View>
+        <SectionCard
+          title="Active Session"
+          subtitle="Real-time metrics for your current puzzle"
+          palette={palette}
+        >
+          <View style={styles.statGrid}>
+            <View style={styles.gridRow}>
+              <StatBlock
+                label="Elapsed"
+                value={formatDuration(elapsedSeconds)}
+                palette={palette}
+                color={palette.accentSecondaryStrong}
+              />
+              <StatBlock label="Hints" value={hintsUsed} palette={palette} />
+              <StatBlock label="Mistakes" value={mistakes} palette={palette} />
+            </View>
+            <View style={styles.gridRow}>
+              <StatBlock label="Aids" value={aidsUsed} palette={palette} />
+              <StatBlock label="Resets" value={resetsUsed} palette={palette} />
+              <View style={{ flex: 1 }} />
             </View>
           </View>
-        </View>
+        </SectionCard>
 
         <SettingsSyncPanel palette={palette} />
 
@@ -159,52 +141,34 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     paddingHorizontal: 22,
-    paddingTop: 24,
-    paddingBottom: 16,
-    gap: 16,
+    paddingTop: 16,
+    paddingBottom: 12,
+    gap: 12,
   },
   header: {
     gap: 6,
   },
   title: {
-    fontSize: 52,
+    fontSize: 36,
     fontWeight: "900",
     letterSpacing: 0.8,
-    lineHeight: 56,
+    lineHeight: 40,
   },
-  panel: {
-    borderWidth: 1,
-    borderRadius: 0,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    minHeight: 180,
+  dashboard: {
+    gap: 12,
   },
-  statsRow: {
+  infoGridRow: {
     flexDirection: "row",
+    gap: 16,
+    paddingHorizontal: 4,
+    marginTop: 4,
+  },
+  infoItem: {
     flex: 1,
-  },
-  statsCol: {
-    flex: 1,
-    gap: 8,
-    paddingVertical: 4,
-  },
-  verticalDivider: {
-    width: 1,
-    marginHorizontal: 14,
-  },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 1.2,
-  },
-  infoRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    gap: 2,
   },
   infoLabel: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: "800",
     textTransform: "uppercase",
     letterSpacing: 0.9,
@@ -212,13 +176,20 @@ const styles = StyleSheet.create({
   infoValue: {
     fontSize: 15,
     fontWeight: "800",
-    textTransform: "uppercase",
+  },
+  statGrid: {
+    gap: 8,
+  },
+  gridRow: {
+    flexDirection: "row",
+    gap: 8,
   },
   emptyText: {
-    fontSize: 12,
-    fontWeight: "700",
+    fontSize: 13,
+    fontWeight: "600",
     textTransform: "uppercase",
     letterSpacing: 0.5,
+    paddingVertical: 12,
   },
   backButton: {
     marginTop: "auto",

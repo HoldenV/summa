@@ -96,12 +96,51 @@ interface SectionCardProps {
 
 export function SectionCard({ title, subtitle, palette, children }: Readonly<SectionCardProps>) {
   return (
-    <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-      <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>{title}</Text>
-      {subtitle ? (
-        <Text style={[styles.cardSubtitle, { color: palette.textSecondary }]}>{subtitle}</Text>
-      ) : null}
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: palette.surface,
+          borderColor: palette.border,
+          borderLeftWidth: 3.5,
+          borderLeftColor: palette.accent,
+        },
+      ]}
+    >
+      <View style={styles.cardHeader}>
+        <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>{title}</Text>
+        {subtitle ? (
+          <Text style={[styles.cardSubtitle, { color: palette.textSecondary }]}>{subtitle}</Text>
+        ) : null}
+      </View>
       <View style={styles.cardBody}>{children}</View>
+    </View>
+  );
+}
+
+interface StatBlockProps {
+  label: string;
+  value: string | number;
+  palette: ThemePalette;
+  color?: string;
+  subValue?: string;
+}
+
+export function StatBlock({ label, value, palette, color, subValue }: Readonly<StatBlockProps>) {
+  return (
+    <View
+      style={[
+        styles.statBlock,
+        { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
+      ]}
+    >
+      <Text style={[styles.statLabel, { color: palette.textSecondary }]}>{label}</Text>
+      <View style={styles.statValueRow}>
+        <Text style={[styles.statValue, { color: color ?? palette.textPrimary }]}>{value}</Text>
+        {subValue ? (
+          <Text style={[styles.statSubValue, { color: palette.textSecondary }]}>{subValue}</Text>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -177,23 +216,29 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     minHeight: 48,
     paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     alignItems: "center",
     justifyContent: "center",
   },
   buttonLabel: {
-    fontSize: 15,
-    fontWeight: "700",
+    fontSize: 16,
+    fontWeight: "800",
     textAlign: "center",
-    lineHeight: 18,
+    lineHeight: 20,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
     includeFontPadding: false,
   },
   card: {
     width: "100%",
     borderRadius: 0,
     borderWidth: 1,
-    padding: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
     gap: 8,
+  },
+  cardHeader: {
+    gap: 2,
   },
   cardTitle: {
     fontSize: 17,
@@ -237,6 +282,35 @@ const styles = StyleSheet.create({
   },
   checkboxLabel: {
     fontSize: 14,
+    fontWeight: "700",
+  },
+  statBlock: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 0,
+    padding: 8,
+    gap: 2,
+    minHeight: 64,
+    justifyContent: "center",
+  },
+  statLabel: {
+    fontSize: 9,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 1.1,
+  },
+  statValueRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 4,
+  },
+  statValue: {
+    fontSize: 24,
+    fontWeight: "900",
+    letterSpacing: -0.5,
+  },
+  statSubValue: {
+    fontSize: 12,
     fontWeight: "700",
   },
 });
