@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { appSettingsDefaults, useAppSettingsStore } from "../../state/appSettingsStore";
 import { gameSettingsDefaults, useGameSettingsStore } from "../../state/gameSettingsStore";
 import { themeDefaults, type AccentName, useThemeStore } from "../../state/themeStore";
-import { AppButton, AppChip, SectionCard } from "../components/AppPrimitives";
+import { AppBackButton, AppButton, AppChip, SectionCard } from "../components/AppPrimitives";
 import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
@@ -47,7 +47,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
   // Developer mode tap tracking
   const darkTapTimestamps = useRef<number[]>([]);
   const [devHintRemaining, setDevHintRemaining] = useState<number | null>(null);
-  const devResetTimer = useRef<NodeJS.Timeout | null>(null);
+  const devResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearDevProgress = useCallback(() => {
     darkTapTimestamps.current = [];
@@ -110,7 +110,6 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
   };
 
   const handleResetPress = () => {
-    triggerTapHaptic();
     if (!showResetConfirmation) {
       setShowResetConfirmation(true);
       return;
@@ -126,9 +125,10 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
 
   const handleBack = () => {
     clearDevProgress();
-    triggerTapHaptic();
     onBack();
   };
+
+  const showDeveloperHint = typeof devHintRemaining === "number";
 
   return (
     <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
@@ -142,7 +142,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
           <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
             Tune your app profile{isDeveloper ? ", developer" : ""}
           </Text>
-          {devHintRemaining != null ? (
+          {showDeveloperHint ? (
             <Text style={[styles.devHint, { color: palette.textSecondary, marginTop: 8 }]}>
               {devHintRemaining} more {devHintRemaining === 1 ? "press" : "presses"} to become a
               developer
@@ -235,16 +235,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
           </View>
         ) : null}
 
-        <Pressable
-          onPress={handleBack}
-          style={[
-            styles.backButton,
-            { borderColor: palette.border, backgroundColor: palette.surface },
-          ]}
-        >
-          <Text style={[styles.backIcon, { color: palette.textPrimary }]}>{"<"}</Text>
-          <Text style={[styles.backLabel, { color: palette.textPrimary }]}>Back</Text>
-        </Pressable>
+        <AppBackButton onPress={handleBack} palette={palette} style={styles.backButton} />
       </View>
     </View>
   );
@@ -274,9 +265,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 0.7,
   },
-  themeRow: {
-    gap: 8,
-  },
   optionRow: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -292,24 +280,6 @@ const styles = StyleSheet.create({
   },
   backButton: {
     marginTop: "auto",
-    height: 56,
-    borderWidth: 1,
-    borderRadius: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-  },
-  backIcon: {
-    fontSize: 22,
-    fontWeight: "900",
-    lineHeight: 24,
-  },
-  backLabel: {
-    fontSize: 17,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 1.1,
   },
   checkboxRow: {
     flexDirection: "row",

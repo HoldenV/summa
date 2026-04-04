@@ -121,7 +121,7 @@ async function loadProfileFromFirestore(userId: string): Promise<UserProfile | n
 
 function defaultDisplayNameFromEmail(email: string): string {
   const localPart = email.trim().split("@")[0] ?? "";
-  const cleaned = localPart.replace(/[._-]+/g, " ").trim();
+  const cleaned = localPart.replaceAll(/[._-]+/g, " ").trim();
 
   if (!cleaned) {
     return "Email Solver";
@@ -156,14 +156,12 @@ export async function signInWithGoogle(): Promise<UserProfile> {
   const user = userCredential.user;
 
   let profile = await loadProfileFromFirestore(user.uid);
-  if (!profile) {
-    profile = {
-      id: user.uid,
-      isAnonymous: false,
-      displayName: user.displayName ?? "Google Solver",
-      provider: "google",
-    };
-  }
+  profile ??= {
+    id: user.uid,
+    isAnonymous: false,
+    displayName: user.displayName ?? "Google Solver",
+    provider: "google",
+  };
 
   await saveUserProfile(profile);
   await syncProfileToFirestore(profile);
@@ -173,14 +171,12 @@ export async function signInWithGoogle(): Promise<UserProfile> {
 async function buildEmailUserProfile(userId: string, email: string): Promise<UserProfile> {
   let profile = await loadProfileFromFirestore(userId);
 
-  if (!profile) {
-    profile = {
-      id: userId,
-      isAnonymous: false,
-      displayName: defaultDisplayNameFromEmail(email),
-      provider: "email",
-    };
-  }
+  profile ??= {
+    id: userId,
+    isAnonymous: false,
+    displayName: defaultDisplayNameFromEmail(email),
+    provider: "email",
+  };
 
   await saveUserProfile(profile);
   await syncProfileToFirestore(profile);
@@ -261,7 +257,7 @@ export async function signOutUser(): Promise<void> {
 
 export async function updateUserUsername(userId: string, username: string): Promise<void> {
   const profile = await loadUserProfile();
-  if (!profile || profile.id !== userId) return;
+  if (profile?.id !== userId) return;
 
   profile.username = username.trim().toLowerCase();
   await saveUserProfile(profile);

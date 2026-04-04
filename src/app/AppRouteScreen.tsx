@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -74,28 +74,47 @@ export function AppRouteScreen({
   // Ref-mirror of frontLayer so the effect doesn't depend on the state variable
   const frontLayerRef = useRef<"A" | "B">("A");
 
-  const getSlideDirection = useCallback((from: AppRouteName, to: AppRouteName): number => {
-    if (from === to) return 1;
-    if (to === "global-settings") return -1;
-    if (from === "home" && to === "login") return -1;
-    if (from === "game-settings" && to === "game") return -1;
-    if (from === "home" && to === "loading") return 1;
-    if (from === "loading" && to === "game") return 1;
-    if (from === "loading" && to === "home") return -1;
-    if (
-      to === "home" &&
-      (from === "game-receipt" ||
-        from === "game-settings" ||
-        from === "splash" ||
-        from === "login" ||
-        from === "account-setup")
-    ) {
+  const homeForwardRoutes = useMemo<AppRouteName[]>(
+    () => ["game-receipt", "game-settings", "splash", "login", "account-setup"],
+    [],
+  );
+
+  const directionalOverrides = useMemo<Partial<Record<`${AppRouteName}->${AppRouteName}`, number>>>(
+    () => ({
+      "home->login": -1,
+      "game-settings->game": -1,
+      "home->loading": 1,
+      "loading->game": 1,
+      "loading->home": -1,
+      "global-settings->home": 1,
+    }),
+    [],
+  );
+
+  const getSlideDirection = useCallback(
+    (from: AppRouteName, to: AppRouteName): number => {
+      if (from === to) {
+        return 1;
+      }
+
+      const overrideKey = `${from}->${to}` as const;
+      const overrideDirection = directionalOverrides[overrideKey];
+      if (overrideDirection != null) {
+        return overrideDirection;
+      }
+
+      if (to === "global-settings") {
+        return -1;
+      }
+
+      if (to === "home") {
+        return homeForwardRoutes.includes(from) ? 1 : -1;
+      }
+
       return 1;
-    }
-    if (from === "global-settings") return 1;
-    if (to === "home") return -1;
-    return 1;
-  }, []);
+    },
+    [directionalOverrides, homeForwardRoutes],
+  );
 
   useLayoutEffect(() => {
     if (route === currentRouteRef.current) return;
@@ -267,13 +286,13 @@ export function AppRouteScreen({
     }
   };
 
-  const layerStyle = {
+  const getLayerFrame = (targetRoute: AppRouteName) => ({
     position: "absolute" as const,
     left: 0,
     right: 0,
-    top: insets.top,
-    bottom: insets.bottom,
-  };
+    top: targetRoute === "splash" ? 0 : insets.top,
+    bottom: targetRoute === "splash" ? 0 : insets.bottom,
+  });
 
   // Front layer gets pointer events; back layer is touch-disabled.
   // Buttons on the front layer are always active, even during animations,
@@ -290,7 +309,7 @@ export function AppRouteScreen({
       <Animated.View
         pointerEvents={layerAIsFront ? "auto" : "none"}
         style={[
-          layerStyle,
+          getLayerFrame(layerARoute),
           {
             zIndex: layerAIsFront ? 2 : 1,
             transform: [{ translateX: layerATranslateX }],
@@ -302,7 +321,7 @@ export function AppRouteScreen({
       <Animated.View
         pointerEvents={layerAIsFront ? "none" : "auto"}
         style={[
-          layerStyle,
+          getLayerFrame(layerBRoute),
           {
             zIndex: layerAIsFront ? 1 : 2,
             transform: [{ translateX: layerBTranslateX }],

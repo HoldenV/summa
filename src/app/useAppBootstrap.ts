@@ -14,6 +14,9 @@ interface AppBootstrapState {
   setRoute: (route: AppRouteName) => void;
 }
 
+const MIN_SPLASH_DURATION_MS = 500;
+const DEV_SPLASH_DURATION_MS = 1000;
+
 export function useAppBootstrap(): AppBootstrapState {
   const [route, setRoute] = useState<AppRouteName>("splash");
   const [isBootstrapping, setIsBootstrapping] = useState(true);
@@ -57,7 +60,7 @@ export function useAppBootstrap(): AppBootstrapState {
         reportError(error, { stage: "app-bootstrap" });
       } finally {
         const isDeveloper = useAppSettingsStore.getState().isDeveloper;
-        const minSplashDurationMs = isDeveloper ? 1000 : 0;
+        const minSplashDurationMs = isDeveloper ? DEV_SPLASH_DURATION_MS : MIN_SPLASH_DURATION_MS;
         const elapsedMs = Date.now() - bootStartedAt;
         if (elapsedMs < minSplashDurationMs) {
           await new Promise((resolve) => setTimeout(resolve, minSplashDurationMs - elapsedMs));

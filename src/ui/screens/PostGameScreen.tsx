@@ -46,7 +46,84 @@ export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameRece
   }, [user, friendIds, puzzle.size, puzzle.difficulty, puzzle.dailyDate, refreshLeaderboards]);
 
   const activeBoard = tab === "friends" ? dailyFriends : dailyGlobal;
-  const currentUserHighlight = useMemo(() => withAlphaFromHsl(palette.accentSoft, 0.38), [palette]);
+  const currentUserHighlight = useMemo(
+    () => withAlphaFromHsl(palette.accentSoft, 0.38),
+    [palette.accentSoft],
+  );
+
+  let leaderboardContent;
+  if (user?.isAnonymous) {
+    leaderboardContent = (
+      <View style={{ paddingVertical: 12 }}>
+        <Text
+          style={{
+            color: palette.accentStrong,
+            fontSize: 13,
+            fontWeight: "800",
+            textTransform: "uppercase",
+          }}
+        >
+          GUEST MODE
+        </Text>
+        <Text
+          style={{
+            color: palette.textSecondary,
+            fontSize: 13,
+            fontWeight: "500",
+            marginTop: 4,
+          }}
+        >
+          Create an account to participate in the global and friend leaderboards.
+        </Text>
+      </View>
+    );
+  } else if (isRefreshing) {
+    leaderboardContent = (
+      <Text
+        style={{
+          color: palette.textSecondary,
+          fontSize: 13,
+          fontWeight: "500",
+          paddingVertical: 12,
+        }}
+      >
+        Loading leaderboard...
+      </Text>
+    );
+  } else if (activeBoard.length > 0) {
+    leaderboardContent = activeBoard.slice(0, 4).map((entry) => (
+      <View
+        key={entry.userId}
+        style={[
+          styles.infoRow,
+          entry.userId === user?.id && {
+            backgroundColor: currentUserHighlight,
+            marginHorizontal: -14,
+            paddingHorizontal: 14,
+            paddingVertical: 4,
+          },
+        ]}
+      >
+        <Text style={[styles.infoLabel, { color: palette.textPrimary }]}>
+          #{entry.rank} {entry.displayName}
+        </Text>
+        <Text style={[styles.infoValue, { color: palette.textSecondary }]}>{entry.score}</Text>
+      </View>
+    ));
+  } else {
+    leaderboardContent = (
+      <Text
+        style={{
+          color: palette.textSecondary,
+          fontSize: 13,
+          fontWeight: "500",
+          paddingVertical: 12,
+        }}
+      >
+        No scores yet. Be the first!
+      </Text>
+    );
+  }
 
   return (
     <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
@@ -122,74 +199,7 @@ export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameRece
             />
           </View>
 
-          {user?.isAnonymous ? (
-            <View style={{ paddingVertical: 12 }}>
-              <Text
-                style={{
-                  color: palette.accentStrong,
-                  fontSize: 13,
-                  fontWeight: "800",
-                  textTransform: "uppercase",
-                }}
-              >
-                GUEST MODE
-              </Text>
-              <Text
-                style={{
-                  color: palette.textSecondary,
-                  fontSize: 13,
-                  fontWeight: "500",
-                  marginTop: 4,
-                }}
-              >
-                Create an account to participate in the global and friend leaderboards.
-              </Text>
-            </View>
-          ) : isRefreshing ? (
-            <Text
-              style={{
-                color: palette.textSecondary,
-                fontSize: 13,
-                fontWeight: "500",
-                paddingVertical: 12,
-              }}
-            >
-              Loading leaderboard...
-            </Text>
-          ) : activeBoard.length > 0 ? (
-            activeBoard.slice(0, 4).map((entry) => (
-              <View
-                key={entry.userId}
-                style={[
-                  styles.infoRow,
-                  entry.userId === user?.id && {
-                    backgroundColor: currentUserHighlight,
-                    marginHorizontal: -14,
-                    paddingHorizontal: 14,
-                    paddingVertical: 4,
-                  },
-                ]}
-              >
-                <Text style={[styles.infoLabel, { color: palette.textPrimary }]}>
-                  #{entry.rank} {entry.displayName}
-                </Text>
-                <Text style={[styles.infoValue, { color: palette.textSecondary }]}>
-                  {entry.score}
-                </Text>
-              </View>
-            ))
-          ) : (
-            <Text
-              style={{
-                color: palette.textSecondary,
-                fontSize: 13,
-                fontWeight: "500",
-                paddingVertical: 12,
-              }}
-            >
-              No scores yet. Be the first!
-            </Text>
-          )}
+          {leaderboardContent}
         </SectionCard>
 
         <View style={[styles.buttonRow, styles.footerRow]}>
@@ -246,17 +256,6 @@ const styles = StyleSheet.create({
   infoValue: {
     fontSize: 14,
     fontWeight: "800",
-  },
-  totalRow: {
-    marginTop: 6,
-  },
-  totalLabel: {
-    fontSize: 16,
-    fontWeight: "800",
-  },
-  totalValue: {
-    fontSize: 21,
-    fontWeight: "900",
   },
   totalBlock: {
     marginTop: 12,

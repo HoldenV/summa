@@ -192,7 +192,7 @@ export function PuzzleBoard({
     y: number;
     row: number;
     col: number;
-    timeout?: NodeJS.Timeout;
+    timeout?: ReturnType<typeof setTimeout>;
   } | null>(null);
 
   const panResponder = useMemo(
@@ -238,23 +238,23 @@ export function PuzzleBoard({
           const { locationX, locationY } = evt.nativeEvent;
           const { x, y, timeout } = panStartRef.current;
 
-          if (!isDraggingRef.current) {
-            const dx = Math.abs(locationX - x);
-            const dy = Math.abs(locationY - y);
-            if (dx > 10 || dy > 10) {
-              if (timeout) clearTimeout(timeout);
-              panStartRef.current.timeout = undefined;
-            }
-          } else {
+          if (isDraggingRef.current) {
             const col = Math.floor(locationX / cellSize);
             const row = Math.floor(locationY / cellSize);
 
             if (row >= 0 && row < puzzle.size && col >= 0 && col < puzzle.size) {
               const lastSelection = lastSelectedCellRef.current;
-              if (!lastSelection || lastSelection.row !== row || lastSelection.col !== col) {
+              if (lastSelection?.row !== row || lastSelection?.col !== col) {
                 lastSelectedCellRef.current = { row, col };
                 onDragSelectCell(row, col);
               }
+            }
+          } else {
+            const dx = Math.abs(locationX - x);
+            const dy = Math.abs(locationY - y);
+            if (dx > 10 || dy > 10) {
+              if (timeout) clearTimeout(timeout);
+              panStartRef.current.timeout = undefined;
             }
           }
         },
@@ -675,7 +675,11 @@ const styles = StyleSheet.create({
     textAlignVertical: "center",
   },
   notesContainer: {
-    ...StyleSheet.absoluteFillObject,
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",

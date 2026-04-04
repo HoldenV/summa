@@ -16,8 +16,7 @@ import { findUserIdByUsername } from "../../data/firebase/friendRepository";
 import { useUserStore } from "../../state/userStore";
 import { useFriendStore } from "../../state/friendStore";
 import type { FriendRelationship } from "../../domain/friends/types";
-import { AppButton, SectionCard } from "../components/AppPrimitives";
-import { triggerTapHaptic } from "../feedback/haptics";
+import { AppBackButton, AppButton, SectionCard } from "../components/AppPrimitives";
 import { useThemePalette } from "../theme/themePalette";
 
 interface FriendsScreenProps {
@@ -87,7 +86,6 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
 
     const username = friendUsernameInput.trim().toLowerCase();
     if (isValidUsername(username)) {
-      triggerTapHaptic();
       const result = await addFriendByUsername(user.id, username);
 
       if (result.success) {
@@ -109,7 +107,9 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
           <View style={styles.mainLayout}>
             <View style={styles.fixedHeader}>
               <View style={styles.header}>
-                <Text style={[styles.title, { color: palette.accentStrong }]}>Friends</Text>
+                <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>
+                  Friends
+                </Text>
                 {user?.username ? (
                   <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
                     Your username:{" "}
@@ -162,21 +162,12 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
               keyboardShouldPersistTaps="handled"
             >
               {incoming.length > 0 && (
-                <View style={styles.section}>
-                  <Text style={[styles.sectionTitle, { color: palette.accentSecondaryStrong }]}>
-                    Incoming Requests
-                  </Text>
-                  <View
-                    style={[
-                      styles.panel,
-                      {
-                        borderColor: palette.border,
-                        backgroundColor: palette.surface,
-                        borderLeftWidth: 3,
-                        borderLeftColor: palette.accentSecondary,
-                      },
-                    ]}
-                  >
+                <SectionCard
+                  title="Incoming Requests"
+                  subtitle="People who want to connect"
+                  palette={palette}
+                >
+                  <View style={styles.requestList}>
                     {incoming.map((req: FriendRelationship) => (
                       <View
                         key={req.id}
@@ -222,25 +213,12 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
                       </View>
                     ))}
                   </View>
-                </View>
+                </SectionCard>
               )}
 
               {outgoing.length > 0 && (
-                <View style={styles.section}>
-                  <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
-                    Sent Requests
-                  </Text>
-                  <View
-                    style={[
-                      styles.panel,
-                      {
-                        borderColor: palette.border,
-                        backgroundColor: palette.surface,
-                        borderLeftWidth: 3,
-                        borderLeftColor: palette.accentSecondary,
-                      },
-                    ]}
-                  >
+                <SectionCard title="Sent Requests" subtitle="Awaiting response" palette={palette}>
+                  <View style={styles.requestList}>
                     {outgoing.map((req: FriendRelationship) => (
                       <View
                         key={req.id}
@@ -274,24 +252,11 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
                       </View>
                     ))}
                   </View>
-                </View>
+                </SectionCard>
               )}
 
-              <View style={styles.section}>
-                <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
-                  My Friends
-                </Text>
-                <View
-                  style={[
-                    styles.panel,
-                    {
-                      borderColor: palette.border,
-                      backgroundColor: palette.surface,
-                      borderLeftWidth: 3,
-                      borderLeftColor: palette.accent,
-                    },
-                  ]}
-                >
+              <SectionCard title="My Friends" subtitle="Accepted connections" palette={palette}>
+                <View style={styles.requestList}>
                   {accepted.length > 0 ? (
                     accepted.map((friend: FriendRelationship) => (
                       <View
@@ -329,7 +294,7 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
                       </View>
                     ))
                   ) : (
-                    <View style={{ paddingVertical: 32, alignItems: "center" }}>
+                    <View style={styles.emptyState}>
                       <Text
                         style={{
                           color: palette.textSecondary,
@@ -343,23 +308,11 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
                     </View>
                   )}
                 </View>
-              </View>
+              </SectionCard>
             </ScrollView>
 
             <View style={styles.footer}>
-              <Pressable
-                onPress={() => {
-                  triggerTapHaptic();
-                  onBack();
-                }}
-                style={[
-                  styles.backButton,
-                  { borderColor: palette.border, backgroundColor: palette.surface },
-                ]}
-              >
-                <Text style={[styles.backIcon, { color: palette.textPrimary }]}>{"<"}</Text>
-                <Text style={[styles.backLabel, { color: palette.textPrimary }]}>Back</Text>
-              </Pressable>
+              <AppBackButton onPress={onBack} palette={palette} style={styles.backButton} />
             </View>
           </View>
         </Pressable>
@@ -377,58 +330,37 @@ const styles = StyleSheet.create({
   },
   mainLayout: {
     flex: 1,
-    paddingHorizontal: 22,
-    paddingTop: 24,
-    paddingBottom: 16,
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 14,
   },
   scrollContent: {
     paddingBottom: 16,
-    gap: 16,
+    gap: 10,
   },
   scrollArea: {
     flex: 1,
   },
   fixedHeader: {
-    gap: 14,
-    marginBottom: 12,
+    gap: 10,
+    marginBottom: 10,
   },
   footer: {
-    paddingTop: 16,
+    paddingTop: 12,
   },
   header: {
     gap: 6,
   },
   title: {
-    fontSize: 68,
+    fontSize: 42,
     fontWeight: "900",
-    letterSpacing: -1,
-    lineHeight: 68,
+    letterSpacing: 0.8,
+    lineHeight: 46,
   },
   subtitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    letterSpacing: 0.5,
-    lineHeight: 20,
-    textTransform: "uppercase",
-  },
-  authPanel: {
-    borderWidth: 1,
-    borderRadius: 0,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 1.1,
-  },
-  accountMeta: {
-    fontSize: 12,
+    fontSize: 15,
     fontWeight: "700",
     letterSpacing: 0.7,
-    textTransform: "uppercase",
   },
   providerRow: {
     flexDirection: "row",
@@ -444,57 +376,45 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: 1.1,
   },
-  syncHint: {
-    fontSize: 11,
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 0.7,
-  },
-  panel: {
-    borderWidth: 1,
-    borderRadius: 0,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
+  requestList: {
     gap: 0,
   },
   friendRow: {
-    minHeight: 64,
+    minHeight: 56,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     borderBottomWidth: 1,
+    paddingVertical: 4,
   },
   friendTextBlock: {
-    gap: 4,
+    gap: 2,
   },
   friendName: {
-    fontSize: 22,
-    fontWeight: "900",
+    fontSize: 17,
+    fontWeight: "800",
     letterSpacing: -0.2,
   },
   friendMeta: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: "800",
     textTransform: "uppercase",
-    letterSpacing: 1.1,
+    letterSpacing: 0.9,
   },
   dot: {
     width: 12,
     height: 12,
     borderRadius: 6,
   },
-  section: {
-    gap: 10,
-  },
   actionRowInline: {
     flexDirection: "row",
-    gap: 8,
+    gap: 6,
   },
   miniButton: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 0,
-    minWidth: 70,
+    minWidth: 64,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -503,24 +423,11 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     textTransform: "uppercase",
   },
+  emptyState: {
+    paddingVertical: 24,
+    alignItems: "center",
+  },
   backButton: {
     height: 56,
-    borderWidth: 1,
-    borderRadius: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-  },
-  backIcon: {
-    fontSize: 22,
-    fontWeight: "900",
-    lineHeight: 24,
-  },
-  backLabel: {
-    fontSize: 17,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 1.1,
   },
 });

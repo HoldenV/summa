@@ -5,11 +5,22 @@ import {
   loadUserSettingsFromCloud,
   pushUserSettingsToCloud,
 } from "../data/repositories/userSettingsRepository";
-import { themeDefaults, useThemeStore } from "./themeStore";
+import { themeDefaults, type AccentName, useThemeStore } from "./themeStore";
+
+const validAccents = new Set<AccentName>(["obsidian", "dune", "forest", "violet"]);
+
+function sanitizeAccent(accent: unknown): AccentName {
+  if (typeof accent === "string" && validAccents.has(accent as AccentName)) {
+    return accent as AccentName;
+  }
+
+  return "obsidian";
+}
 
 export const appSettingsDefaults = {
   hapticsEnabled: true,
   animationsDisabled: false,
+  isDeveloper: false,
 };
 
 interface AppSettingsStoreState {
@@ -31,6 +42,7 @@ interface AppSettingsStoreState {
 async function persistSnapshot(
   hapticsEnabled: boolean,
   animationsDisabled: boolean,
+  isDeveloper: boolean,
   lastSettingsSyncedAt: number | null,
 ): Promise<void> {
   const theme = useThemeStore.getState();
@@ -38,6 +50,7 @@ async function persistSnapshot(
     accent: theme.accent,
     hapticsEnabled,
     animationsDisabled,
+    isDeveloper,
     lastSettingsSyncedAt,
   });
 }
@@ -45,15 +58,16 @@ async function persistSnapshot(
 async function applySnapshot(
   hapticsEnabled: boolean,
   animationsDisabled: boolean,
+  isDeveloper: boolean,
   lastSettingsSyncedAt: number | null,
 ): Promise<void> {
-  await persistSnapshot(hapticsEnabled, animationsDisabled, lastSettingsSyncedAt);
+  await persistSnapshot(hapticsEnabled, animationsDisabled, isDeveloper, lastSettingsSyncedAt);
 }
 
 export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => ({
   hapticsEnabled: appSettingsDefaults.hapticsEnabled,
   animationsDisabled: appSettingsDefaults.animationsDisabled,
-  isDeveloper: false,
+  isDeveloper: appSettingsDefaults.isDeveloper,
   lastSettingsSyncedAt: null,
   isSyncingSettings: false,
 
@@ -63,20 +77,18 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
       await persistSnapshot(
         appSettingsDefaults.hapticsEnabled,
         appSettingsDefaults.animationsDisabled,
+        appSettingsDefaults.isDeveloper,
         null,
       );
       return;
     }
 
-    useThemeStore.setState({
-      accent: !["obsidian", "dune", "forest", "violet"].includes(saved.accent as string)
-        ? "obsidian"
-        : saved.accent,
-    });
+    useThemeStore.setState({ accent: sanitizeAccent(saved.accent) });
 
     set({
       hapticsEnabled: saved.hapticsEnabled,
       animationsDisabled: saved.animationsDisabled ?? appSettingsDefaults.animationsDisabled,
+      isDeveloper: saved.isDeveloper ?? appSettingsDefaults.isDeveloper,
       lastSettingsSyncedAt: saved.lastSettingsSyncedAt,
     });
   },
@@ -87,22 +99,20 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
       return;
     }
 
-    useThemeStore.setState({
-      accent: !["obsidian", "dune", "forest", "violet"].includes(cloudSettings.accent as string)
-        ? "obsidian"
-        : cloudSettings.accent,
-    });
+    useThemeStore.setState({ accent: sanitizeAccent(cloudSettings.accent) });
 
     set({
       hapticsEnabled: cloudSettings.hapticsEnabled,
       animationsDisabled:
         cloudSettings.animationsDisabled ?? appSettingsDefaults.animationsDisabled,
+      isDeveloper: cloudSettings.isDeveloper ?? appSettingsDefaults.isDeveloper,
       lastSettingsSyncedAt: cloudSettings.lastSettingsSyncedAt,
     });
 
     await applySnapshot(
       cloudSettings.hapticsEnabled,
       cloudSettings.animationsDisabled ?? appSettingsDefaults.animationsDisabled,
+      cloudSettings.isDeveloper ?? appSettingsDefaults.isDeveloper,
       cloudSettings.lastSettingsSyncedAt,
     );
   },
@@ -110,17 +120,34 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
   setHapticsEnabled: async (value) => {
     set({ hapticsEnabled: value });
     const state = get();
-    await persistSnapshot(value, state.animationsDisabled, state.lastSettingsSyncedAt);
+    await persistSnapshot(
+      value,
+      state.animationsDisabled,
+      state.isDeveloper,
+      state.lastSettingsSyncedAt,
+    );
   },
 
   setAnimationsDisabled: async (value) => {
     set({ animationsDisabled: value });
     const state = get();
-    await persistSnapshot(state.hapticsEnabled, value, state.lastSettingsSyncedAt);
+    await persistSnapshot(
+      state.hapticsEnabled,
+      value,
+      state.isDeveloper,
+      state.lastSettingsSyncedAt,
+    );
   },
 
   setDeveloper: (value) => {
     set({ isDeveloper: value });
+    const state = get();
+    void persistSnapshot(
+      state.hapticsEnabled,
+      state.animationsDisabled,
+      value,
+      state.lastSettingsSyncedAt,
+    );
   },
 
   persistCurrentSettings: async () => {
@@ -128,6 +155,7 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
     await persistSnapshot(
       state.hapticsEnabled,
       state.animationsDisabled,
+      state.isDeveloper,
       state.lastSettingsSyncedAt,
     );
   },
@@ -142,6 +170,7 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
         accent: theme.accent,
         hapticsEnabled: state.hapticsEnabled,
         animationsDisabled: state.animationsDisabled,
+        isDeveloper: state.isDeveloper,
       });
 
       if (syncedAt == null) {
@@ -150,7 +179,12 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
       }
 
       set({ lastSettingsSyncedAt: syncedAt, isSyncingSettings: false });
-      await persistSnapshot(state.hapticsEnabled, state.animationsDisabled, syncedAt);
+      await persistSnapshot(
+        state.hapticsEnabled,
+        state.animationsDisabled,
+        state.isDeveloper,
+        syncedAt,
+      );
     } catch {
       set({ isSyncingSettings: false });
     }
@@ -161,7 +195,7 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
     set({
       hapticsEnabled: appSettingsDefaults.hapticsEnabled,
       animationsDisabled: appSettingsDefaults.animationsDisabled,
-      isDeveloper: false,
+      isDeveloper: appSettingsDefaults.isDeveloper,
       lastSettingsSyncedAt: null,
       isSyncingSettings: false,
     });
@@ -169,6 +203,7 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
       accent: themeDefaults.accent,
       hapticsEnabled: appSettingsDefaults.hapticsEnabled,
       animationsDisabled: appSettingsDefaults.animationsDisabled,
+      isDeveloper: appSettingsDefaults.isDeveloper,
       lastSettingsSyncedAt: null,
     });
   },

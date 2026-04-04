@@ -22,11 +22,12 @@ try {
   console.error("FIREBASE CONFIG ERROR:", e);
 }
 
-export const firebaseApp = hasConfig
-  ? getApps().length > 0
-    ? getApp()
-    : initializeApp(firebaseConfig)
-  : null;
+let firebaseAppInstance: FirebaseApp | null = null;
+if (hasConfig) {
+  firebaseAppInstance = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+}
+
+export const firebaseApp = firebaseAppInstance;
 
 type FirebaseAuthModule = {
   getAuth: (app?: FirebaseApp) => Auth;

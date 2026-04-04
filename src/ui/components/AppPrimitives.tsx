@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
-import type { TextStyle, ViewStyle } from "react-native";
+import type { StyleProp, TextStyle, ViewStyle } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { triggerTapHaptic } from "../feedback/haptics";
@@ -13,11 +13,74 @@ interface ButtonProps {
   kind?: "primary" | "secondary" | "ghost" | "danger";
   disabled?: boolean;
   isLoading?: boolean;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
   iconName?: string;
   iconLibrary?: "Ionicons" | "MaterialCommunityIcons";
   iconColor?: string;
-  labelStyle?: TextStyle;
+  labelStyle?: StyleProp<TextStyle>;
+}
+
+interface BackButtonProps {
+  onPress: () => void;
+  palette: ThemePalette;
+  label?: string;
+  style?: StyleProp<ViewStyle>;
+}
+
+type AppButtonKind = NonNullable<ButtonProps["kind"]>;
+
+interface ButtonAppearance {
+  backgroundColor: string;
+  borderColor: string;
+  foregroundColor: string;
+}
+
+function getButtonAppearance(kind: AppButtonKind, palette: ThemePalette): ButtonAppearance {
+  switch (kind) {
+    case "primary":
+      return {
+        backgroundColor: palette.accent,
+        borderColor: palette.accent,
+        foregroundColor: palette.textOnAccent,
+      };
+    case "danger":
+      return {
+        backgroundColor: palette.danger,
+        borderColor: palette.danger,
+        foregroundColor: palette.textOnDanger,
+      };
+    case "ghost":
+      return {
+        backgroundColor: "transparent",
+        borderColor: palette.border,
+        foregroundColor: palette.textPrimary,
+      };
+    case "secondary":
+    default:
+      return {
+        backgroundColor: palette.surfaceMuted,
+        borderColor: palette.border,
+        foregroundColor: palette.textPrimary,
+      };
+  }
+}
+
+function renderButtonIcon(
+  iconLibrary: "Ionicons" | "MaterialCommunityIcons",
+  iconName: string,
+  iconColor: string,
+): ReactNode {
+  if (iconLibrary === "MaterialCommunityIcons") {
+    return (
+      <MaterialCommunityIcons
+        name={iconName as keyof typeof MaterialCommunityIcons.glyphMap}
+        size={16}
+        color={iconColor}
+      />
+    );
+  }
+
+  return <Ionicons name={iconName as keyof typeof Ionicons.glyphMap} size={16} color={iconColor} />;
 }
 
 export function AppButton({
@@ -33,25 +96,10 @@ export function AppButton({
   iconColor,
   labelStyle,
 }: Readonly<ButtonProps>) {
-  const isPrimary = kind === "primary";
-  const isGhost = kind === "ghost";
-  const isDanger = kind === "danger";
-
-  let backgroundColor = palette.surfaceMuted;
-  if (isPrimary) {
-    backgroundColor = palette.accent;
-  } else if (isDanger) {
-    backgroundColor = palette.danger;
-  } else if (isGhost) {
-    backgroundColor = "transparent";
-  }
-
-  let borderColor = palette.border;
-  if (isPrimary) {
-    borderColor = palette.accent;
-  } else if (isDanger) {
-    borderColor = palette.danger;
-  }
+  const appearance = getButtonAppearance(kind, palette);
+  const resolvedIconColor = iconColor ?? appearance.foregroundColor;
+  const buttonOpacity = disabled || isLoading ? 0.65 : 1;
+  const iconElement = iconName ? renderButtonIcon(iconLibrary, iconName, resolvedIconColor) : null;
 
   return (
     <Pressable
@@ -63,67 +111,47 @@ export function AppButton({
       style={[
         styles.button,
         {
-          borderColor,
-          backgroundColor,
-          opacity: disabled || isLoading ? 0.65 : 1,
+          borderColor: appearance.borderColor,
+          backgroundColor: appearance.backgroundColor,
+          opacity: buttonOpacity,
         },
         style,
       ]}
     >
       {isLoading ? (
-        <ActivityIndicator
-          color={
-            isPrimary ? palette.textOnAccent : isDanger ? palette.textOnDanger : palette.textPrimary
-          }
-        />
+        <ActivityIndicator color={appearance.foregroundColor} />
       ) : (
         <View style={styles.buttonContent}>
-          <Text
-            style={[
-              styles.buttonLabel,
-              {
-                color: isPrimary
-                  ? palette.textOnAccent
-                  : isDanger
-                    ? palette.textOnDanger
-                    : palette.textPrimary,
-              },
-              labelStyle,
-            ]}
-          >
+          <Text style={[styles.buttonLabel, { color: appearance.foregroundColor }, labelStyle]}>
             {label}
           </Text>
-          {iconName ? (
-            iconLibrary === "Ionicons" ? (
-              <Ionicons
-                name={iconName as keyof typeof Ionicons.glyphMap}
-                size={16}
-                color={
-                  iconColor ??
-                  (isPrimary
-                    ? palette.textOnAccent
-                    : isDanger
-                      ? palette.textOnDanger
-                      : palette.textPrimary)
-                }
-              />
-            ) : (
-              <MaterialCommunityIcons
-                name={iconName as keyof typeof MaterialCommunityIcons.glyphMap}
-                size={16}
-                color={
-                  iconColor ??
-                  (isPrimary
-                    ? palette.textOnAccent
-                    : isDanger
-                      ? palette.textOnDanger
-                      : palette.textPrimary)
-                }
-              />
-            )
-          ) : null}
+          {iconElement}
         </View>
       )}
+    </Pressable>
+  );
+}
+
+export function AppBackButton({
+  onPress,
+  palette,
+  label = "Back",
+  style,
+}: Readonly<BackButtonProps>) {
+  return (
+    <Pressable
+      onPress={() => {
+        triggerTapHaptic();
+        onPress();
+      }}
+      style={[
+        styles.backButton,
+        { borderColor: palette.accentSecondary, backgroundColor: palette.surface },
+        style,
+      ]}
+    >
+      <Text style={[styles.backIcon, { color: palette.textPrimary }]}>{"<"}</Text>
+      <Text style={[styles.backLabel, { color: palette.textPrimary }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -274,6 +302,26 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 0.5,
     includeFontPadding: false,
+  },
+  backButton: {
+    height: 56,
+    borderWidth: 1,
+    borderRadius: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  backIcon: {
+    fontSize: 22,
+    fontWeight: "900",
+    lineHeight: 24,
+  },
+  backLabel: {
+    fontSize: 17,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 1.1,
   },
   card: {
     width: "100%",

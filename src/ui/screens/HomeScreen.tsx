@@ -6,6 +6,7 @@ import type { PuzzleDifficulty } from "../../domain/puzzle/types";
 import { useAppSettingsStore } from "../../state/appSettingsStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
+import { AppBackButton } from "../components/AppPrimitives";
 import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
@@ -117,7 +118,7 @@ export function HomeScreen({
     };
   }, []);
 
-  const hintTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const hintTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
@@ -583,16 +584,11 @@ export function HomeScreen({
             },
           ]}
         >
-          <Pressable
-            onPress={onPressWithHaptic(onPlayBack)}
-            style={[
-              styles.backButton,
-              { borderColor: palette.accentSecondary, backgroundColor: palette.surface },
-            ]}
-          >
-            <Text style={[styles.backIcon, { color: palette.textPrimary }]}>{"<"}</Text>
-            <Text style={[styles.backLabel, { color: palette.textPrimary }]}>Back</Text>
-          </Pressable>
+          <AppBackButton
+            onPress={onPlayBack}
+            palette={palette}
+            style={[styles.backButton, { borderColor: palette.accentSecondary }]}
+          />
         </Animated.View>
         <Animated.View
           pointerEvents={isPlayFlow ? "none" : "auto"}
@@ -622,13 +618,7 @@ export function HomeScreen({
                     { backgroundColor: palette.accent },
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.cornerWidgetText,
-                      styles.createWidgetText,
-                      { color: palette.textOnAccent },
-                    ]}
-                  >
+                  <Text style={[styles.cornerWidgetText, { color: palette.textOnAccent }]}>
                     Create Account
                   </Text>
                 </Pressable>
@@ -766,26 +756,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 2,
   },
-  createWidgetText: {},
   backButton: {
     marginTop: "auto",
-    height: 56,
-    borderWidth: 1,
-    borderRadius: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-  },
-  backIcon: {
-    fontSize: 22,
-    fontWeight: "900",
-    lineHeight: 24,
-  },
-  backLabel: {
-    fontSize: 17,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 1.1,
   },
 });

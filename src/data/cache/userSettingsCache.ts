@@ -9,6 +9,7 @@ export interface PersistedUserSettings {
   accent: PersistedAccentName;
   hapticsEnabled: boolean;
   animationsDisabled: boolean;
+  isDeveloper?: boolean;
   lastSettingsSyncedAt: number | null;
 }
 

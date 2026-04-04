@@ -7,7 +7,8 @@ import { reportError } from "../observability/errorReporter";
 export interface CloudUserSettings {
   accent: "obsidian" | "dune" | "forest" | "violet";
   hapticsEnabled: boolean;
-  animationsDisabled: boolean;
+  animationsDisabled?: boolean;
+  isDeveloper?: boolean;
   lastSettingsSyncedAt: number;
 }
 
@@ -17,7 +18,19 @@ function isCloudSettings(value: unknown): value is Omit<CloudUserSettings, "last
   }
 
   const settings = value as Record<string, unknown>;
-  return typeof settings.accent === "string" && typeof settings.hapticsEnabled === "boolean";
+  if (typeof settings.accent !== "string" || typeof settings.hapticsEnabled !== "boolean") {
+    return false;
+  }
+
+  if (settings.animationsDisabled != null && typeof settings.animationsDisabled !== "boolean") {
+    return false;
+  }
+
+  if (settings.isDeveloper != null && typeof settings.isDeveloper !== "boolean") {
+    return false;
+  }
+
+  return true;
 }
 
 export async function pushUserSettingsToCloud(

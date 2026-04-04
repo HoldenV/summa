@@ -1,4 +1,3 @@
-import React from "react";
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { type HintExplanation, type PuzzleCellPosition } from "../../domain/puzzle/types";
@@ -12,28 +11,34 @@ interface HintExplanationViewProps {
   onFlashCells: (cells: PuzzleCellPosition[]) => void;
 }
 
+const cellCoordinatePattern = /\((\d+),\s*(\d+)\)/;
+
 export function HintExplanationView({
   explanation,
   palette,
   onDismiss,
   onFlashCells,
-}: HintExplanationViewProps) {
+}: Readonly<HintExplanationViewProps>) {
   /**
    * Parses the description text to find (R, C) patterns and make them clickable.
    */
   const renderDescription = () => {
     const parts = explanation.description.split(/(\(\d+,\s*\d+\))/g);
+    let runningOffset = 0;
 
     return (
       <Text style={[styles.description, { color: palette.textPrimary }]}>
-        {parts.map((part, index) => {
-          const match = part.match(/\((\d+),\s*(\d+)\)/);
+        {parts.map((part) => {
+          const partKey = `${runningOffset}:${part}`;
+          runningOffset += part.length;
+
+          const match = cellCoordinatePattern.exec(part);
           if (match) {
-            const row = parseInt(match[1], 10) - 1;
-            const col = parseInt(match[2], 10) - 1;
+            const row = Number.parseInt(match[1], 10) - 1;
+            const col = Number.parseInt(match[2], 10) - 1;
             return (
               <Text
-                key={index}
+                key={partKey}
                 onPress={() => onFlashCells([{ row, col }])}
                 style={[styles.link, { color: palette.accentStrong }]}
               >
@@ -41,7 +46,7 @@ export function HintExplanationView({
               </Text>
             );
           }
-          return <Text key={index}>{part}</Text>;
+          return <Text key={partKey}>{part}</Text>;
         })}
       </Text>
     );
@@ -49,11 +54,11 @@ export function HintExplanationView({
 
   return (
     <View style={[styles.container, { backgroundColor: palette.surface }]}>
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: palette.border }]}>
         <View style={styles.titleRow}>
           <Ionicons name="bulb" size={18} color={palette.accent} />
           <Text style={[styles.technique, { color: palette.accentStrong }]}>
-            {explanation.technique.replace(/([A-Z])/g, " $1").trim()}
+            {explanation.technique.replaceAll(/([A-Z])/g, " $1").trim()}
           </Text>
         </View>
       </View>
@@ -82,7 +87,6 @@ const styles = StyleSheet.create({
   header: {
     paddingBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(0,0,0,0.05)",
   },
   titleRow: {
     flexDirection: "row",
@@ -106,17 +110,6 @@ const styles = StyleSheet.create({
   link: {
     fontWeight: "900",
     textDecorationLine: "underline",
-  },
-  showAllRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 12,
-    gap: 6,
-  },
-  showAllText: {
-    fontSize: 12,
-    fontWeight: "700",
-    textTransform: "uppercase",
   },
   footer: {
     paddingTop: 12,

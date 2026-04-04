@@ -1,9 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { useGameSettingsStore } from "../../state/gameSettingsStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
-import { AppButton, AppCheckbox, SectionCard } from "../components/AppPrimitives";
-import { triggerTapHaptic } from "../feedback/haptics";
+import { AppBackButton, AppButton, AppCheckbox, SectionCard } from "../components/AppPrimitives";
 import { useThemePalette } from "../theme/themePalette";
 
 interface GameSettingsScreenProps {
@@ -99,19 +98,7 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
           <AppButton label="Leave Game" onPress={onLeaveGame} palette={palette} kind="danger" />
         </View>
 
-        <Pressable
-          onPress={() => {
-            triggerTapHaptic();
-            onBack();
-          }}
-          style={[
-            styles.backButton,
-            { borderColor: palette.border, backgroundColor: palette.surface },
-          ]}
-        >
-          <Text style={[styles.backIcon, { color: palette.textPrimary }]}>{"<"}</Text>
-          <Text style={[styles.backLabel, { color: palette.textPrimary }]}>Back</Text>
-        </Pressable>
+        <AppBackButton onPress={onBack} palette={palette} />
       </View>
     </View>
   );
@@ -151,25 +138,5 @@ const styles = StyleSheet.create({
   leaveButtonRow: {
     marginTop: "auto",
     minHeight: 56,
-  },
-  backButton: {
-    height: 56,
-    borderWidth: 1,
-    borderRadius: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-  },
-  backIcon: {
-    fontSize: 22,
-    fontWeight: "900",
-    lineHeight: 24,
-  },
-  backLabel: {
-    fontSize: 17,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 1.1,
   },
 });

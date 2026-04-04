@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { useFriendStore } from "../../state/friendStore";
 import { useLeaderboardStore } from "../../state/leaderboardStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
-import { AppChip, SectionCard } from "../components/AppPrimitives";
-import { triggerTapHaptic } from "../feedback/haptics";
+import { AppBackButton, AppChip, SectionCard } from "../components/AppPrimitives";
 import { useThemePalette, withAlphaFromHsl } from "../theme/themePalette";
 
 type BoardTab = "friends" | "global";
@@ -33,7 +32,10 @@ export function LeaderboardScreen({ onBack }: Readonly<LeaderboardScreenProps>) 
     () => relationships.map((relationship) => relationship.id),
     [relationships],
   );
-  const currentUserHighlight = useMemo(() => withAlphaFromHsl(palette.accentSoft, 0.38), [palette]);
+  const currentUserHighlight = useMemo(
+    () => withAlphaFromHsl(palette.accentSoft, 0.38),
+    [palette.accentSoft],
+  );
 
   useEffect(() => {
     if (user && !user.isAnonymous) {
@@ -117,19 +119,7 @@ export function LeaderboardScreen({ onBack }: Readonly<LeaderboardScreenProps>) 
           {boardContent}
         </SectionCard>
 
-        <Pressable
-          onPress={() => {
-            triggerTapHaptic();
-            onBack();
-          }}
-          style={[
-            styles.backButton,
-            { borderColor: palette.border, backgroundColor: palette.surface },
-          ]}
-        >
-          <Text style={[styles.backIcon, { color: palette.textPrimary }]}>{"<"}</Text>
-          <Text style={[styles.backLabel, { color: palette.textPrimary }]}>Back</Text>
-        </Pressable>
+        <AppBackButton onPress={onBack} palette={palette} style={styles.backButton} />
       </View>
     </View>
   );
@@ -186,23 +176,5 @@ const styles = StyleSheet.create({
   },
   backButton: {
     marginTop: "auto",
-    height: 56,
-    borderWidth: 1,
-    borderRadius: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-  },
-  backIcon: {
-    fontSize: 22,
-    fontWeight: "900",
-    lineHeight: 24,
-  },
-  backLabel: {
-    fontSize: 17,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 1.1,
   },
 });

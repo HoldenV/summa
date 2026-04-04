@@ -1,11 +1,10 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { useFriendStore } from "../../state/friendStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
-import { AppButton, SectionCard, StatBlock } from "../components/AppPrimitives";
+import { AppBackButton, AppButton, SectionCard, StatBlock } from "../components/AppPrimitives";
 import { SettingsSyncPanel } from "../components/SettingsSyncPanel";
-import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
 interface AccountScreenProps {
@@ -107,7 +106,6 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
             kind="danger"
             label="Sign Out"
             onPress={async () => {
-              triggerTapHaptic();
               await signOut();
               clearFriends();
               onSignOut();
@@ -115,19 +113,7 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
             palette={palette}
           />
 
-          <Pressable
-            onPress={() => {
-              triggerTapHaptic();
-              onBack();
-            }}
-            style={[
-              styles.backButton,
-              { borderColor: palette.border, backgroundColor: palette.surface },
-            ]}
-          >
-            <Text style={[styles.backIcon, { color: palette.textPrimary }]}>{"<"}</Text>
-            <Text style={[styles.backLabel, { color: palette.textPrimary }]}>Back</Text>
-          </Pressable>
+          <AppBackButton onPress={onBack} palette={palette} style={styles.backButton} />
         </View>
       </View>
     </View>
@@ -193,23 +179,5 @@ const styles = StyleSheet.create({
   },
   backButton: {
     marginTop: "auto",
-    height: 56,
-    borderWidth: 1,
-    borderRadius: 0,
-    flexDirection: "row",
-    gap: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  backIcon: {
-    fontSize: 22,
-    fontWeight: "900",
-    lineHeight: 24,
-  },
-  backLabel: {
-    fontSize: 17,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 1.1,
   },
 });

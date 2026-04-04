@@ -14,7 +14,6 @@ import {
 import { isUsernameAvailable } from "../../data/firebase/authRepository";
 import { useUserStore } from "../../state/userStore";
 import { AppButton } from "../components/AppPrimitives";
-import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
 interface AccountSetupScreenProps {
@@ -83,7 +82,6 @@ export function AccountSetupScreen({ onComplete }: Readonly<AccountSetupScreenPr
   const handleSubmit = async () => {
     if (!user || !isValidUsername(usernameInput) || !isAvailable) return;
 
-    triggerTapHaptic();
     setIsSubmitting(true);
     setError(null);
 

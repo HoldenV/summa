@@ -14,8 +14,7 @@ import { isGoogleSignInConfigured } from "../../data/firebase/authRepository";
 import { useFriendStore } from "../../state/friendStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
-import { AppButton } from "../components/AppPrimitives";
-import { triggerTapHaptic } from "../feedback/haptics";
+import { AppBackButton, AppButton } from "../components/AppPrimitives";
 import { useThemePalette } from "../theme/themePalette";
 
 interface LoginScreenProps {
@@ -54,6 +53,7 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
 
   const isSigningIn = pendingAction !== null;
   const googleConfigured = isGoogleSignInConfigured();
+  const googleButtonLabel = googleConfigured ? "Continue with Google" : "Google Setup Needed";
 
   const completeLogin = async (
     runner: () => Promise<Awaited<ReturnType<typeof signIn>>>,
@@ -149,7 +149,7 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
                 <View style={styles.buttonStack}>
                   <View style={styles.buttonRow}>
                     <AppButton
-                      label={!googleConfigured ? "Google Setup Needed" : "Continue with Google"}
+                      label={googleButtonLabel}
                       onPress={() => handleProviderSignIn("google")}
                       palette={palette}
                       kind="primary"
@@ -266,19 +266,7 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
             </View>
 
             {loginView === "email" ? (
-              <Pressable
-                onPress={() => {
-                  triggerTapHaptic();
-                  showOptions();
-                }}
-                style={[
-                  styles.backButton,
-                  { borderColor: palette.border, backgroundColor: palette.surface },
-                ]}
-              >
-                <Text style={[styles.backIcon, { color: palette.textPrimary }]}>{"<"}</Text>
-                <Text style={[styles.backLabel, { color: palette.textPrimary }]}>Back</Text>
-              </Pressable>
+              <AppBackButton onPress={showOptions} palette={palette} style={styles.backButton} />
             ) : null}
           </View>
         </Pressable>
@@ -359,23 +347,5 @@ const styles = StyleSheet.create({
   },
   backButton: {
     marginTop: "auto",
-    height: 56,
-    borderWidth: 1,
-    borderRadius: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-  },
-  backIcon: {
-    fontSize: 22,
-    fontWeight: "900",
-    lineHeight: 24,
-  },
-  backLabel: {
-    fontSize: 17,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 1.1,
   },
 });
