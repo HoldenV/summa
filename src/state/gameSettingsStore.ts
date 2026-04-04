@@ -8,9 +8,11 @@ interface GameSettingsStoreState {
   autoNoteBehavior: boolean;
   disableHighlighting: boolean;
   zenMode: boolean;
+  isLeftHandedMode: boolean;
   setAutoNoteBehavior: (value: boolean) => void;
   setDisableHighlighting: (value: boolean) => void;
   setZenMode: (value: boolean) => void;
+  setIsLeftHandedMode: (value: boolean) => void;
   resetToDefaults: () => void;
   hydrate: () => Promise<void>;
 }
@@ -19,12 +21,14 @@ interface PersistedGameSettings {
   autoNoteBehavior: boolean;
   disableHighlighting: boolean;
   zenMode: boolean;
+  isLeftHandedMode: boolean;
 }
 
 export const gameSettingsDefaults: PersistedGameSettings = {
   autoNoteBehavior: false,
   disableHighlighting: true,
   zenMode: true,
+  isLeftHandedMode: false,
 };
 
 async function persistGameSettings(settings: PersistedGameSettings): Promise<void> {
@@ -43,6 +47,7 @@ export const useGameSettingsStore = create<GameSettingsStoreState>((set, get) =>
       autoNoteBehavior: value,
       disableHighlighting: get().disableHighlighting,
       zenMode: get().zenMode,
+      isLeftHandedMode: get().isLeftHandedMode,
     });
   },
   setDisableHighlighting: (value) => {
@@ -51,6 +56,7 @@ export const useGameSettingsStore = create<GameSettingsStoreState>((set, get) =>
       autoNoteBehavior: get().autoNoteBehavior,
       disableHighlighting: value,
       zenMode: get().zenMode,
+      isLeftHandedMode: get().isLeftHandedMode,
     });
   },
   setZenMode: (value) => {
@@ -59,6 +65,16 @@ export const useGameSettingsStore = create<GameSettingsStoreState>((set, get) =>
       autoNoteBehavior: get().autoNoteBehavior,
       disableHighlighting: get().disableHighlighting,
       zenMode: value,
+      isLeftHandedMode: get().isLeftHandedMode,
+    });
+  },
+  setIsLeftHandedMode: (value) => {
+    set({ isLeftHandedMode: value });
+    void persistGameSettings({
+      autoNoteBehavior: get().autoNoteBehavior,
+      disableHighlighting: get().disableHighlighting,
+      zenMode: get().zenMode,
+      isLeftHandedMode: value,
     });
   },
   resetToDefaults: () => {
@@ -75,6 +91,7 @@ export const useGameSettingsStore = create<GameSettingsStoreState>((set, get) =>
           disableHighlighting:
             parsed.disableHighlighting ?? gameSettingsDefaults.disableHighlighting,
           zenMode: parsed.zenMode ?? gameSettingsDefaults.zenMode,
+          isLeftHandedMode: parsed.isLeftHandedMode ?? gameSettingsDefaults.isLeftHandedMode,
         });
       }
     } catch (error) {

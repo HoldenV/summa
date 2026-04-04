@@ -4,7 +4,7 @@ Expo + React Native puzzle app backed by Firebase.
 
 ## Stack
 
-- Expo SDK 54 / React Native 0.81
+- Expo SDK 55 / React Native 0.83
 - Firebase Auth + Firestore
 - Zustand for app state
 - Vitest for unit tests

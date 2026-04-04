@@ -1,5 +1,14 @@
-import { memo, useMemo, useRef } from "react";
-import { Dimensions, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { memo, useEffect, useMemo, useRef } from "react";
+import {
+  Animated,
+  Dimensions,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type ViewStyle,
+} from "react-native";
 
 import type { PuzzleDefinition } from "../../domain/puzzle/types";
 import { type ThemePalette, withAlphaFromHsl } from "../theme/themePalette";
@@ -29,6 +38,9 @@ interface PuzzleBoardProps {
   palette: ThemePalette;
   activeNumpadValue?: number;
   errorMap?: Record<string, boolean>;
+  recoveringCell?: { row: number; col: number } | null;
+  highlightedCells?: Record<string, string>;
+  isEditable?: boolean;
 }
 
 function buildRowKeys(size: number): string[] {
@@ -63,6 +75,13 @@ function buildCageLabelMap(puzzle: PuzzleDefinition): Record<string, string> {
   return labels;
 }
 
+interface GridEdge {
+  type: "horizontal" | "vertical";
+  row: number;
+  col: number;
+  length: number;
+}
+
 export function PuzzleBoard({
   puzzle,
   grid,
@@ -83,6 +102,9 @@ export function PuzzleBoard({
   palette,
   activeNumpadValue = 0,
   errorMap = {},
+  recoveringCell = null,
+  highlightedCells = {},
+  isEditable = true,
 }: Readonly<PuzzleBoardProps>) {
   const cageLabels = useMemo(() => buildCageLabelMap(puzzle), [puzzle]);
   const rowKeys = useMemo(() => buildRowKeys(puzzle.size), [puzzle.size]);
@@ -126,30 +148,42 @@ export function PuzzleBoard({
     if (isSameValue) backgroundColor = matchHighlight;
     if (isError) backgroundColor = dangerHighlight;
     if (isSelected) {
-      backgroundColor = isStrikeMode ? dangerHighlight : palette.accentSecondarySoft;
+      backgroundColor = "transparent"; // No background fill for any selection mode
     }
     return backgroundColor;
   };
 
-  const getDynamicBorderStyles = (rowIndex: number, colIndex: number, myCage: string) => {
-    const isTopCageEdge = rowIndex === 0 || cellToCageId[`${rowIndex - 1}:${colIndex}`] !== myCage;
-    const isLeftCageEdge = colIndex === 0 || cellToCageId[`${rowIndex}:${colIndex - 1}`] !== myCage;
-    const isBottomCageEdge =
-      rowIndex === puzzle.size - 1 || cellToCageId[`${rowIndex + 1}:${colIndex}`] !== myCage;
-    const isRightCageEdge =
-      colIndex === puzzle.size - 1 || cellToCageId[`${rowIndex}:${colIndex + 1}`] !== myCage;
+  const cageEdges = useMemo(() => {
+    const edges: GridEdge[] = [];
 
-    return {
-      borderTopWidth: isTopCageEdge ? 3.5 : 1,
-      borderLeftWidth: isLeftCageEdge ? 3.5 : 1,
-      borderBottomWidth: isBottomCageEdge ? 3.5 : 1,
-      borderRightWidth: isRightCageEdge ? 3.5 : 1,
-      borderTopColor: isTopCageEdge ? palette.textPrimary : palette.border,
-      borderLeftColor: isLeftCageEdge ? palette.textPrimary : palette.border,
-      borderBottomColor: isBottomCageEdge ? palette.textPrimary : palette.border,
-      borderRightColor: isRightCageEdge ? palette.textPrimary : palette.border,
-    };
-  };
+    // Vertical edges (between columns)
+    for (let r = 0; r < puzzle.size; r++) {
+      for (let c = 0; c <= puzzle.size; c++) {
+        const isPerimeter = c === 0 || c === puzzle.size;
+        const currentCageId = cellToCageId[`${r}:${c}`];
+        const nextCageId = cellToCageId[`${r}:${c - 1}`];
+
+        if (isPerimeter || currentCageId !== nextCageId) {
+          edges.push({ type: "vertical", row: r, col: c, length: 1 });
+        }
+      }
+    }
+
+    // Horizontal edges (between rows)
+    for (let c = 0; c < puzzle.size; c++) {
+      for (let r = 0; r <= puzzle.size; r++) {
+        const isPerimeter = r === 0 || r === puzzle.size;
+        const currentCageId = cellToCageId[`${r}:${c}`];
+        const prevCageId = cellToCageId[`${r - 1}:${c}`];
+
+        if (isPerimeter || currentCageId !== prevCageId) {
+          edges.push({ type: "horizontal", row: r, col: c, length: 1 });
+        }
+      }
+    }
+
+    return edges;
+  }, [puzzle.size, cellToCageId]);
 
   const isDraggingRef = useRef(false);
   const lastSelectedCellRef = useRef<{ row: number; col: number } | null>(null);
@@ -164,9 +198,9 @@ export function PuzzleBoard({
   const panResponder = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponder: () => isEditable,
         onStartShouldSetPanResponderCapture: () => false,
-        onMoveShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => isEditable,
         onMoveShouldSetPanResponderCapture: () => false,
         onPanResponderGrant: (evt) => {
           const { locationX, locationY } = evt.nativeEvent;
@@ -250,18 +284,19 @@ export function PuzzleBoard({
       onDragSelectCell,
       isNoteMode,
       isStrikeMode,
+      isEditable,
     ],
   );
 
   return (
-    <Pressable onPress={onDeselectCell} style={styles.boardWrapper}>
+    <Pressable onPress={() => isEditable && onDeselectCell()} style={styles.boardWrapper}>
       <View
         {...panResponder.panHandlers}
         style={[
           styles.grid,
           {
             width: cellSize * puzzle.size,
-            borderColor: palette.textPrimary,
+            height: cellSize * puzzle.size,
             backgroundColor: palette.surface,
           },
         ]}
@@ -302,12 +337,11 @@ export function PuzzleBoard({
                     isSelected,
                   );
 
-                  const myCage = cellToCageId[key];
-                  const dynamicBorderStyles = getDynamicBorderStyles(rowIndex, colIndex, myCage);
-
                   return (
                     <PuzzleCell
                       key={key}
+                      rowIndex={rowIndex}
+                      colIndex={colIndex}
                       value={value}
                       noteValues={notes[rowIndex]?.[colIndex] ?? []}
                       systemNoteValues={systemNotes[rowIndex]?.[colIndex] ?? []}
@@ -319,10 +353,13 @@ export function PuzzleBoard({
                       puzzleSize={puzzle.size}
                       cellSize={cellSize}
                       backgroundColor={backgroundColor}
-                      borderStyles={dynamicBorderStyles}
                       activeNumpadValue={disableHighlighting ? 0 : activeNumpadValue}
                       isSelected={isSelected}
                       isError={isError}
+                      isRecovering={
+                        recoveringCell?.row === rowIndex && recoveringCell?.col === colIndex
+                      }
+                      highlightColor={highlightedCells[`${rowIndex}:${colIndex}`]}
                       isEditMode={isEditMode}
                       selectedBorderColor={isStrikeMode ? palette.danger : palette.accentStrong}
                     />
@@ -332,12 +369,43 @@ export function PuzzleBoard({
             );
           })}
         </View>
+
+        {/* Cage Boundaries Overlay */}
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          {cageEdges.map((edge: GridEdge, index: number) => {
+            const isHorizontal = edge.type === "horizontal";
+            const thickness = 3.5;
+            const halfThickness = thickness / 2;
+
+            const style: ViewStyle = {
+              position: "absolute",
+              backgroundColor: palette.textPrimary,
+              zIndex: 20,
+            };
+
+            if (isHorizontal) {
+              style.left = edge.col * cellSize;
+              style.top = edge.row * cellSize - halfThickness;
+              style.width = cellSize * edge.length;
+              style.height = thickness;
+            } else {
+              style.left = edge.col * cellSize - halfThickness;
+              style.top = edge.row * cellSize;
+              style.width = thickness;
+              style.height = cellSize * edge.length;
+            }
+
+            return <View key={`${edge.type}-${index}`} style={style} />;
+          })}
+        </View>
       </View>
     </Pressable>
   );
 }
 
 interface PuzzleCellProps {
+  rowIndex: number;
+  colIndex: number;
   value: number;
   noteValues: number[];
   systemNoteValues: number[];
@@ -349,24 +417,18 @@ interface PuzzleCellProps {
   puzzleSize: number;
   cellSize: number;
   backgroundColor: string;
-  borderStyles: {
-    borderTopWidth: number;
-    borderLeftWidth: number;
-    borderBottomWidth: number;
-    borderRightWidth: number;
-    borderTopColor: string;
-    borderLeftColor: string;
-    borderBottomColor: string;
-    borderRightColor: string;
-  };
   activeNumpadValue: number;
   isSelected: boolean;
   isError: boolean;
+  isRecovering: boolean;
+  highlightColor?: string;
   isEditMode: boolean;
   selectedBorderColor: string;
 }
 
 const PuzzleCell = memo(function PuzzleCell({
+  rowIndex,
+  colIndex,
   value,
   noteValues,
   systemNoteValues,
@@ -378,21 +440,45 @@ const PuzzleCell = memo(function PuzzleCell({
   puzzleSize,
   cellSize,
   backgroundColor,
-  borderStyles,
   activeNumpadValue,
   isSelected,
   isError,
+  isRecovering,
+  highlightColor,
   isEditMode,
   selectedBorderColor,
 }: PuzzleCellProps) {
-  const cageLabelSize = Math.max(7, Math.floor(cellSize * 0.18));
-  const noteSize = Math.max(6, Math.floor(cellSize * 0.18));
-  const valueSize = Math.floor(cellSize * 0.38);
+  const cageLabelSize = Math.max(8, Math.floor(cellSize * 0.15));
+  const noteSize = Math.max(7, Math.floor(cellSize * 0.18));
+  const valueSize = Math.floor(cellSize * 0.4);
 
   const noteSet = useMemo(() => new Set(noteValues), [noteValues]);
   const systemNoteSet = useMemo(() => new Set(systemNoteValues), [systemNoteValues]);
   const excludedNoteSet = useMemo(() => new Set(excludedNoteValues), [excludedNoteValues]);
   const struckSet = useMemo(() => new Set(struckNoteValues), [struckNoteValues]);
+
+  const scale = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (isRecovering) {
+      // Zoom in from outside (Bolder and Faster)
+      Animated.sequence([
+        Animated.timing(scale, {
+          toValue: 1,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scale, {
+          toValue: 0,
+          duration: 150,
+          delay: 100,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else {
+      scale.setValue(0);
+    }
+  }, [isRecovering, scale]);
 
   return (
     <View
@@ -402,26 +488,61 @@ const PuzzleCell = memo(function PuzzleCell({
           width: cellSize,
           height: cellSize,
           backgroundColor,
-          borderWidth: 1,
+          borderBottomWidth: 1,
+          borderRightWidth: 1,
+          borderTopWidth: rowIndex === 0 ? 1 : 0,
+          borderLeftWidth: colIndex === 0 ? 1 : 0,
           borderColor: palette.border,
-          zIndex: isSelected ? 10 : 0,
+          zIndex: isSelected || isRecovering ? 10 : 0,
         },
       ]}
     >
-      <View style={[StyleSheet.absoluteFill, borderStyles, { pointerEvents: "none" }]} />
-
       {isSelected && (
         <View
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              zIndex: 1,
-              borderWidth: 2,
-              borderColor: selectedBorderColor,
-              borderStyle: isEditMode ? "dotted" : "solid",
-              pointerEvents: "none",
-            },
-          ]}
+          style={{
+            position: "absolute",
+            top: 2,
+            left: 2,
+            right: 2,
+            bottom: 2,
+            zIndex: 10,
+            borderWidth: 2,
+            borderColor: selectedBorderColor,
+            borderStyle: isEditMode ? "dashed" : "solid",
+            pointerEvents: "none",
+          }}
+        />
+      )}
+
+      {highlightColor && (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: highlightColor, zIndex: 15 }]} />
+      )}
+
+      {isRecovering && (
+        <Animated.View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 20,
+            borderWidth: 5,
+            borderColor: palette.accentStrong,
+            opacity: scale.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0, 1],
+            }),
+            transform: [
+              {
+                scale: scale.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [1.5, 1],
+                }),
+              },
+            ],
+            pointerEvents: "none",
+          }}
         />
       )}
 
@@ -462,45 +583,57 @@ const PuzzleCell = memo(function PuzzleCell({
         </View>
       )}
 
-      <View style={styles.notesContainer}>
-        {Array.from({ length: 9 }, (_, index) => index + 1).map((noteValue) => {
-          const isOutOfRange = noteValue > puzzleSize;
-          const hasManual = noteSet.has(noteValue);
-          const hasSystem = systemNoteSet.has(noteValue);
-          const isExcluded = excludedNoteSet.has(noteValue);
-          const isPresent = autoNoteBehavior ? hasManual || (hasSystem && !isExcluded) : hasManual;
+      {value === 0 && (
+        <View
+          style={[
+            styles.notesContainer,
+            {
+              paddingTop: cageLabelSize + 4,
+              paddingLeft: cageLabelSize + 4,
+            },
+          ]}
+        >
+          {Array.from({ length: 9 }, (_, index) => index + 1).map((noteValue) => {
+            const isOutOfRange = noteValue > puzzleSize;
+            const hasManual = noteSet.has(noteValue);
+            const hasSystem = systemNoteSet.has(noteValue);
+            const isExcluded = excludedNoteSet.has(noteValue);
+            const isPresent = autoNoteBehavior
+              ? hasManual || (hasSystem && !isExcluded)
+              : hasManual;
 
-          const isStruck = struckSet.has(noteValue);
-          const isHighlighted = activeNumpadValue === noteValue && (isPresent || isStruck);
+            const isStruck = struckSet.has(noteValue);
+            const isHighlighted = activeNumpadValue === noteValue && (isPresent || isStruck);
 
-          let noteColor = palette.textSecondary;
-          if (isOutOfRange || (!isPresent && !isStruck)) {
-            noteColor = "transparent";
-          } else if (isStruck) {
-            noteColor = palette.danger;
-          } else if (isHighlighted) {
-            noteColor = palette.accentStrong;
-          }
+            let noteColor = palette.textSecondary;
+            if (isOutOfRange || (!isPresent && !isStruck)) {
+              noteColor = "transparent";
+            } else if (isStruck) {
+              noteColor = palette.danger;
+            } else if (isHighlighted) {
+              noteColor = palette.accentStrong;
+            }
 
-          return (
-            <View key={noteValue} style={styles.noteWrapper}>
-              <Text
-                style={[
-                  styles.noteValue,
-                  {
-                    fontSize: noteSize,
-                    color: noteColor,
-                    textDecorationLine: isStruck ? "line-through" : "none",
-                    fontWeight: isHighlighted ? "900" : "700",
-                  },
-                ]}
-              >
-                {noteValue}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
+            return (
+              <View key={noteValue} style={styles.noteWrapper}>
+                <Text
+                  style={[
+                    styles.noteValue,
+                    {
+                      fontSize: noteSize,
+                      color: noteColor,
+                      textDecorationLine: isStruck ? "line-through" : "none",
+                      fontWeight: isHighlighted ? "900" : "700",
+                    },
+                  ]}
+                >
+                  {noteValue}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      )}
     </View>
   );
 });
@@ -511,7 +644,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   grid: {
-    borderWidth: 3.5,
     borderRadius: 0,
     overflow: "hidden",
   },
@@ -525,8 +657,8 @@ const styles = StyleSheet.create({
   },
   cageLabel: {
     position: "absolute",
-    top: 2,
-    left: 2,
+    top: 4,
+    left: 4,
     fontWeight: "900",
   },
   valueCentering: {
@@ -543,15 +675,11 @@ const styles = StyleSheet.create({
     textAlignVertical: "center",
   },
   notesContainer: {
-    position: "absolute",
-    bottom: 1,
-    right: 1,
-    width: "50%",
-    height: "50%",
+    ...StyleSheet.absoluteFillObject,
     flexDirection: "row",
     flexWrap: "wrap",
-    alignItems: "flex-end",
-    justifyContent: "flex-end",
+    alignItems: "center",
+    justifyContent: "center",
   },
   noteWrapper: {
     width: "33.3%",
@@ -560,6 +688,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   noteValue: {
+    fontWeight: "600",
     textAlign: "center",
     includeFontPadding: false,
     textAlignVertical: "center",

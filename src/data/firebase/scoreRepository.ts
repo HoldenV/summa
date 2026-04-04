@@ -18,6 +18,7 @@ export interface ScoreEntry {
   hintsUsed: number;
   aidsUsed: number;
   resetsUsed: number;
+  recoveriesUsed: number;
   completedAt: number;
 }
 

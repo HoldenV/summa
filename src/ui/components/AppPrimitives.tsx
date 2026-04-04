@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
-import type { ViewStyle } from "react-native";
+import type { TextStyle, ViewStyle } from "react-native";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { triggerTapHaptic } from "../feedback/haptics";
 import type { ThemePalette } from "../theme/themePalette";
@@ -13,6 +14,10 @@ interface ButtonProps {
   disabled?: boolean;
   isLoading?: boolean;
   style?: ViewStyle;
+  iconName?: string;
+  iconLibrary?: "Ionicons" | "MaterialCommunityIcons";
+  iconColor?: string;
+  labelStyle?: TextStyle;
 }
 
 export function AppButton({
@@ -23,6 +28,10 @@ export function AppButton({
   disabled = false,
   isLoading = false,
   style,
+  iconName,
+  iconLibrary = "Ionicons",
+  iconColor,
+  labelStyle,
 }: Readonly<ButtonProps>) {
   const isPrimary = kind === "primary";
   const isGhost = kind === "ghost";
@@ -68,20 +77,52 @@ export function AppButton({
           }
         />
       ) : (
-        <Text
-          style={[
-            styles.buttonLabel,
-            {
-              color: isPrimary
-                ? palette.textOnAccent
-                : isDanger
-                  ? palette.textOnDanger
-                  : palette.textPrimary,
-            },
-          ]}
-        >
-          {label}
-        </Text>
+        <View style={styles.buttonContent}>
+          <Text
+            style={[
+              styles.buttonLabel,
+              {
+                color: isPrimary
+                  ? palette.textOnAccent
+                  : isDanger
+                    ? palette.textOnDanger
+                    : palette.textPrimary,
+              },
+              labelStyle,
+            ]}
+          >
+            {label}
+          </Text>
+          {iconName ? (
+            iconLibrary === "Ionicons" ? (
+              <Ionicons
+                name={iconName as keyof typeof Ionicons.glyphMap}
+                size={16}
+                color={
+                  iconColor ??
+                  (isPrimary
+                    ? palette.textOnAccent
+                    : isDanger
+                      ? palette.textOnDanger
+                      : palette.textPrimary)
+                }
+              />
+            ) : (
+              <MaterialCommunityIcons
+                name={iconName as keyof typeof MaterialCommunityIcons.glyphMap}
+                size={16}
+                color={
+                  iconColor ??
+                  (isPrimary
+                    ? palette.textOnAccent
+                    : isDanger
+                      ? palette.textOnDanger
+                      : palette.textPrimary)
+                }
+              />
+            )
+          ) : null}
+        </View>
       )}
     </Pressable>
   );
@@ -215,16 +256,21 @@ const styles = StyleSheet.create({
     borderRadius: 0,
     borderWidth: 1,
     minHeight: 48,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
     alignItems: "center",
     justifyContent: "center",
   },
+  buttonContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
   buttonLabel: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "800",
     textAlign: "center",
-    lineHeight: 20,
+    lineHeight: 18,
     textTransform: "uppercase",
     letterSpacing: 0.5,
     includeFontPadding: false,

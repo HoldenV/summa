@@ -34,7 +34,6 @@
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-google-signin/google-signin": "^16.1.2",
-    "canvas": "3.2.2",
     "expo": "55.0.9",
     "expo-auth-session": "~55.0.10",
     "expo-dev-client": "~55.0.19",

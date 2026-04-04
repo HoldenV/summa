@@ -24,10 +24,19 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
   const zenMode = useGameSettingsStore((state) => state.zenMode);
   const setZenMode = useGameSettingsStore((state) => state.setZenMode);
 
+  const isLeftHandedMode = useGameSettingsStore((state) => state.isLeftHandedMode);
+  const setIsLeftHandedMode = useGameSettingsStore((state) => state.setIsLeftHandedMode);
+
   const resetPuzzle = usePuzzleStore((state) => state.reset);
+  const recoverBoard = usePuzzleStore((state) => state.recoverBoard);
 
   const handleResetPuzzle = () => {
     resetPuzzle();
+    onBack();
+  };
+
+  const handleRecoverBoard = () => {
+    recoverBoard();
     onBack();
   };
 
@@ -68,11 +77,21 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
               palette={palette}
             />
           </View>
+
+          <View style={styles.settingRow}>
+            <AppCheckbox
+              label="Left-Handed Mode"
+              checked={isLeftHandedMode}
+              onToggle={() => setIsLeftHandedMode(!isLeftHandedMode)}
+              palette={palette}
+            />
+          </View>
         </SectionCard>
 
         <SectionCard title="Actions" subtitle="Reset behavior or puzzle progress" palette={palette}>
           <View style={styles.buttonRow}>
             <AppButton label="Reset Puzzle" onPress={handleResetPuzzle} palette={palette} />
+            <AppButton label="Recover Board" onPress={handleRecoverBoard} palette={palette} />
           </View>
         </SectionCard>
 

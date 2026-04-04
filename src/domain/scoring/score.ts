@@ -55,10 +55,18 @@ export function calculateScore(
   const aidPenalty = metrics.aidsUsed * 15;
   const mistakePenalty = metrics.mistakes * 40;
   const resetPenalty = (metrics.resetsUsed ?? 0) * 20;
+  const recoveryPenalty = (metrics.recoveriesUsed ?? 0) * 50;
 
   const total = Math.max(
     0,
-    baseScore + timeBonus - timePenalty - hintPenalty - aidPenalty - mistakePenalty - resetPenalty,
+    baseScore +
+      timeBonus -
+      timePenalty -
+      hintPenalty -
+      aidPenalty -
+      mistakePenalty -
+      resetPenalty -
+      recoveryPenalty,
   );
 
   return {
@@ -69,6 +77,7 @@ export function calculateScore(
     aidPenalty,
     mistakePenalty,
     resetPenalty,
+    recoveryPenalty,
     total,
   };
 }
@@ -88,6 +97,7 @@ export function buildScoreReceipt(
     aidsUsed: metrics.aidsUsed,
     mistakes: metrics.mistakes,
     resetsUsed: metrics.resetsUsed ?? 0,
+    recoveriesUsed: metrics.recoveriesUsed ?? 0,
     breakdown,
     totalScore: breakdown.total,
   };

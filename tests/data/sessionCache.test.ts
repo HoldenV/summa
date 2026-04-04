@@ -59,6 +59,7 @@ describe("session cache", () => {
       aidsUsed: 2,
       mistakes: 3,
       resetsUsed: 1,
+      recoveriesUsed: 0,
     };
 
     await saveSession(session);

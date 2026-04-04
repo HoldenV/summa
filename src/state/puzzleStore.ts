@@ -7,7 +7,9 @@ import type {
   PuzzleDifficulty,
   PuzzleDefinition,
   PuzzleAttemptMetrics,
+  PuzzleCellPosition,
   ScoreReceipt,
+  HintExplanation,
 } from "../domain/puzzle/types";
 import { isMoveValid, validateCompletedBoard } from "../domain/puzzle/validator";
 import { buildScoreReceipt } from "../domain/scoring/score";
@@ -19,14 +21,17 @@ import {
   savePendingAttempts,
   saveSession,
 } from "../data/cache/sessionCache";
-import { loadSyncMeta, saveSyncMeta } from "../data/cache/syncMetaCache";
+import { loadSyncMeta } from "../data/cache/syncMetaCache";
 import { generatePuzzle, getDailyPuzzle } from "../data/repositories/puzzleRepository";
 import { syncAttempt, waitForRetryWindow } from "../data/sync/attemptSyncService";
 import { attemptDocId } from "../data/firebase/contracts";
 import { submitScore } from "../data/firebase/scoreRepository";
+import { triggerTapHaptic } from "../ui/feedback/haptics";
+import { solveForHint } from "../domain/puzzle/hintEngine";
 import { useUserStore } from "./userStore";
 
 type SyncStatus = "synced" | "pending" | "failed";
+
 type StartGameConfig =
   | { mode: "daily" }
   | { mode: "custom"; size: number; difficulty: PuzzleDifficulty };
@@ -36,7 +41,6 @@ interface UndoSnapshot {
   notes: number[][][];
   excludedNotes: number[][][];
   struckNotes: number[][][];
-  hintsUsed: number;
   aidsUsed: number;
   mistakes: number;
   resetsUsed: number;
@@ -90,6 +94,7 @@ interface PuzzleStoreState {
   aidsUsed: number;
   mistakes: number;
   resetsUsed: number;
+  recoveriesUsed: number;
   isRunning: boolean;
   isComplete: boolean;
   hasInProgressGame: boolean;
@@ -102,6 +107,11 @@ interface PuzzleStoreState {
   pendingAttempts: ClientAttempt[];
   lastReceipt: ScoreReceipt | null;
   undoStack: UndoSnapshot[];
+  isRecovering: boolean;
+  recoveringCell: PuzzleCellPosition | null;
+  recoveryQueue: PuzzleCellPosition[];
+  activeExplanation: HintExplanation | null;
+  highlightedCells: Record<string, string>;
   setCurrentUserId: (userId: string) => void;
   hydrate: () => Promise<void>;
   startGame: (config: StartGameConfig) => Promise<void>;
@@ -121,6 +131,11 @@ interface PuzzleStoreState {
   submit: () => boolean;
   syncPendingAttempts: () => Promise<void>;
   reset: () => void;
+  recoverBoard: () => void;
+  processRecovery: () => void;
+  dismissExplanation: () => void;
+  setHighlightedCells: (cells: Record<string, string>) => void;
+  flashCells: (cells: PuzzleCellPosition[], color: string, revertColor?: string) => void;
 }
 
 function createEmptyGrid(size: number): number[][] {
@@ -138,6 +153,7 @@ function buildMetrics(state: PuzzleStoreState): PuzzleAttemptMetrics {
     aidsUsed: state.aidsUsed,
     mistakes: state.mistakes,
     resetsUsed: state.resetsUsed,
+    recoveriesUsed: state.recoveriesUsed,
   };
 }
 
@@ -168,6 +184,7 @@ function persistSessionState(state: PuzzleStoreState): void {
     aidsUsed: state.aidsUsed,
     mistakes: state.mistakes,
     resetsUsed: state.resetsUsed,
+    recoveriesUsed: state.recoveriesUsed,
   });
 }
 
@@ -177,7 +194,6 @@ function buildUndoSnapshot(state: PuzzleStoreState): UndoSnapshot {
     notes: cloneNotesGrid(state.notes),
     excludedNotes: cloneNotesGrid(state.excludedNotes),
     struckNotes: cloneNotesGrid(state.struckNotes),
-    hintsUsed: state.hintsUsed,
     aidsUsed: state.aidsUsed,
     mistakes: state.mistakes,
     resetsUsed: state.resetsUsed,
@@ -205,6 +221,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
   aidsUsed: 0,
   mistakes: 0,
   resetsUsed: 0,
+  recoveriesUsed: 0,
   isRunning: true,
   isComplete: false,
   hasInProgressGame: false,
@@ -217,6 +234,11 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
   pendingAttempts: [],
   lastReceipt: null,
   undoStack: [],
+  isRecovering: false,
+  recoveringCell: null,
+  recoveryQueue: [],
+  activeExplanation: null,
+  highlightedCells: {},
 
   setCurrentUserId: (userId) => {
     set({ currentUserId: userId });
@@ -262,6 +284,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       aidsUsed: savedSession?.aidsUsed ?? 0,
       mistakes: savedSession?.mistakes ?? 0,
       resetsUsed: savedSession?.resetsUsed ?? 0,
+      recoveriesUsed: savedSession?.recoveriesUsed ?? 0,
       isNoteMode: false,
       isStrikeMode: false,
       hasInProgressGame: savedSession != null,
@@ -295,6 +318,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       aidsUsed: 0,
       mistakes: 0,
       resetsUsed: 0,
+      recoveriesUsed: 0,
       isRunning: true,
       isComplete: false,
       hasInProgressGame: true,
@@ -322,7 +346,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
   setCellValue: (row, col, value) => {
     const state = get();
 
-    if (state.isComplete) {
+    if (state.isComplete || state.isRecovering) {
       return;
     }
 
@@ -344,21 +368,25 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       return;
     }
 
-    if (isMoveValid(state.puzzle, state.grid, row, col, value)) {
-      const undoStack = pushUndoSnapshot(state);
-      const updatedGrid = cloneGrid(state.grid);
-      updatedGrid[row][col] = value;
-      const systemNotes = buildAutoNotes(state.puzzle, updatedGrid);
-      const notes = cloneNotesGrid(state.notes);
-      const excludedNotes = cloneNotesGrid(state.excludedNotes);
-      notes[row][col] = [];
-      excludedNotes[row][col] = [];
-      set({ grid: updatedGrid, notes, excludedNotes, systemNotes, undoStack });
-      persistSessionState(get());
-      return;
-    }
+    // Always allow mistake, but increment count if invalid
+    const isValid = isMoveValid(state.puzzle, state.grid, row, col, value);
+    const undoStack = pushUndoSnapshot(state);
+    const updatedGrid = cloneGrid(state.grid);
+    updatedGrid[row][col] = value;
+    const systemNotes = buildAutoNotes(state.puzzle, updatedGrid);
+    const notes = cloneNotesGrid(state.notes);
+    const excludedNotes = cloneNotesGrid(state.excludedNotes);
+    notes[row][col] = [];
+    excludedNotes[row][col] = [];
 
-    set({ mistakes: state.mistakes + 1 });
+    set({
+      grid: updatedGrid,
+      notes,
+      excludedNotes,
+      systemNotes,
+      undoStack,
+      mistakes: isValid ? state.mistakes : state.mistakes + 1,
+    });
     persistSessionState(get());
   },
 
@@ -472,7 +500,6 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       excludedNotes: previous.excludedNotes,
       systemNotes: buildAutoNotes(state.puzzle, previous.grid),
       struckNotes: previous.struckNotes,
-      hintsUsed: previous.hintsUsed,
       aidsUsed: previous.aidsUsed,
       mistakes: previous.mistakes,
       resetsUsed: previous.resetsUsed,
@@ -497,14 +524,17 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
 
   recordHint: () => {
     const state = get();
-
-    if (state.isComplete) {
+    if (state.isComplete || state.isRecovering || state.activeExplanation) {
       return;
     }
 
-    const undoStack = pushUndoSnapshot(state);
-    set({ hintsUsed: state.hintsUsed + 1, undoStack });
-    persistSessionState(get());
+    const explanation = solveForHint(state.puzzle, state.grid);
+    set({ activeExplanation: explanation });
+
+    // Increment hints used if it's a real hint (not recovery suggestion)
+    if (explanation.technique !== "RecoverBoard") {
+      set({ hintsUsed: state.hintsUsed + 1 });
+    }
   },
 
   recordAid: () => {
@@ -598,6 +628,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
         hintsUsed: state.hintsUsed,
         aidsUsed: state.aidsUsed,
         resetsUsed: state.resetsUsed,
+        recoveriesUsed: state.recoveriesUsed,
         completedAt: Date.now(),
       });
     }
@@ -651,7 +682,8 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     });
 
     await savePendingAttempts(nextPending);
-    await saveSyncMeta({ lastSyncedAt: syncedAt });
+    const { saveSyncMeta: saveMeta } = await import("../data/cache/syncMetaCache");
+    await saveMeta({ lastSyncedAt: syncedAt });
   },
 
   reset: () => {
@@ -672,6 +704,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       aidsUsed: 0,
       mistakes: 0,
       resetsUsed: state.resetsUsed + 1,
+      recoveriesUsed: 0,
       isRunning: true,
       isComplete: false,
       hasInProgressGame: true,
@@ -681,5 +714,115 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       undoStack,
     });
     persistSessionState(get());
+  },
+
+  recoverBoard: () => {
+    const state = get();
+    if (state.isComplete || state.isRecovering) return;
+
+    const { puzzle, grid } = state;
+    const queue: PuzzleCellPosition[] = [];
+
+    for (let r = 0; r < puzzle.size; r++) {
+      for (let c = 0; c < puzzle.size; c++) {
+        if (grid[r][c] !== 0 && grid[r][c] !== puzzle.solution[r][c]) {
+          queue.push({ row: r, col: c });
+        }
+      }
+    }
+
+    if (queue.length === 0) {
+      set({ systemNotes: buildAutoNotes(puzzle, grid) });
+      return;
+    }
+
+    const undoStack = pushUndoSnapshot(state);
+
+    set({
+      isRecovering: true,
+      recoveryQueue: queue,
+      recoveriesUsed: state.recoveriesUsed + 1,
+      undoStack,
+    });
+    setTimeout(() => get().processRecovery(), 150);
+  },
+
+  processRecovery: () => {
+    const state = get();
+    if (!state.isRecovering) return;
+
+    const nextQueue = [...state.recoveryQueue];
+    const cell = nextQueue.shift();
+
+    if (!cell) {
+      const puzzle = state.puzzle;
+      set({
+        isRecovering: false,
+        recoveringCell: null,
+        recoveryQueue: [],
+        notes: createEmptyNotes(puzzle.size),
+        excludedNotes: createEmptyNotes(puzzle.size),
+        struckNotes: createEmptyNotes(puzzle.size),
+        systemNotes: buildAutoNotes(puzzle, state.grid),
+      });
+      persistSessionState(get());
+      return;
+    }
+
+    // Phase 1: Highlight the cell (triggers faster 250ms zoom-in animation)
+    triggerTapHaptic();
+    set({ recoveringCell: cell, recoveryQueue: nextQueue });
+
+    // Phase 2: After zoom-in, clear the value
+    setTimeout(() => {
+      const currentState = get();
+      const nextGrid = cloneGrid(currentState.grid);
+      nextGrid[cell.row][cell.col] = 0;
+
+      const nextNotes = cloneNotesGrid(currentState.notes);
+      nextNotes[cell.row][cell.col] = [];
+
+      const nextExcluded = cloneNotesGrid(currentState.excludedNotes);
+      nextExcluded[cell.row][cell.col] = [];
+
+      triggerTapHaptic();
+      set({
+        grid: nextGrid,
+        notes: nextNotes,
+        excludedNotes: nextExcluded,
+      });
+
+      // Phase 3: Wait a bit more before moving to next cell
+      setTimeout(() => get().processRecovery(), 150);
+    }, 250);
+  },
+
+  dismissExplanation: () => {
+    set({ activeExplanation: null, highlightedCells: {} });
+  },
+
+  setHighlightedCells: (cells) => {
+    set({ highlightedCells: cells });
+  },
+
+  flashCells: (cells, color, revertColor) => {
+    const nextHighlighted = { ...get().highlightedCells };
+    for (const cell of cells) {
+      nextHighlighted[`${cell.row}:${cell.col}`] = color;
+    }
+    set({ highlightedCells: nextHighlighted });
+
+    setTimeout(() => {
+      const current = { ...get().highlightedCells };
+      for (const cell of cells) {
+        const key = `${cell.row}:${cell.col}`;
+        if (revertColor) {
+          current[key] = revertColor;
+        } else {
+          delete current[key];
+        }
+      }
+      set({ highlightedCells: current });
+    }, 1000);
   },
 }));

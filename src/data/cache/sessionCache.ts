@@ -16,6 +16,7 @@ export interface PersistedPuzzleSession {
   aidsUsed: number;
   mistakes: number;
   resetsUsed: number;
+  recoveriesUsed: number;
 }
 
 export async function saveSession(session: PersistedPuzzleSession): Promise<void> {

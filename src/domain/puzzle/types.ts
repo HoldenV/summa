@@ -14,6 +14,24 @@ export interface PuzzleCage {
   cells: PuzzleCellPosition[];
 }
 
+export type HintTechnique =
+  | "RecoverBoard"
+  | "NakedSingle"
+  | "HiddenSingle"
+  | "CageConstraint"
+  | "PointingPair"
+  | "NakedPair"
+  | "NakedTriple"
+  | "XWing";
+
+export interface HintExplanation {
+  technique: HintTechnique;
+  description: string;
+  targetCell?: PuzzleCellPosition;
+  relevantCells: PuzzleCellPosition[];
+  value?: number;
+}
+
 export interface PuzzleDefinition {
   id: string;
   dailyDate: string;
@@ -29,6 +47,7 @@ export interface PuzzleAttemptMetrics {
   aidsUsed: number;
   mistakes: number;
   resetsUsed?: number;
+  recoveriesUsed?: number;
 }
 
 export interface ScoreBreakdown {
@@ -39,6 +58,7 @@ export interface ScoreBreakdown {
   aidPenalty: number;
   mistakePenalty: number;
   resetPenalty: number;
+  recoveryPenalty: number;
   total: number;
 }
 
@@ -50,6 +70,7 @@ export interface ScoreReceipt {
   aidsUsed: number;
   mistakes: number;
   resetsUsed?: number;
+  recoveriesUsed?: number;
   breakdown: ScoreBreakdown;
   totalScore: number;
 }
