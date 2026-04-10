@@ -14,6 +14,7 @@ import { isGoogleSignInConfigured } from "../../data/firebase/authRepository";
 import { useFriendStore } from "../../state/friendStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
+import { useUserStatsStore } from "../../state/userStatsStore";
 import { AppBackButton, AppButton } from "../components/AppPrimitives";
 import { useThemePalette } from "../theme/themePalette";
 
@@ -43,7 +44,11 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
   const signInWithEmail = useUserStore((state) => state.signInWithEmail);
   const createAccountWithEmail = useUserStore((state) => state.createAccountWithEmail);
   const setCurrentUserId = usePuzzleStore((state) => state.setCurrentUserId);
+  const syncPendingGameData = usePuzzleStore((state) => state.syncPendingGameData);
+  const pendingScores = usePuzzleStore((state) => state.pendingScores);
   const syncFriends = useFriendStore((state) => state.syncFriends);
+  const hydrateUserStats = useUserStatsStore((state) => state.hydrate);
+  const refreshUserStatsFromCloud = useUserStatsStore((state) => state.refreshFromCloud);
 
   const [authError, setAuthError] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<AuthAction | null>(null);
@@ -64,9 +69,15 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
     }
 
     setCurrentUserId(user.id);
+    await hydrateUserStats(user.id);
     if (!user.isAnonymous) {
-      await syncFriends(user.id);
+      void syncFriends(user.id);
+      void refreshUserStatsFromCloud(
+        user.id,
+        pendingScores.filter((score) => score.userId === user.id),
+      );
     }
+    void syncPendingGameData();
     onLoginSuccess();
   };
 

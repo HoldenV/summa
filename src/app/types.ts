@@ -2,7 +2,8 @@ import type { PuzzleDifficulty } from "../domain/puzzle/types";
 
 export type StartGameRequest =
   | { mode: "daily" }
-  | { mode: "custom"; size: number; difficulty: PuzzleDifficulty };
+  | { mode: "custom"; size: number; difficulty: PuzzleDifficulty }
+  | { mode: "code"; code: string };
 
 export type AppRouteName =
   | "splash"

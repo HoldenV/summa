@@ -4,6 +4,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-nativ
 import type { StartGameRequest } from "../../app/types";
 import type { PuzzleDifficulty } from "../../domain/puzzle/types";
 import { useAppSettingsStore } from "../../state/appSettingsStore";
+import { useFriendStore } from "../../state/friendStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
 import { AppBackButton } from "../components/AppPrimitives";
@@ -34,6 +35,7 @@ export function HomeScreen({
 }: Readonly<HomeScreenProps>) {
   const palette = useThemePalette();
   const user = useUserStore((state) => state.user);
+  const relationships = useFriendStore((state) => state.relationships);
   const hasInProgressGame = usePuzzleStore((state) => state.hasInProgressGame);
   const isComplete = usePuzzleStore((state) => state.isComplete);
 
@@ -395,7 +397,7 @@ export function HomeScreen({
     onStartGame({ mode: "custom", size: selectedSize, difficulty });
   };
 
-  const sizeOptions = [3, 4, 5, 6, 7, 8, 9];
+  const sizeOptions = [3, 4, 5, 6];
 
   const onPressWithHaptic = (action: () => void) => () => {
     triggerTapHaptic();
@@ -405,6 +407,9 @@ export function HomeScreen({
   const showGuestOnlyHint = Boolean(user?.isAnonymous && showGuestPlayHint);
   const canResumeGame = hasInProgressGame && !isComplete;
   const showResumeButton = canResumeGame && !showGuestOnlyHint;
+  const pendingIncomingCount = relationships.filter(
+    (relationship) => relationship.status === "pending" && relationship.initiatorId !== user?.id,
+  ).length;
 
   return (
     <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
@@ -472,13 +477,30 @@ export function HomeScreen({
             </View>
 
             <Pressable onPress={requireAccount(onOpenFriends)} style={styles.wordPressable}>
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={[styles.actionWord, { color: palette.textPrimary }]}
-              >
-                Friends
-              </Text>
+              <View style={styles.badgedWordRow}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[styles.actionWord, { color: palette.textPrimary }]}
+                >
+                  Friends
+                </Text>
+                {pendingIncomingCount > 0 ? (
+                  <View
+                    style={[
+                      styles.pendingBadge,
+                      {
+                        backgroundColor: palette.accentSecondaryStrong,
+                        borderColor: palette.background,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.pendingBadgeText, { color: palette.textOnAccent }]}>
+                      {pendingIncomingCount > 9 ? "9+" : pendingIncomingCount}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
             </Pressable>
 
             <Pressable onPress={requireAccount(onOpenLeaderboard)} style={styles.wordPressable}>
@@ -679,6 +701,11 @@ const styles = StyleSheet.create({
     gap: 10,
     alignSelf: "flex-start",
   },
+  badgedWordRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+  },
   playFlow: {
     position: "absolute",
     top: 0,
@@ -709,6 +736,22 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 1.2,
     lineHeight: 40,
+    textTransform: "uppercase",
+  },
+  pendingBadge: {
+    minWidth: 24,
+    height: 24,
+    marginTop: 2,
+    paddingHorizontal: 6,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+  },
+  pendingBadgeText: {
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0.6,
     textTransform: "uppercase",
   },
   divider: {

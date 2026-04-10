@@ -41,6 +41,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
   const setDeveloper = useAppSettingsStore((state) => state.setDeveloper);
   const resetGameSettingsToDefaults = useGameSettingsStore((state) => state.resetToDefaults);
   const autoNoteBehavior = useGameSettingsStore((state) => state.autoNoteBehavior);
+  const autoSolveBehavior = useGameSettingsStore((state) => state.autoSolveBehavior);
   const disableHighlighting = useGameSettingsStore((state) => state.disableHighlighting);
   const zenMode = useGameSettingsStore((state) => state.zenMode);
 
@@ -72,6 +73,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
     hapticsEnabled !== appSettingsDefaults.hapticsEnabled ||
     animationsDisabled !== appSettingsDefaults.animationsDisabled ||
     autoNoteBehavior !== gameSettingsDefaults.autoNoteBehavior ||
+    autoSolveBehavior !== gameSettingsDefaults.autoSolveBehavior ||
     disableHighlighting !== gameSettingsDefaults.disableHighlighting ||
     zenMode !== gameSettingsDefaults.zenMode ||
     isDeveloper;

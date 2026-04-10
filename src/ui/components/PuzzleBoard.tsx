@@ -461,17 +461,17 @@ const PuzzleCell = memo(function PuzzleCell({
 
   useEffect(() => {
     if (isRecovering) {
-      // Zoom in from outside (Bolder and Faster)
+      // Zoom in from outside (Bolder scale effect)
       Animated.sequence([
         Animated.timing(scale, {
           toValue: 1,
-          duration: 250,
+          duration: 400,
           useNativeDriver: true,
         }),
         Animated.timing(scale, {
           toValue: 0,
-          duration: 150,
-          delay: 100,
+          duration: 250,
+          delay: 50,
           useNativeDriver: true,
         }),
       ]).start();

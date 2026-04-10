@@ -1,7 +1,11 @@
 import { create } from "zustand";
 import { nanoid } from "nanoid/non-secure";
 
+import { inferPuzzleModeFromId } from "../domain/account/stats";
+import type { PendingScoreEntry } from "../domain/account/types";
 import type { ClientAttempt } from "../domain/attempt/types";
+import { buildLogicalNotes, findValidNakedSingles } from "../domain/puzzle/logicalSolver";
+import { parsePuzzleCode } from "../domain/puzzle/puzzleCode";
 import { samplePuzzle } from "../domain/puzzle/samplePuzzle";
 import type {
   PuzzleDifficulty,
@@ -11,30 +15,34 @@ import type {
   ScoreReceipt,
   HintExplanation,
 } from "../domain/puzzle/types";
-import { isMoveValid, validateCompletedBoard } from "../domain/puzzle/validator";
+import { getCageForCell, isMoveValid, validateCompletedBoard } from "../domain/puzzle/validator";
 import { buildScoreReceipt } from "../domain/scoring/score";
 import { useGameSettingsStore } from "./gameSettingsStore";
 import {
   clearSession,
   loadPendingAttempts,
+  loadPendingScores,
   loadSession,
   savePendingAttempts,
+  savePendingScores,
   saveSession,
 } from "../data/cache/sessionCache";
 import { loadSyncMeta } from "../data/cache/syncMetaCache";
 import { generatePuzzle, getDailyPuzzle } from "../data/repositories/puzzleRepository";
 import { syncAttempt, waitForRetryWindow } from "../data/sync/attemptSyncService";
-import { attemptDocId } from "../data/firebase/contracts";
-import { submitScore } from "../data/firebase/scoreRepository";
+import { syncScore } from "../data/sync/scoreSyncService";
+import { attemptDocId, scoreDocId } from "../data/firebase/contracts";
 import { triggerTapHaptic } from "../ui/feedback/haptics";
 import { solveForHint } from "../domain/puzzle/hintEngine";
 import { useUserStore } from "./userStore";
+import { useUserStatsStore } from "./userStatsStore";
 
 type SyncStatus = "synced" | "pending" | "failed";
 
 type StartGameConfig =
   | { mode: "daily" }
-  | { mode: "custom"; size: number; difficulty: PuzzleDifficulty };
+  | { mode: "custom"; size: number; difficulty: PuzzleDifficulty }
+  | { mode: "code"; code: string };
 
 interface UndoSnapshot {
   grid: number[][];
@@ -59,26 +67,7 @@ function toUniqueSorted(values: number[]): number[] {
 }
 
 function buildAutoNotes(puzzle: PuzzleDefinition, grid: number[][]): number[][][] {
-  const notes = createEmptyNotes(puzzle.size);
-
-  for (let row = 0; row < puzzle.size; row += 1) {
-    for (let col = 0; col < puzzle.size; col += 1) {
-      if (grid[row][col] > 0) {
-        continue;
-      }
-
-      const candidates: number[] = [];
-      for (let value = 1; value <= puzzle.size; value += 1) {
-        if (isMoveValid(puzzle, grid, row, col, value)) {
-          candidates.push(value);
-        }
-      }
-
-      notes[row][col] = candidates;
-    }
-  }
-
-  return notes;
+  return buildLogicalNotes(puzzle, grid);
 }
 
 interface PuzzleStoreState {
@@ -105,11 +94,15 @@ interface PuzzleStoreState {
   lastSyncedAt: number | null;
   lastSyncError: string | null;
   pendingAttempts: ClientAttempt[];
+  pendingScores: PendingScoreEntry[];
   lastReceipt: ScoreReceipt | null;
   undoStack: UndoSnapshot[];
   isRecovering: boolean;
   recoveringCell: PuzzleCellPosition | null;
   recoveryQueue: PuzzleCellPosition[];
+  isAutoSolving: boolean;
+  autoSolvingCell: PuzzleCellPosition | null;
+  autoSolvingCageId: string | null;
   activeExplanation: HintExplanation | null;
   highlightedCells: Record<string, string>;
   setCurrentUserId: (userId: string) => void;
@@ -129,10 +122,12 @@ interface PuzzleStoreState {
   recordHint: () => void;
   recordAid: () => void;
   submit: () => boolean;
+  syncPendingGameData: () => Promise<void>;
   syncPendingAttempts: () => Promise<void>;
   reset: () => void;
   recoverBoard: () => void;
   processRecovery: () => void;
+  processAutoSolve: () => void;
   dismissExplanation: () => void;
   setHighlightedCells: (cells: Record<string, string>) => void;
   flashCells: (cells: PuzzleCellPosition[], color: string, revertColor?: string) => void;
@@ -226,17 +221,26 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
   isComplete: false,
   hasInProgressGame: false,
   isHydrating: false,
-  isNoteMode: false,
-  isStrikeMode: false,
   syncStatus: "synced",
   lastSyncedAt: null,
   lastSyncError: null,
   pendingAttempts: [],
+  pendingScores: [],
   lastReceipt: null,
+
+  isNoteMode: false,
+  isStrikeMode: false,
+
   undoStack: [],
+
   isRecovering: false,
   recoveringCell: null,
   recoveryQueue: [],
+
+  isAutoSolving: false,
+  autoSolvingCell: null,
+  autoSolvingCageId: null,
+
   activeExplanation: null,
   highlightedCells: {},
 
@@ -247,10 +251,11 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
   hydrate: async () => {
     set({ isHydrating: true });
 
-    const [puzzle, savedSession, pendingAttempts, syncMeta] = await Promise.all([
+    const [puzzle, savedSession, pendingAttempts, pendingScores, syncMeta] = await Promise.all([
       getDailyPuzzle(),
       loadSession(),
       loadPendingAttempts(),
+      loadPendingScores(),
       loadSyncMeta(),
     ]);
 
@@ -289,14 +294,15 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       isStrikeMode: false,
       hasInProgressGame: savedSession != null,
       pendingAttempts,
-      syncStatus: pendingAttempts.length > 0 ? "pending" : "synced",
+      pendingScores,
+      syncStatus: pendingAttempts.length > 0 || pendingScores.length > 0 ? "pending" : "synced",
       lastSyncedAt: syncMeta?.lastSyncedAt ?? null,
       undoStack: [],
       isHydrating: false,
     });
 
-    if (pendingAttempts.length > 0) {
-      void get().syncPendingAttempts();
+    if (pendingAttempts.length > 0 || pendingScores.length > 0) {
+      void get().syncPendingGameData();
     }
   },
 
@@ -304,7 +310,23 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     const nextPuzzle =
       config.mode === "daily"
         ? await getDailyPuzzle()
-        : generatePuzzle(config.size, config.difficulty);
+        : config.mode === "custom"
+          ? generatePuzzle(config.size, config.difficulty)
+          : (() => {
+              const parsedCode = parsePuzzleCode(config.code);
+              if (!parsedCode) {
+                throw new Error("Invalid puzzle code.");
+              }
+
+              return parsedCode.mode === "daily"
+                ? generatePuzzle(parsedCode.size, parsedCode.difficulty, parsedCode.dailyDate)
+                : generatePuzzle(
+                    parsedCode.size,
+                    parsedCode.difficulty,
+                    parsedCode.dailyDate,
+                    parsedCode.seed,
+                  );
+            })();
 
     set({
       puzzle: nextPuzzle,
@@ -346,7 +368,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
   setCellValue: (row, col, value) => {
     const state = get();
 
-    if (state.isComplete || state.isRecovering) {
+    if (state.isComplete || state.isRecovering || state.isAutoSolving) {
       return;
     }
 
@@ -371,13 +393,29 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     // Always allow mistake, but increment count if invalid
     const isValid = isMoveValid(state.puzzle, state.grid, row, col, value);
     const undoStack = pushUndoSnapshot(state);
+
+    // Check if the user is manually filling a correct value
+    const isCorrectPlacement = value === state.puzzle.solution[row][col];
+    let wasNakedSingle = false;
+    const autoSolveEnabled = useGameSettingsStore.getState().autoSolveBehavior;
+    if (autoSolveEnabled && isCorrectPlacement) {
+      // Simulate it being empty so replacing a bad guess still triggers a naked single match!
+      const tempGrid = cloneGrid(state.grid);
+      tempGrid[row][col] = 0;
+      const priorSingles = findValidNakedSingles(state.puzzle, tempGrid);
+      wasNakedSingle = priorSingles.some(
+        (ns) => ns.row === row && ns.col === col && ns.value === value,
+      );
+    }
+
     const updatedGrid = cloneGrid(state.grid);
     updatedGrid[row][col] = value;
-    const systemNotes = buildAutoNotes(state.puzzle, updatedGrid);
     const notes = cloneNotesGrid(state.notes);
     const excludedNotes = cloneNotesGrid(state.excludedNotes);
     notes[row][col] = [];
     excludedNotes[row][col] = [];
+
+    const systemNotes = buildAutoNotes(state.puzzle, updatedGrid);
 
     set({
       grid: updatedGrid,
@@ -388,6 +426,14 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       mistakes: isValid ? state.mistakes : state.mistakes + 1,
     });
     persistSessionState(get());
+
+    if (autoSolveEnabled && wasNakedSingle) {
+      const cage = getCageForCell(state.puzzle, row, col);
+      if (cage) {
+        set({ isAutoSolving: true, autoSolvingCageId: cage.id });
+        setTimeout(() => get().processAutoSolve(), 150);
+      }
+    }
   },
 
   clearCell: (row, col) => {
@@ -397,7 +443,14 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
   toggleCellNote: (row, col, value) => {
     const state = get();
 
-    if (state.isComplete || value < 1 || value > state.puzzle.size || state.grid[row][col] > 0) {
+    if (
+      state.isComplete ||
+      state.isRecovering ||
+      state.isAutoSolving ||
+      value < 1 ||
+      value > state.puzzle.size ||
+      state.grid[row][col] > 0
+    ) {
       return;
     }
 
@@ -434,7 +487,14 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
   toggleCellStruckNote: (row, col, value) => {
     const state = get();
 
-    if (state.isComplete || value < 1 || value > state.puzzle.size || state.grid[row][col] > 0) {
+    if (
+      state.isComplete ||
+      state.isRecovering ||
+      state.isAutoSolving ||
+      value < 1 ||
+      value > state.puzzle.size ||
+      state.grid[row][col] > 0
+    ) {
       return;
     }
 
@@ -532,7 +592,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     set({ activeExplanation: explanation });
 
     // Increment hints used if it's a real hint (not recovery suggestion)
-    if (explanation.technique !== "RecoverBoard") {
+    if (explanation.value !== undefined) {
       set({ hintsUsed: state.hintsUsed + 1 });
     }
   },
@@ -569,6 +629,8 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       state.puzzle.difficulty,
       buildMetrics(state),
     );
+    const completedAt = Date.now();
+    const mode = inferPuzzleModeFromId(state.puzzle.id);
 
     const attempt: ClientAttempt = {
       id: nanoid(10),
@@ -579,77 +641,101 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       score: receipt.totalScore,
       finalGrid: state.grid,
       metrics: buildMetrics(state),
-      submittedAt: Date.now(),
+      submittedAt: completedAt,
       syncStatus: "pending",
       retryCount: 0,
     };
+    const user = useUserStore.getState().user;
+    const scoreEntry: PendingScoreEntry | null =
+      user && !user.isAnonymous
+        ? {
+            id: nanoid(10),
+            idempotencyKey: scoreDocId(user.id, state.puzzle.id),
+            userId: user.id,
+            displayName: user.username ?? user.displayName,
+            puzzleId: state.puzzle.id,
+            dailyDate: state.puzzle.dailyDate,
+            size: state.puzzle.size,
+            difficulty: state.puzzle.difficulty,
+            mode,
+            score: receipt.totalScore,
+            elapsedSeconds: state.elapsedSeconds,
+            mistakes: state.mistakes,
+            hintsUsed: state.hintsUsed,
+            aidsUsed: state.aidsUsed,
+            resetsUsed: state.resetsUsed,
+            recoveriesUsed: state.recoveriesUsed,
+            completedAt,
+            syncStatus: "pending",
+            retryCount: 0,
+          }
+        : null;
 
     const alreadyQueued = state.pendingAttempts.some(
       (queued) => queued.idempotencyKey === attempt.idempotencyKey,
     );
-
-    if (alreadyQueued) {
-      set({
-        isComplete: true,
-        isRunning: false,
-        hasInProgressGame: false,
-        lastReceipt: receipt,
-      });
-      void clearSession();
-      return true;
-    }
-
-    const updatedPending = [...state.pendingAttempts, attempt];
+    const nextPendingAttempts = alreadyQueued
+      ? state.pendingAttempts
+      : [...state.pendingAttempts, attempt];
+    const nextPendingScores = scoreEntry
+      ? [
+          ...state.pendingScores.filter(
+            (queuedScore) => queuedScore.idempotencyKey !== scoreEntry.idempotencyKey,
+          ),
+          scoreEntry,
+        ]
+      : state.pendingScores;
 
     set({
       isComplete: true,
       isRunning: false,
       hasInProgressGame: false,
       lastReceipt: receipt,
-      pendingAttempts: updatedPending,
-      syncStatus: "pending",
+      pendingAttempts: nextPendingAttempts,
+      pendingScores: nextPendingScores,
+      syncStatus:
+        nextPendingAttempts.length > 0 || nextPendingScores.length > 0 ? "pending" : "synced",
       lastSyncError: null,
     });
     void clearSession();
 
-    // Submit score to Firestore leaderboard
-    const user = useUserStore.getState().user;
-    if (user && !user.isAnonymous) {
-      void submitScore({
-        userId: user.id,
-        displayName: user.username ?? user.displayName,
-        puzzleId: state.puzzle.id,
-        dailyDate: state.puzzle.dailyDate,
-        size: state.puzzle.size,
-        difficulty: state.puzzle.difficulty,
-        score: receipt.totalScore,
-        elapsedSeconds: state.elapsedSeconds,
-        mistakes: state.mistakes,
-        hintsUsed: state.hintsUsed,
-        aidsUsed: state.aidsUsed,
-        resetsUsed: state.resetsUsed,
-        recoveriesUsed: state.recoveriesUsed,
-        completedAt: Date.now(),
-      });
-    }
+    void useUserStatsStore.getState().recordCompletedResult(state.currentUserId, {
+      puzzleId: state.puzzle.id,
+      dailyDate: state.puzzle.dailyDate,
+      size: state.puzzle.size,
+      difficulty: state.puzzle.difficulty,
+      mode,
+      score: receipt.totalScore,
+      elapsedSeconds: state.elapsedSeconds,
+      mistakes: state.mistakes,
+      hintsUsed: state.hintsUsed,
+      aidsUsed: state.aidsUsed,
+      resetsUsed: state.resetsUsed,
+      recoveriesUsed: state.recoveriesUsed,
+      completedAt,
+    });
 
-    void savePendingAttempts(updatedPending);
-    void get().syncPendingAttempts();
+    void Promise.all([
+      savePendingAttempts(nextPendingAttempts),
+      savePendingScores(nextPendingScores),
+    ]);
+    void get().syncPendingGameData();
 
     return true;
   },
 
-  syncPendingAttempts: async () => {
-    const { pendingAttempts } = get();
+  syncPendingGameData: async () => {
+    const { pendingAttempts, pendingScores } = get();
 
-    if (pendingAttempts.length === 0) {
+    if (pendingAttempts.length === 0 && pendingScores.length === 0) {
       set({ syncStatus: "synced", lastSyncError: null });
       return;
     }
 
     set({ syncStatus: "pending", lastSyncError: null });
 
-    const nextPending: ClientAttempt[] = [];
+    const nextPendingAttempts: ClientAttempt[] = [];
+    const nextPendingScores: PendingScoreEntry[] = [];
     let syncedCount = 0;
 
     for (const attempt of pendingAttempts) {
@@ -664,26 +750,55 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
         continue;
       }
 
-      nextPending.push({
+      nextPendingAttempts.push({
         ...attempt,
         retryCount: result.nextRetryCount,
         syncStatus: "failed",
       });
     }
 
+    for (const score of pendingScores) {
+      if (score.retryCount > 0) {
+        await waitForRetryWindow(score.retryCount);
+      }
+
+      const result = await syncScore(score);
+
+      if (result.success) {
+        syncedCount += 1;
+        continue;
+      }
+
+      nextPendingScores.push({
+        ...score,
+        retryCount: result.nextRetryCount,
+        syncStatus: "failed",
+      });
+    }
+
     const syncedAt = syncedCount > 0 ? Date.now() : get().lastSyncedAt;
+    const hasPendingFailures = nextPendingAttempts.length > 0 || nextPendingScores.length > 0;
 
     set({
-      pendingAttempts: nextPending,
-      syncStatus: nextPending.length === 0 ? "synced" : "failed",
+      pendingAttempts: nextPendingAttempts,
+      pendingScores: nextPendingScores,
+      syncStatus: hasPendingFailures ? "failed" : "synced",
       lastSyncedAt: syncedAt,
-      lastSyncError:
-        nextPending.length === 0 ? null : "Some attempts could not be synced yet. Will retry.",
+      lastSyncError: hasPendingFailures
+        ? "Some scores or attempts could not be synced yet. Will retry."
+        : null,
     });
 
-    await savePendingAttempts(nextPending);
+    await Promise.all([
+      savePendingAttempts(nextPendingAttempts),
+      savePendingScores(nextPendingScores),
+    ]);
     const { saveSyncMeta: saveMeta } = await import("../data/cache/syncMetaCache");
     await saveMeta({ lastSyncedAt: syncedAt });
+  },
+
+  syncPendingAttempts: async () => {
+    await get().syncPendingGameData();
   },
 
   reset: () => {
@@ -712,6 +827,8 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       isStrikeMode: false,
       lastReceipt: null,
       undoStack,
+      isAutoSolving: false,
+      autoSolvingCell: null,
     });
     persistSessionState(get());
   },
@@ -769,7 +886,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       return;
     }
 
-    // Phase 1: Highlight the cell (triggers faster 250ms zoom-in animation)
+    // Phase 1: Highlight the cell (triggers faster zoom-in animation)
     triggerTapHaptic();
     set({ recoveringCell: cell, recoveryQueue: nextQueue });
 
@@ -793,8 +910,61 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       });
 
       // Phase 3: Wait a bit more before moving to next cell
-      setTimeout(() => get().processRecovery(), 150);
-    }, 250);
+      setTimeout(() => get().processRecovery(), 300);
+    }, 400);
+  },
+
+  processAutoSolve: () => {
+    const state = get();
+    if (!state.isAutoSolving) return;
+
+    let currentSingles = findValidNakedSingles(state.puzzle, state.grid);
+
+    if (state.autoSolvingCageId) {
+      const targetCage = state.puzzle.cages.find((c) => c.id === state.autoSolvingCageId);
+      if (targetCage) {
+        const allowedCells = new Set(targetCage.cells.map((c) => `${c.row}:${c.col}`));
+        currentSingles = currentSingles.filter((s) => allowedCells.has(`${s.row}:${s.col}`));
+      }
+    }
+
+    if (currentSingles.length === 0) {
+      set({ isAutoSolving: false, autoSolvingCell: null, autoSolvingCageId: null });
+      persistSessionState(get());
+      return;
+    }
+
+    const cell = currentSingles[0];
+
+    // Phase 1: Highlight the cell (triggers zoom-in animation using recoveringCell style)
+    triggerTapHaptic();
+    set({ autoSolvingCell: cell });
+
+    // Phase 2: After zoom-in, set the value
+    setTimeout(() => {
+      const currentState = get();
+      if (!currentState.isAutoSolving) return;
+
+      const nextGrid = cloneGrid(currentState.grid);
+      nextGrid[cell.row][cell.col] = cell.value;
+
+      const nextNotes = cloneNotesGrid(currentState.notes);
+      nextNotes[cell.row][cell.col] = [];
+
+      const nextExcluded = cloneNotesGrid(currentState.excludedNotes);
+      nextExcluded[cell.row][cell.col] = [];
+
+      triggerTapHaptic();
+      set({
+        grid: nextGrid,
+        notes: nextNotes,
+        excludedNotes: nextExcluded,
+        systemNotes: buildAutoNotes(currentState.puzzle, nextGrid),
+      });
+
+      // Phase 3: Wait a bit more before finding the next single
+      setTimeout(() => get().processAutoSolve(), 300);
+    }, 400);
   },
 
   dismissExplanation: () => {

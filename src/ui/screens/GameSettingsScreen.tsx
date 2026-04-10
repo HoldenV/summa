@@ -1,5 +1,7 @@
+import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { buildPuzzleCode } from "../../domain/puzzle/puzzleCode";
 import { useGameSettingsStore } from "../../state/gameSettingsStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { AppBackButton, AppButton, AppCheckbox, SectionCard } from "../components/AppPrimitives";
@@ -17,6 +19,9 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
   const autoNoteBehavior = useGameSettingsStore((state) => state.autoNoteBehavior);
   const setAutoNoteBehavior = useGameSettingsStore((state) => state.setAutoNoteBehavior);
 
+  const autoSolveBehavior = useGameSettingsStore((state) => state.autoSolveBehavior);
+  const setAutoSolveBehavior = useGameSettingsStore((state) => state.setAutoSolveBehavior);
+
   const disableHighlighting = useGameSettingsStore((state) => state.disableHighlighting);
   const setDisableHighlighting = useGameSettingsStore((state) => state.setDisableHighlighting);
 
@@ -28,6 +33,8 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
 
   const resetPuzzle = usePuzzleStore((state) => state.reset);
   const recoverBoard = usePuzzleStore((state) => state.recoverBoard);
+  const puzzle = usePuzzleStore((state) => state.puzzle);
+  const puzzleCode = useMemo(() => buildPuzzleCode(puzzle), [puzzle]);
 
   const handleResetPuzzle = () => {
     resetPuzzle();
@@ -61,6 +68,15 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
 
           <View style={styles.settingRow}>
             <AppCheckbox
+              label="Auto-solve (Cascades singles)"
+              checked={autoSolveBehavior}
+              onToggle={() => setAutoSolveBehavior(!autoSolveBehavior)}
+              palette={palette}
+            />
+          </View>
+
+          <View style={styles.settingRow}>
+            <AppCheckbox
               label="Disable Highlighting"
               checked={disableHighlighting}
               onToggle={() => setDisableHighlighting(!disableHighlighting)}
@@ -85,6 +101,16 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
               palette={palette}
             />
           </View>
+        </SectionCard>
+
+        <SectionCard
+          title="Puzzle Code"
+          subtitle="Reopen this exact board anytime"
+          palette={palette}
+        >
+          <Text selectable style={[styles.codeText, { color: palette.accentSecondaryStrong }]}>
+            {puzzleCode}
+          </Text>
         </SectionCard>
 
         <SectionCard title="Actions" subtitle="Reset behavior or puzzle progress" palette={palette}>
@@ -134,6 +160,12 @@ const styles = StyleSheet.create({
   buttonRow: {
     flexDirection: "row",
     gap: 8,
+  },
+  codeText: {
+    fontSize: 20,
+    fontWeight: "900",
+    letterSpacing: 1.7,
+    paddingVertical: 4,
   },
   leaveButtonRow: {
     marginTop: "auto",

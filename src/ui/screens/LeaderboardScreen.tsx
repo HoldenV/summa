@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { useFriendStore } from "../../state/friendStore";
-import { useLeaderboardStore } from "../../state/leaderboardStore";
+import { buildLeaderboardScopeKey, useLeaderboardStore } from "../../state/leaderboardStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
 import { AppBackButton, AppChip, SectionCard } from "../components/AppPrimitives";
@@ -15,47 +15,72 @@ interface LeaderboardScreenProps {
   isActive?: boolean;
 }
 
-export function LeaderboardScreen({ onBack }: Readonly<LeaderboardScreenProps>) {
+export function LeaderboardScreen({ onBack, isActive = true }: Readonly<LeaderboardScreenProps>) {
   const [tab, setTab] = useState<BoardTab>("global");
   const palette = useThemePalette();
 
   const puzzle = usePuzzleStore((state) => state.puzzle);
   const dailyGlobal = useLeaderboardStore((state) => state.dailyGlobal);
   const dailyFriends = useLeaderboardStore((state) => state.dailyFriends);
-  const isRefreshing = useLeaderboardStore((state) => state.isRefreshing);
   const ensureFresh = useLeaderboardStore((state) => state.ensureFresh);
+  const currentBoardKey = useLeaderboardStore((state) => state.currentBoardKey);
 
   const relationships = useFriendStore((state) => state.relationships);
   const user = useUserStore((state) => state.user);
 
   const friendIds = useMemo(
-    () => relationships.map((relationship) => relationship.id),
+    () =>
+      relationships
+        .filter((relationship) => relationship.status === "accepted")
+        .map((relationship) => relationship.id),
     [relationships],
   );
   const currentUserHighlight = useMemo(
     () => withAlphaFromHsl(palette.accentSoft, 0.38),
     [palette.accentSoft],
   );
+  const boardScopeKey = useMemo(
+    () =>
+      user && !user.isAnonymous ? buildLeaderboardScopeKey(user.id, friendIds, puzzle.id) : null,
+    [friendIds, puzzle.id, user],
+  );
+  const hasCurrentBoardData = boardScopeKey != null && currentBoardKey === boardScopeKey;
 
   useEffect(() => {
-    if (user && !user.isAnonymous) {
-      void ensureFresh(user.id, friendIds, puzzle.size, puzzle.difficulty, puzzle.dailyDate);
+    if (isActive && user && !user.isAnonymous) {
+      void ensureFresh(
+        user.id,
+        friendIds,
+        puzzle.id,
+        puzzle.size,
+        puzzle.difficulty,
+        puzzle.dailyDate,
+      );
     }
-  }, [user, friendIds, puzzle.size, puzzle.difficulty, puzzle.dailyDate, ensureFresh]);
+  }, [
+    user,
+    friendIds,
+    puzzle.id,
+    puzzle.size,
+    puzzle.difficulty,
+    puzzle.dailyDate,
+    ensureFresh,
+    isActive,
+  ]);
 
-  const activeBoard = tab === "friends" ? dailyFriends : dailyGlobal;
+  const activeBoard =
+    hasCurrentBoardData && tab === "friends"
+      ? dailyFriends
+      : hasCurrentBoardData
+        ? dailyGlobal
+        : [];
+  const shouldShowLoadingState = user != null && !user.isAnonymous && !hasCurrentBoardData;
 
   let boardContent: React.ReactNode;
   if (tab === "friends" && (!user || user.isAnonymous)) {
     boardContent = (
       <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
         Sign in and add friends to see your friend leaderboard.
-      </Text>
-    );
-  } else if (isRefreshing) {
-    boardContent = (
-      <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
-        Loading leaderboard...
       </Text>
     );
   } else if (activeBoard.length > 0) {
@@ -78,6 +103,12 @@ export function LeaderboardScreen({ onBack }: Readonly<LeaderboardScreenProps>) 
         <Text style={[styles.infoValue, { color: palette.textSecondary }]}>{entry.score}</Text>
       </View>
     ));
+  } else if (shouldShowLoadingState) {
+    boardContent = (
+      <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
+        Loading leaderboard...
+      </Text>
+    );
   } else {
     boardContent = (
       <Text style={[styles.emptyText, { color: palette.textSecondary }]}>

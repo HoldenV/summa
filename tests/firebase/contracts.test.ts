@@ -4,6 +4,7 @@ import {
   attemptDocId,
   friendLeaderboardDocId,
   friendshipDocId,
+  scoreDocId,
 } from "../../src/data/firebase/contracts";
 
 describe("firestore contract helpers", () => {
@@ -15,6 +16,10 @@ describe("firestore contract helpers", () => {
 
   it("builds ordered friendship document ids", () => {
     expect(friendshipDocId("zeta", "alpha")).toBe("alpha__zeta");
+  });
+
+  it("builds deterministic score document ids", () => {
+    expect(scoreDocId("u1", "puzzle-2026-03-27-4-medium")).toBe("u1__puzzle-2026-03-27-4-medium");
   });
 
   it("builds friend leaderboard document ids", () => {

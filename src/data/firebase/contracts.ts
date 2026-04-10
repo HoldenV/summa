@@ -12,6 +12,10 @@ export function attemptDocId(userId: string, puzzleId: string): string {
   return `${userId}__${puzzleId}`;
 }
 
+export function scoreDocId(userId: string, puzzleId: string): string {
+  return `${userId}__${puzzleId}`;
+}
+
 export function friendshipDocId(leftUserId: string, rightUserId: string): string {
   const [first, second] = [leftUserId, rightUserId].sort((left, right) =>
     left.localeCompare(right),

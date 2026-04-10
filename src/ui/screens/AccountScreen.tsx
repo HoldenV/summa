@@ -1,8 +1,14 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
+import {
+  calculateAverageTimeSeconds,
+  calculateBestStreak,
+  calculateCurrentStreak,
+  formatPlayedDateLabel,
+} from "../../domain/account/stats";
 import { useFriendStore } from "../../state/friendStore";
-import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
+import { useUserStatsStore } from "../../state/userStatsStore";
 import { AppBackButton, AppButton, SectionCard, StatBlock } from "../components/AppPrimitives";
 import { SettingsSyncPanel } from "../components/SettingsSyncPanel";
 import { useThemePalette } from "../theme/themePalette";
@@ -25,94 +31,107 @@ function formatDuration(totalSeconds: number): string {
 }
 
 export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps>) {
+  const { height } = useWindowDimensions();
+  const compactLayout = height < 780;
   const palette = useThemePalette();
 
+  const user = useUserStore((state) => state.user);
   const signOut = useUserStore((state) => state.signOut);
   const clearFriends = useFriendStore((state) => state.clearFriends);
-  const receipt = usePuzzleStore((state) => state.lastReceipt);
-  const elapsedSeconds = usePuzzleStore((state) => state.elapsedSeconds);
-  const hintsUsed = usePuzzleStore((state) => state.hintsUsed);
-  const aidsUsed = usePuzzleStore((state) => state.aidsUsed);
-  const mistakes = usePuzzleStore((state) => state.mistakes);
-  const resetsUsed = usePuzzleStore((state) => state.resetsUsed);
+  const clearStats = useUserStatsStore((state) => state.clear);
+  const stats = useUserStatsStore((state) => state.stats);
+  const averageTimeSeconds = calculateAverageTimeSeconds(stats);
+  const currentStreak = calculateCurrentStreak(stats.playedDates);
+  const bestStreak = calculateBestStreak(stats.playedDates);
+  const lastPlayedLabel =
+    stats.playedDates.length > 0
+      ? formatPlayedDateLabel(stats.playedDates[stats.playedDates.length - 1])
+      : "Never";
 
   return (
     <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
-      <View style={styles.content}>
+      <View style={[styles.content, compactLayout ? styles.contentCompact : null]}>
         <View style={styles.header}>
-          <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>Account</Text>
+          <Text
+            style={[
+              styles.title,
+              compactLayout ? styles.titleCompact : null,
+              { color: palette.accentSecondaryStrong },
+            ]}
+          >
+            Account
+          </Text>
+          {user ? (
+            <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
+              {user.username ? `@${user.username}` : user.displayName}
+            </Text>
+          ) : null}
         </View>
 
-        <SectionCard title="Last Completed Session" palette={palette}>
-          {receipt ? (
-            <View style={styles.dashboard}>
-              <StatBlock
-                label="Total Score"
-                value={receipt.totalScore}
-                palette={palette}
-                color={palette.accentStrong}
-                subValue={receipt.difficulty}
-              />
-              <View style={styles.infoGridRow}>
-                <View style={styles.infoItem}>
-                  <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>Time</Text>
-                  <Text style={[styles.infoValue, { color: palette.textPrimary }]}>
-                    {formatDuration(receipt.elapsedSeconds)}
+        <SectionCard
+          title="Profile"
+          subtitle={stats.totalCompleted > 0 ? "Your steady record" : "Your profile starts here"}
+          palette={palette}
+        >
+          {stats.totalCompleted > 0 ? (
+            <>
+              <View style={styles.gridRow}>
+                <StatBlock label="Solves" value={stats.totalCompleted} palette={palette} />
+                <StatBlock
+                  label="Best"
+                  value={stats.highestScore}
+                  palette={palette}
+                  color={palette.accentStrong}
+                />
+              </View>
+              <View style={styles.gridRow}>
+                <StatBlock
+                  label="Avg Time"
+                  value={formatDuration(averageTimeSeconds)}
+                  palette={palette}
+                />
+                <StatBlock label="Streak" value={currentStreak} palette={palette} />
+              </View>
+              <View style={styles.metaRow}>
+                <View style={styles.metaItem}>
+                  <Text style={[styles.metaLabel, { color: palette.textSecondary }]}>
+                    Last Played
+                  </Text>
+                  <Text style={[styles.metaValue, { color: palette.textPrimary }]}>
+                    {lastPlayedLabel}
                   </Text>
                 </View>
-                <View style={styles.infoItem}>
-                  <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>Mistakes</Text>
-                  <Text style={[styles.infoValue, { color: palette.textPrimary }]}>
-                    {receipt.breakdown.mistakePenalty / 50}
+                <View style={styles.metaItem}>
+                  <Text style={[styles.metaLabel, { color: palette.textSecondary }]}>
+                    Best Streak
+                  </Text>
+                  <Text style={[styles.metaValue, { color: palette.textPrimary }]}>
+                    {bestStreak}
                   </Text>
                 </View>
               </View>
-            </View>
+            </>
           ) : (
             <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
-              No session data yet. Complete a puzzle!
+              Finish your first board to start building your record.
             </Text>
           )}
         </SectionCard>
 
-        <SectionCard
-          title="Active Session"
-          subtitle="Real-time metrics for your current puzzle"
-          palette={palette}
-        >
-          <View style={styles.statGrid}>
-            <View style={styles.gridRow}>
-              <StatBlock
-                label="Elapsed"
-                value={formatDuration(elapsedSeconds)}
-                palette={palette}
-                color={palette.accentSecondaryStrong}
-              />
-              <StatBlock label="Hints" value={hintsUsed} palette={palette} />
-              <StatBlock label="Mistakes" value={mistakes} palette={palette} />
-            </View>
-            <View style={styles.gridRow}>
-              <StatBlock label="Aids" value={aidsUsed} palette={palette} />
-              <StatBlock label="Resets" value={resetsUsed} palette={palette} />
-              <View style={{ flex: 1 }} />
-            </View>
-          </View>
-        </SectionCard>
-
         <SettingsSyncPanel palette={palette} />
 
-        <View style={{ marginTop: "auto", gap: 12 }}>
+        <View style={styles.footer}>
           <AppButton
             kind="danger"
             label="Sign Out"
             onPress={async () => {
               await signOut();
               clearFriends();
+              clearStats();
               onSignOut();
             }}
             palette={palette}
           />
-
           <AppBackButton onPress={onBack} palette={palette} style={styles.backButton} />
         </View>
       </View>
@@ -126,56 +145,66 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    paddingHorizontal: 22,
-    paddingTop: 16,
+    paddingHorizontal: 20,
+    paddingTop: 14,
     paddingBottom: 12,
-    gap: 12,
+    gap: 10,
+  },
+  contentCompact: {
+    paddingTop: 10,
+    paddingBottom: 10,
+    gap: 8,
   },
   header: {
-    gap: 6,
+    gap: 4,
   },
   title: {
-    fontSize: 36,
+    fontSize: 34,
     fontWeight: "900",
-    letterSpacing: 0.8,
-    lineHeight: 40,
+    letterSpacing: 0.4,
+    lineHeight: 36,
   },
-  dashboard: {
-    gap: 12,
+  titleCompact: {
+    fontSize: 30,
+    lineHeight: 32,
   },
-  infoGridRow: {
-    flexDirection: "row",
-    gap: 16,
-    paddingHorizontal: 4,
-    marginTop: 4,
-  },
-  infoItem: {
-    flex: 1,
-    gap: 2,
-  },
-  infoLabel: {
-    fontSize: 10,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.9,
-  },
-  infoValue: {
-    fontSize: 15,
-    fontWeight: "800",
-  },
-  statGrid: {
-    gap: 8,
+  subtitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    letterSpacing: 0.7,
   },
   gridRow: {
     flexDirection: "row",
     gap: 8,
+  },
+  metaRow: {
+    flexDirection: "row",
+    gap: 14,
+  },
+  metaItem: {
+    flex: 1,
+    gap: 2,
+  },
+  metaLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.9,
+    textTransform: "uppercase",
+  },
+  metaValue: {
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  footer: {
+    marginTop: "auto",
+    gap: 12,
   },
   emptyText: {
     fontSize: 13,
     fontWeight: "600",
     textTransform: "uppercase",
     letterSpacing: 0.5,
-    paddingVertical: 12,
+    paddingVertical: 8,
   },
   backButton: {
     marginTop: "auto",

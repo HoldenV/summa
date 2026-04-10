@@ -3,6 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { type HintExplanation, type PuzzleCellPosition } from "../../domain/puzzle/types";
 import { type ThemePalette } from "../theme/themePalette";
 import { AppButton } from "./AppPrimitives";
+import { usePuzzleStore } from "../../state/puzzleStore";
 
 interface HintExplanationViewProps {
   explanation: HintExplanation;
@@ -19,8 +20,11 @@ export function HintExplanationView({
   onDismiss,
   onFlashCells,
 }: Readonly<HintExplanationViewProps>) {
+  const puzzleSize = usePuzzleStore((s) => s.puzzle.size);
+
   /**
-   * Parses the description text to find (R, C) patterns and make them clickable.
+   * Parses the description text to find (X, Y) patterns and make them clickable.
+   * X = col + 1, Y = size - row.
    */
   const renderDescription = () => {
     const parts = explanation.description.split(/(\(\d+,\s*\d+\))/g);
@@ -34,8 +38,8 @@ export function HintExplanationView({
 
           const match = cellCoordinatePattern.exec(part);
           if (match) {
-            const row = Number.parseInt(match[1], 10) - 1;
-            const col = Number.parseInt(match[2], 10) - 1;
+            const col = Number.parseInt(match[1], 10) - 1;
+            const row = puzzleSize - Number.parseInt(match[2], 10);
             return (
               <Text
                 key={partKey}
@@ -46,6 +50,32 @@ export function HintExplanationView({
               </Text>
             );
           }
+
+          if (explanation.value !== undefined) {
+            const valStr = explanation.value.toString();
+            // Using capture group so the delimiter (valStr) is kept in the array
+            const valParts = part.split(new RegExp(`\\b(${valStr})\\b`, "g"));
+            if (valParts.length > 1) {
+              return (
+                <Text key={partKey}>
+                  {valParts.map((vp, i) => {
+                    if (vp === valStr) {
+                      return (
+                        <Text
+                          key={`${partKey}:${i}`}
+                          style={{ color: palette.accentStrong, fontWeight: "900" }}
+                        >
+                          {vp}
+                        </Text>
+                      );
+                    }
+                    return <Text key={`${partKey}:${i}`}>{vp}</Text>;
+                  })}
+                </Text>
+              );
+            }
+          }
+
           return <Text key={partKey}>{part}</Text>;
         })}
       </Text>

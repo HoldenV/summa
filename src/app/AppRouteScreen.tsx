@@ -234,7 +234,13 @@ export function AppRouteScreen({
           />
         );
       case "friends":
-        return <FriendsScreen onBack={() => setRoute("home")} isActive={isActive} />;
+        return (
+          <FriendsScreen
+            onBack={() => setRoute("home")}
+            onStartPuzzleFromCode={(code) => startRequestedGame({ mode: "code", code })}
+            isActive={isActive}
+          />
+        );
       case "leaderboard":
         return <LeaderboardScreen onBack={() => setRoute("home")} isActive={isActive} />;
       case "game-settings":

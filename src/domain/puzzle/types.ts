@@ -19,10 +19,14 @@ export type HintTechnique =
   | "NakedSingle"
   | "HiddenSingle"
   | "CageConstraint"
+  | "LogicReview"
   | "PointingPair"
   | "NakedPair"
   | "NakedTriple"
-  | "XWing";
+  | "XWing"
+  | "AdvancedElimination"
+  | "ComplexElimination"
+  | "Fallback";
 
 export interface HintExplanation {
   technique: HintTechnique;

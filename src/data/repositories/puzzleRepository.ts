@@ -3,21 +3,53 @@ import type {
   PuzzleDefinition,
   PuzzleCellPosition,
 } from "../../domain/puzzle/types";
+import { canSolveLogically, countPuzzleSolutions } from "../../domain/puzzle/logicalSolver";
 import { loadDailyPuzzle, saveDailyPuzzle } from "../cache/puzzleCache";
+
+type RandomSource = () => number;
+const SHORT_CUSTOM_SEED_PATTERN = /^[A-Z0-9]{4}$/;
+const MAX_GENERATION_ATTEMPTS = 36;
 
 function utcDateKey(date = new Date()): string {
   return date.toISOString().slice(0, 10);
 }
 
-function createCustomPuzzleIdSuffix(): string {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+function createCustomPuzzleSeed(): string {
+  const seedValue = Math.floor(Math.random() * 36 ** 4);
+  return seedValue.toString(36).toUpperCase().padStart(4, "0");
 }
 
-function shuffledRange(size: number): number[] {
+function isShortCustomSeed(seedKey: string): boolean {
+  return SHORT_CUSTOM_SEED_PATTERN.test(seedKey.trim().toUpperCase());
+}
+
+function hashSeed(seed: string): number {
+  let hash = 2166136261;
+
+  for (const char of seed) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+
+  return hash >>> 0;
+}
+
+function createDeterministicRandom(seed: string): RandomSource {
+  let state = hashSeed(seed) || 0x6d2b79f5;
+
+  return () => {
+    state += 0x6d2b79f5;
+    let mixed = Math.imul(state ^ (state >>> 15), state | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffledRange(size: number, random: RandomSource): number[] {
   const list = Array.from({ length: size }, (_, index) => index + 1);
 
   for (let index = list.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
+    const swapIndex = Math.floor(random() * (index + 1));
     const temp = list[index];
     list[index] = list[swapIndex];
     list[swapIndex] = temp;
@@ -26,10 +58,10 @@ function shuffledRange(size: number): number[] {
   return list;
 }
 
-function buildLatinSolution(size: number): number[][] {
-  const rowOrder = shuffledRange(size).map((value) => value - 1);
-  const colOrder = shuffledRange(size).map((value) => value - 1);
-  const valueOrder = shuffledRange(size);
+function buildLatinSolution(size: number, random: RandomSource): number[][] {
+  const rowOrder = shuffledRange(size, random).map((value) => value - 1);
+  const colOrder = shuffledRange(size, random).map((value) => value - 1);
+  const valueOrder = shuffledRange(size, random);
 
   return rowOrder.map((row) =>
     colOrder.map((col) => {
@@ -82,8 +114,22 @@ function difficultyConfig(difficulty: PuzzleDifficulty): {
   }
 }
 
-function randomInt(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
+function clampDifficultyConfigForSize(
+  config: ReturnType<typeof difficultyConfig>,
+  size: number,
+): ReturnType<typeof difficultyConfig> {
+  if (size <= 4) {
+    return config;
+  }
+
+  const maxCage = size >= 6 ? Math.min(config.maxCage, 3) : Math.min(config.maxCage, 4);
+  return {
+    ...config,
+    maxCage,
+    minCage: Math.min(config.minCage, maxCage),
+    allowDivideChance: Math.min(config.allowDivideChance, 0.22),
+    allowSubtractChance: Math.min(config.allowSubtractChance, 0.36),
+  };
 }
 
 function growCage(
@@ -91,6 +137,7 @@ function growCage(
   size: number,
   unassigned: Set<string>,
   targetSize: number,
+  random: RandomSource,
 ): PuzzleCellPosition[] {
   const cells: PuzzleCellPosition[] = [start];
   unassigned.delete(keyForCell(start));
@@ -105,7 +152,7 @@ function growCage(
 
   while (cells.length < targetSize && frontier.size > 0) {
     const frontierList = Array.from(frontier);
-    const chosenKey = frontierList[Math.floor(Math.random() * frontierList.length)];
+    const chosenKey = frontierList[Math.floor(random() * frontierList.length)];
     frontier.delete(chosenKey);
 
     if (!unassigned.has(chosenKey)) {
@@ -130,6 +177,7 @@ function growCage(
 function deriveOperationAndTarget(
   values: number[],
   difficulty: PuzzleDifficulty,
+  random: RandomSource,
 ): { operator: "+" | "-" | "*" | "/" | "="; target: number } {
   if (values.length === 1) {
     return { operator: "=", target: values[0] };
@@ -137,7 +185,7 @@ function deriveOperationAndTarget(
 
   const config = difficultyConfig(difficulty);
 
-  if (values.length === 2 && Math.random() < config.allowDivideChance) {
+  if (values.length === 2 && random() < config.allowDivideChance) {
     const max = Math.max(values[0], values[1]);
     const min = Math.min(values[0], values[1]);
     if (min > 0 && max % min === 0) {
@@ -145,11 +193,11 @@ function deriveOperationAndTarget(
     }
   }
 
-  if (values.length === 2 && Math.random() < config.allowSubtractChance) {
+  if (values.length === 2 && random() < config.allowSubtractChance) {
     return { operator: "-", target: Math.abs(values[0] - values[1]) };
   }
 
-  const useMultiply = values.length <= 3 && Math.random() < 0.5;
+  const useMultiply = values.length <= 3 && random() < 0.5;
   if (useMultiply) {
     return { operator: "*", target: values.reduce((acc, value) => acc * value, 1) };
   }
@@ -157,9 +205,13 @@ function deriveOperationAndTarget(
   return { operator: "+", target: values.reduce((acc, value) => acc + value, 0) };
 }
 
-function buildCages(solution: number[][], difficulty: PuzzleDifficulty) {
+function randomIntFromSource(min: number, max: number, random: RandomSource): number {
+  return Math.floor(random() * (max - min + 1)) + min;
+}
+
+function buildCages(solution: number[][], difficulty: PuzzleDifficulty, random: RandomSource) {
   const size = solution.length;
-  const config = difficultyConfig(difficulty);
+  const config = clampDifficultyConfigForSize(difficultyConfig(difficulty), size);
   const unassigned = new Set<string>();
   for (let row = 0; row < size; row += 1) {
     for (let col = 0; col < size; col += 1) {
@@ -172,11 +224,11 @@ function buildCages(solution: number[][], difficulty: PuzzleDifficulty) {
 
   while (unassigned.size > 0) {
     const keys = Array.from(unassigned);
-    const start = parseCellKey(keys[Math.floor(Math.random() * keys.length)]);
-    const targetSize = randomInt(config.minCage, config.maxCage);
-    const cells = growCage(start, size, unassigned, targetSize);
+    const start = parseCellKey(keys[Math.floor(random() * keys.length)]);
+    const targetSize = randomIntFromSource(config.minCage, config.maxCage, random);
+    const cells = growCage(start, size, unassigned, targetSize, random);
     const values = cells.map((cell) => solution[cell.row][cell.col]);
-    const { operator, target } = deriveOperationAndTarget(values, difficulty);
+    const { operator, target } = deriveOperationAndTarget(values, difficulty, random);
 
     cages.push({
       id: `C${cageIndex}`,
@@ -191,21 +243,68 @@ function buildCages(solution: number[][], difficulty: PuzzleDifficulty) {
   return cages;
 }
 
-export function generatePuzzle(
+function buildPuzzleRandomSource(
   size: number,
   difficulty: PuzzleDifficulty,
-  dailyDate?: string,
-): PuzzleDefinition {
-  const solution = buildLatinSolution(size);
-  const cages = buildCages(solution, difficulty);
-  const dateKey = dailyDate ?? utcDateKey();
+  dailyDate: string,
+  seedKey?: string,
+  variant = 0,
+): RandomSource {
+  if (seedKey) {
+    const normalizedSeed = seedKey.trim();
+
+    if (isShortCustomSeed(normalizedSeed)) {
+      return createDeterministicRandom(
+        `custom:${size}:${difficulty}:${normalizedSeed.toUpperCase()}:variant:${variant}`,
+      );
+    }
+
+    return createDeterministicRandom(
+      `legacy-custom:${dailyDate}:${size}:${difficulty}:${normalizedSeed}:variant:${variant}`,
+    );
+  }
+
+  return createDeterministicRandom(`${dailyDate}:${size}:${difficulty}:variant:${variant}`);
+}
+
+function puzzlesMatch(left: PuzzleDefinition, right: PuzzleDefinition): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function buildPuzzleId(
+  size: number,
+  difficulty: PuzzleDifficulty,
+  dateKey: string,
+  customSeed: string | null,
+): string {
   const difficultySlug = difficulty.toLowerCase();
-  const id = dailyDate
+
+  return customSeed == null
     ? `puzzle-${dateKey}-${size}-${difficultySlug}`
-    : `puzzle-${dateKey}-${size}-${difficultySlug}-${createCustomPuzzleIdSuffix()}`;
+    : isShortCustomSeed(customSeed)
+      ? `puzzle-custom-${size}-${difficultySlug}-${customSeed}`
+      : `puzzle-${dateKey}-${size}-${difficultySlug}-${customSeed}`;
+}
+
+function buildPuzzleCandidate(
+  size: number,
+  difficulty: PuzzleDifficulty,
+  dateKey: string,
+  customSeed: string | null,
+  variant: number,
+): PuzzleDefinition {
+  const random = buildPuzzleRandomSource(
+    size,
+    difficulty,
+    dateKey,
+    customSeed ?? undefined,
+    variant,
+  );
+  const solution = buildLatinSolution(size, random);
+  const cages = buildCages(solution, difficulty, random);
 
   return {
-    id,
+    id: buildPuzzleId(size, difficulty, dateKey, customSeed),
     dailyDate: dateKey,
     size,
     difficulty,
@@ -214,15 +313,59 @@ export function generatePuzzle(
   };
 }
 
+export function generatePuzzle(
+  size: number,
+  difficulty: PuzzleDifficulty,
+  dailyDate?: string,
+  seedKey?: string,
+): PuzzleDefinition {
+  const dateKey = dailyDate ?? utcDateKey();
+  const providedSeed = seedKey?.trim();
+  const customSeed =
+    providedSeed != null && providedSeed.length > 0
+      ? isShortCustomSeed(providedSeed)
+        ? providedSeed.toUpperCase()
+        : providedSeed
+      : dailyDate
+        ? null
+        : createCustomPuzzleSeed();
+
+  let fallbackPuzzle: PuzzleDefinition | null = null;
+  let uniquePuzzle: PuzzleDefinition | null = null;
+
+  for (let variant = 0; variant < MAX_GENERATION_ATTEMPTS; variant += 1) {
+    const puzzle = buildPuzzleCandidate(size, difficulty, dateKey, customSeed, variant);
+    if (!fallbackPuzzle) {
+      fallbackPuzzle = puzzle;
+    }
+
+    if (countPuzzleSolutions(puzzle, 2) !== 1) {
+      continue;
+    }
+
+    if (!uniquePuzzle) {
+      uniquePuzzle = puzzle;
+    }
+
+    if (canSolveLogically(puzzle)) {
+      return puzzle;
+    }
+  }
+
+  return (
+    uniquePuzzle ?? fallbackPuzzle ?? buildPuzzleCandidate(size, difficulty, dateKey, customSeed, 0)
+  );
+}
+
 export async function getDailyPuzzle(date = new Date()): Promise<PuzzleDefinition> {
   const dailyDate = utcDateKey(date);
+  const generatedDailyPuzzle = generatePuzzle(4, "Medium", dailyDate);
   const cached = await loadDailyPuzzle(dailyDate);
-  if (cached) {
+
+  if (cached && puzzlesMatch(cached, generatedDailyPuzzle)) {
     return cached;
   }
 
-  const dailyPuzzle = generatePuzzle(4, "Medium", dailyDate);
-
-  await saveDailyPuzzle(dailyPuzzle);
-  return dailyPuzzle;
+  await saveDailyPuzzle(generatedDailyPuzzle);
+  return generatedDailyPuzzle;
 }

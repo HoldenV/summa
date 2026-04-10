@@ -16,12 +16,12 @@ interface LeaderboardStoreState {
   dailyFriends: LeaderboardEntry[];
   lastRefreshedAt: number | null;
   isRefreshing: boolean;
-  currentSize: number;
-  currentDifficulty: PuzzleDifficulty;
-  currentDailyDate: string | null;
+  currentBoardKey: string | null;
+  activeRequestKey: string | null;
   refreshLeaderboards: (
     userId: string,
     friendIds: string[],
+    puzzleId: string,
     size: number,
     difficulty: PuzzleDifficulty,
     dailyDate: string,
@@ -29,10 +29,23 @@ interface LeaderboardStoreState {
   ensureFresh: (
     userId: string,
     friendIds: string[],
+    puzzleId: string,
     size: number,
     difficulty: PuzzleDifficulty,
     dailyDate: string,
   ) => Promise<void>;
+}
+
+function normalizeFriendIds(friendIds: string[]): string[] {
+  return [...new Set(friendIds)].sort((left, right) => left.localeCompare(right));
+}
+
+export function buildLeaderboardScopeKey(
+  userId: string,
+  friendIds: string[],
+  puzzleId: string,
+): string {
+  return `${userId}__${puzzleId}__${normalizeFriendIds(friendIds).join(",")}`;
 }
 
 export const useLeaderboardStore = create<LeaderboardStoreState>((set, get) => ({
@@ -40,17 +53,23 @@ export const useLeaderboardStore = create<LeaderboardStoreState>((set, get) => (
   dailyFriends: [],
   lastRefreshedAt: null,
   isRefreshing: false,
-  currentSize: 4,
-  currentDifficulty: "Medium",
-  currentDailyDate: null,
-  refreshLeaderboards: async (userId, friendIds, size, difficulty, dailyDate) => {
-    set({ isRefreshing: true });
+  currentBoardKey: null,
+  activeRequestKey: null,
+  refreshLeaderboards: async (userId, friendIds, puzzleId, size, difficulty, dailyDate) => {
+    const normalizedFriendIds = normalizeFriendIds(friendIds);
+    const requestKey = buildLeaderboardScopeKey(userId, normalizedFriendIds, puzzleId);
+
+    if (get().activeRequestKey === requestKey) {
+      return;
+    }
+
+    set({ isRefreshing: true, activeRequestKey: requestKey });
 
     try {
       const [global, friends] = await Promise.all([
-        fetchLeaderboard(size, difficulty, dailyDate),
-        friendIds.length > 0
-          ? fetchFriendLeaderboard(userId, friendIds, size, difficulty, dailyDate)
+        fetchLeaderboard(puzzleId),
+        normalizedFriendIds.length > 0
+          ? fetchFriendLeaderboard(userId, normalizedFriendIds, puzzleId)
           : Promise.resolve([]),
       ]);
 
@@ -58,32 +77,35 @@ export const useLeaderboardStore = create<LeaderboardStoreState>((set, get) => (
         dailyGlobal: global,
         dailyFriends: friends,
         lastRefreshedAt: Date.now(),
-        currentSize: size,
-        currentDifficulty: difficulty,
-        currentDailyDate: dailyDate,
+        currentBoardKey: requestKey,
       });
     } catch (error) {
-      reportError(error, { stage: "refresh-leaderboards", dailyDate, size, difficulty });
+      reportError(error, {
+        stage: "refresh-leaderboards",
+        dailyDate,
+        difficulty,
+        puzzleId,
+        size,
+      });
     } finally {
-      set({ isRefreshing: false });
+      if (get().activeRequestKey === requestKey) {
+        set({ isRefreshing: false, activeRequestKey: null });
+      }
     }
   },
-  ensureFresh: async (userId, friendIds, size, difficulty, dailyDate) => {
+  ensureFresh: async (userId, friendIds, puzzleId, size, difficulty, dailyDate) => {
     const state = get();
     const lastRefreshedAt = state.lastRefreshedAt ?? 0;
-    const sizeChanged = state.currentSize !== size;
-    const difficultyChanged = state.currentDifficulty !== difficulty;
-    const dailyDateChanged = state.currentDailyDate !== dailyDate;
     const isStale = Date.now() - lastRefreshedAt > 5 * 60 * 1000;
+    const requestKey = buildLeaderboardScopeKey(userId, friendIds, puzzleId);
+    const boardChanged = state.currentBoardKey !== requestKey;
 
-    if (
-      isStale ||
-      sizeChanged ||
-      difficultyChanged ||
-      dailyDateChanged ||
-      state.dailyGlobal.length === 0
-    ) {
-      await state.refreshLeaderboards(userId, friendIds, size, difficulty, dailyDate);
+    if (state.activeRequestKey === requestKey) {
+      return;
+    }
+
+    if (isStale || boardChanged) {
+      await state.refreshLeaderboards(userId, friendIds, puzzleId, size, difficulty, dailyDate);
     }
   },
 }));

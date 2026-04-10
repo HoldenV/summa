@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Keyboard,
@@ -11,8 +11,12 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 
 import { findUserIdByUsername } from "../../data/firebase/friendRepository";
+import { fetchBestScoresForUsersOnPuzzle } from "../../data/firebase/scoreRepository";
+import { getDailyPuzzle } from "../../data/repositories/puzzleRepository";
+import { parsePuzzleCode } from "../../domain/puzzle/puzzleCode";
 import { useUserStore } from "../../state/userStore";
 import { useFriendStore } from "../../state/friendStore";
 import type { FriendRelationship } from "../../domain/friends/types";
@@ -21,6 +25,7 @@ import { useThemePalette } from "../theme/themePalette";
 
 interface FriendsScreenProps {
   onBack: () => void;
+  onStartPuzzleFromCode: (code: string) => void;
   isActive?: boolean;
 }
 
@@ -28,7 +33,11 @@ function isValidUsername(username: string): boolean {
   return /^[a-z0-9_]{3,20}$/.test(username);
 }
 
-export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
+export function FriendsScreen({
+  onBack,
+  onStartPuzzleFromCode,
+  isActive = true,
+}: Readonly<FriendsScreenProps>) {
   const palette = useThemePalette();
 
   const user = useUserStore((state) => state.user);
@@ -48,38 +57,91 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
   const accepted = relationships.filter((r: FriendRelationship) => r.status === "accepted");
 
   const [friendUsernameInput, setFriendUsernameInput] = useState("");
+  const [puzzleCodeInput, setPuzzleCodeInput] = useState("");
   const [userFound, setUserFound] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
+  const [dailyScoresByFriendId, setDailyScoresByFriendId] = useState<Record<string, number>>({});
+  const usernameLookupRequestRef = useRef(0);
+  const normalizedPuzzleCode = puzzleCodeInput.trim().toUpperCase();
+  const parsedPuzzleCode = parsePuzzleCode(normalizedPuzzleCode);
+  const acceptedFriendIds = accepted.map((friend) => friend.id).sort();
+  const acceptedFriendIdsKey = acceptedFriendIds.join(":");
 
   useEffect(() => {
     const username = friendUsernameInput.trim().toLowerCase();
     if (username.length < 3) {
+      usernameLookupRequestRef.current += 1;
       setUserFound(null);
       setIsSearching(false);
       return;
     }
 
+    const requestId = usernameLookupRequestRef.current + 1;
+    usernameLookupRequestRef.current = requestId;
+    setUserFound(null);
     setIsSearching(true);
     const timer = setTimeout(async () => {
       try {
         const targetId = await findUserIdByUsername(username);
+        if (usernameLookupRequestRef.current !== requestId) {
+          return;
+        }
         // Don't let users add themselves
         setUserFound(targetId && targetId !== user?.id ? targetId : null);
       } catch {
-        setUserFound(null);
+        if (usernameLookupRequestRef.current === requestId) {
+          setUserFound(null);
+        }
       } finally {
-        setIsSearching(false);
+        if (usernameLookupRequestRef.current === requestId) {
+          setIsSearching(false);
+        }
       }
     }, 500);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+    };
   }, [friendUsernameInput, user?.id]);
 
   useEffect(() => {
-    if (user && !user.isAnonymous) {
+    if (isActive && user && !user.isAnonymous) {
       void syncFriends(user.id);
     }
-  }, [user, syncFriends]);
+  }, [user, syncFriends, isActive]);
+
+  useEffect(() => {
+    let isCancelled = false;
+    const friendIds = acceptedFriendIdsKey.length > 0 ? acceptedFriendIdsKey.split(":") : [];
+
+    if (!isActive || friendIds.length === 0) {
+      setDailyScoresByFriendId({});
+      return () => {
+        isCancelled = true;
+      };
+    }
+
+    const loadDailyScores = async () => {
+      try {
+        const dailyPuzzle = await getDailyPuzzle();
+        const scores = await fetchBestScoresForUsersOnPuzzle(friendIds, dailyPuzzle.id);
+
+        if (!isCancelled) {
+          setDailyScoresByFriendId(scores);
+        }
+      } catch {
+        if (!isCancelled) {
+          setDailyScoresByFriendId({});
+        }
+      }
+    };
+
+    void loadDailyScores();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [acceptedFriendIdsKey, isActive]);
 
   const handleAddFriend = async () => {
     if (!user) return;
@@ -95,6 +157,16 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
         Alert.alert("Error", result.message);
       }
     }
+  };
+
+  const handlePlayPuzzleFromCode = () => {
+    if (!parsedPuzzleCode) {
+      Alert.alert("Invalid Code", "Enter a valid puzzle code to open that board.");
+      return;
+    }
+
+    Keyboard.dismiss();
+    onStartPuzzleFromCode(normalizedPuzzleCode);
   };
 
   return (
@@ -121,6 +193,47 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
                   </Text>
                 )}
               </View>
+
+              <SectionCard
+                title="Play A Friend's Puzzle"
+                subtitle="Enter a shared puzzle code"
+                palette={palette}
+              >
+                <View style={styles.providerRow}>
+                  <TextInput
+                    style={[
+                      styles.usernameInput,
+                      {
+                        borderColor: palette.border,
+                        backgroundColor: palette.background,
+                        color: palette.textPrimary,
+                      },
+                    ]}
+                    placeholder="4M7X9Q"
+                    placeholderTextColor={palette.textSecondary}
+                    value={puzzleCodeInput}
+                    onChangeText={setPuzzleCodeInput}
+                    maxLength={16}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    returnKeyType="done"
+                    onSubmitEditing={handlePlayPuzzleFromCode}
+                  />
+                  <AppButton
+                    label="Play"
+                    onPress={handlePlayPuzzleFromCode}
+                    palette={palette}
+                    kind={parsedPuzzleCode ? "primary" : "secondary"}
+                    disabled={!parsedPuzzleCode}
+                    style={{ flex: 1, height: 48 }}
+                  />
+                </View>
+                <Text style={[styles.helperText, { color: palette.textSecondary }]}>
+                  {parsedPuzzleCode
+                    ? `${parsedPuzzleCode.mode === "daily" ? "Daily" : "Shared"} ${parsedPuzzleCode.size}x${parsedPuzzleCode.size} ${parsedPuzzleCode.difficulty}`
+                    : "Daily codes start with D. Shared codes start with size and difficulty."}
+                </Text>
+              </SectionCard>
 
               <SectionCard title="Add by Username" palette={palette}>
                 <View style={styles.providerRow}>
@@ -149,7 +262,7 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
                     onPress={handleAddFriend}
                     palette={palette}
                     kind={userFound ? "primary" : "secondary"}
-                    disabled={!userFound || isLoading}
+                    disabled={!userFound || isLoading || isSearching}
                     style={{ flex: 1, height: 48 }}
                   />
                 </View>
@@ -271,26 +384,54 @@ export function FriendsScreen({ onBack }: Readonly<FriendsScreenProps>) {
                             @{friend.username}
                           </Text>
                         </View>
-                        <Pressable
-                          onPress={() => {
-                            Alert.alert(
-                              "Remove Friend",
-                              `Are you sure you want to remove ${friend.displayName}?`,
-                              [
-                                { text: "Cancel", style: "cancel" },
+                        <View style={styles.friendActions}>
+                          <View style={styles.scoreBlock}>
+                            <Text style={[styles.scoreLabel, { color: palette.textSecondary }]}>
+                              Daily
+                            </Text>
+                            <Text
+                              style={[
+                                styles.scoreValue,
                                 {
-                                  text: "Remove",
-                                  style: "destructive",
-                                  onPress: () => {
-                                    if (user) void declineRequest(user.id, friend.id);
-                                  },
+                                  color:
+                                    dailyScoresByFriendId[friend.id] != null
+                                      ? palette.accentSecondaryStrong
+                                      : palette.textSecondary,
                                 },
-                              ],
-                            );
-                          }}
-                        >
-                          <View style={[styles.dot, { backgroundColor: palette.success }]} />
-                        </Pressable>
+                              ]}
+                            >
+                              {dailyScoresByFriendId[friend.id]?.toLocaleString() ?? "---"}
+                            </Text>
+                          </View>
+                          <Pressable
+                            onPress={() => {
+                              Alert.alert(
+                                "Remove Friend",
+                                `Are you sure you want to remove ${friend.displayName}?`,
+                                [
+                                  { text: "Cancel", style: "cancel" },
+                                  {
+                                    text: "Remove",
+                                    style: "destructive",
+                                    onPress: () => {
+                                      if (user) void declineRequest(user.id, friend.id);
+                                    },
+                                  },
+                                ],
+                              );
+                            }}
+                            style={[
+                              styles.removeButton,
+                              {
+                                backgroundColor: palette.danger,
+                                borderColor: palette.danger,
+                              },
+                            ]}
+                            accessibilityLabel={`Remove ${friend.displayName}`}
+                          >
+                            <Ionicons name="close" size={18} color={palette.textOnDanger} />
+                          </Pressable>
+                        </View>
                       </View>
                     ))
                   ) : (
@@ -376,6 +517,11 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: 1.1,
   },
+  helperText: {
+    fontSize: 12,
+    fontWeight: "600",
+    minHeight: 18,
+  },
   requestList: {
     gap: 0,
   },
@@ -389,6 +535,7 @@ const styles = StyleSheet.create({
   },
   friendTextBlock: {
     gap: 2,
+    flex: 1,
   },
   friendName: {
     fontSize: 17,
@@ -401,10 +548,33 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 0.9,
   },
-  dot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+  friendActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  scoreBlock: {
+    alignItems: "flex-end",
+    gap: 2,
+    minWidth: 64,
+  },
+  scoreLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 1,
+  },
+  scoreValue: {
+    fontSize: 18,
+    fontWeight: "900",
+    letterSpacing: -0.3,
+  },
+  removeButton: {
+    width: 36,
+    height: 36,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
   actionRowInline: {
     flexDirection: "row",

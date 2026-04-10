@@ -161,9 +161,18 @@ interface SectionCardProps {
   subtitle?: string;
   palette: ThemePalette;
   children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  bodyStyle?: StyleProp<ViewStyle>;
 }
 
-export function SectionCard({ title, subtitle, palette, children }: Readonly<SectionCardProps>) {
+export function SectionCard({
+  title,
+  subtitle,
+  palette,
+  children,
+  style,
+  bodyStyle,
+}: Readonly<SectionCardProps>) {
   return (
     <View
       style={[
@@ -174,6 +183,7 @@ export function SectionCard({ title, subtitle, palette, children }: Readonly<Sec
           borderLeftWidth: 3.5,
           borderLeftColor: palette.accent,
         },
+        style,
       ]}
     >
       <View style={styles.cardHeader}>
@@ -182,7 +192,7 @@ export function SectionCard({ title, subtitle, palette, children }: Readonly<Sec
           <Text style={[styles.cardSubtitle, { color: palette.textSecondary }]}>{subtitle}</Text>
         ) : null}
       </View>
-      <View style={styles.cardBody}>{children}</View>
+      <View style={[styles.cardBody, bodyStyle]}>{children}</View>
     </View>
   );
 }

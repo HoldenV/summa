@@ -86,6 +86,8 @@ export function GameScreen({
   const undo = usePuzzleStore((state) => state.undo);
   const isRecovering = usePuzzleStore((state) => state.isRecovering);
   const recoveringCell = usePuzzleStore((state) => state.recoveringCell);
+  const isAutoSolving = usePuzzleStore((state) => state.isAutoSolving);
+  const autoSolvingCell = usePuzzleStore((state) => state.autoSolvingCell);
   const recoveriesUsed = usePuzzleStore((state) => state.recoveriesUsed);
   const hintsUsed = usePuzzleStore((state) => state.hintsUsed);
   const activeExplanation = usePuzzleStore((state) => state.activeExplanation);
@@ -95,8 +97,8 @@ export function GameScreen({
   const flashCells = usePuzzleStore((state) => state.flashCells);
 
   const softHighlightColor = useMemo(
-    () => withAlphaFromHsl(palette.accentSecondary, 0.2),
-    [palette.accentSecondary],
+    () => withAlphaFromHsl(palette.accent, 0.25),
+    [palette.accent],
   );
 
   const transitionAnim = useRef(new Animated.Value(0)).current;
@@ -300,6 +302,7 @@ export function GameScreen({
       return;
     }
 
+    let clearedValue = false;
     selectedCells.forEach((cell) => {
       if (isStrikeMode) {
         toggleCellStruckNote(cell.row, cell.col, value);
@@ -309,11 +312,16 @@ export function GameScreen({
         // Clear if tapping the exact same value
         if (grid[cell.row][cell.col] === value) {
           setCellValue(cell.row, cell.col, 0);
+          clearedValue = true;
         } else {
           setCellValue(cell.row, cell.col, value);
         }
       }
     });
+
+    if (!isStrikeMode && !isNoteMode && !clearedValue) {
+      setSelectedCells([]);
+    }
 
     triggerTapHaptic();
     setActiveNumpadValue(value);
@@ -418,11 +426,13 @@ export function GameScreen({
               showCageLabels={true}
               disableHighlighting={disableHighlighting}
               palette={palette}
-              activeNumpadValue={activeNumpadValue}
+              activeNumpadValue={
+                disableHighlighting ? 0 : (activeExplanation?.value ?? activeNumpadValue)
+              }
               errorMap={errorMap}
-              recoveringCell={recoveringCell}
+              recoveringCell={recoveringCell ?? autoSolvingCell}
               highlightedCells={highlightedCells}
-              isEditable={!isRecovering && !activeExplanation}
+              isEditable={!isRecovering && !isAutoSolving && !activeExplanation}
             />
           </View>
         </View>
@@ -460,7 +470,14 @@ export function GameScreen({
                 ]}
               >
                 {padNumbers.map((value) => {
-                  const isEnabled = value <= puzzle.size;
+                  let isEnabled = value <= puzzle.size;
+
+                  if (isEnabled && selectedCells.length > 0) {
+                    isEnabled = selectedCells.every((cell) =>
+                      isMoveValid(puzzle, grid, cell.row, cell.col, value),
+                    );
+                  }
+
                   let backgroundColor = palette.background;
                   const isSelected = activeNumpadValue === value;
 
@@ -565,7 +582,7 @@ export function GameScreen({
                   dismissExplanation();
                 }}
                 onFlashCells={(cells) =>
-                  flashCells(cells, palette.accentSecondaryStrong, softHighlightColor)
+                  flashCells(cells, palette.accentStrong, softHighlightColor)
                 }
               />
             </Animated.View>

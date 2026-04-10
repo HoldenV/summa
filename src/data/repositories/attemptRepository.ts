@@ -16,8 +16,23 @@ export async function submitAttemptToBackend(
     };
   }
 
-  if (!firebaseFirestore || !firebaseAuth?.currentUser || attempt.userId.startsWith("local-")) {
+  if (attempt.userId.startsWith("local-") || !firebaseFirestore) {
     return { success: true };
+  }
+
+  const currentUserId = firebaseAuth?.currentUser?.uid;
+  if (!currentUserId) {
+    return {
+      success: false,
+      rejectedReason: "Waiting for Firebase authentication before syncing.",
+    };
+  }
+
+  if (currentUserId !== attempt.userId) {
+    return {
+      success: false,
+      rejectedReason: "Signed-in account does not match the attempt owner.",
+    };
   }
 
   try {

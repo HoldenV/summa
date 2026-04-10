@@ -12,8 +12,11 @@ import { reportError } from "../data/observability/errorReporter";
 interface FriendStoreState {
   relationships: FriendRelationship[];
   isLoading: boolean;
+  isRefreshing: boolean;
   error: string | null;
-  syncFriends: (userId: string) => Promise<void>;
+  lastSyncedAt: number | null;
+  loadedUserId: string | null;
+  syncFriends: (userId: string, options?: { force?: boolean }) => Promise<void>;
   clearFriends: () => void;
   addFriendByUsername: (
     myUserId: string,
@@ -26,19 +29,44 @@ interface FriendStoreState {
 export const useFriendStore = create<FriendStoreState>((set, get) => ({
   relationships: [],
   isLoading: false,
+  isRefreshing: false,
   error: null,
-  syncFriends: async (userId: string) => {
-    set({ isLoading: true, error: null });
+  lastSyncedAt: null,
+  loadedUserId: null,
+  syncFriends: async (userId: string, options) => {
+    const state = get();
+    const isFresh =
+      state.loadedUserId === userId &&
+      state.lastSyncedAt != null &&
+      Date.now() - state.lastSyncedAt < 5 * 60 * 1000;
+
+    if (!options?.force && isFresh) {
+      return;
+    }
+
+    set({ isRefreshing: true, error: null });
     try {
       const friendships = await loadFriendships(userId);
-      set({ relationships: friendships, isLoading: false });
+      set({
+        relationships: friendships,
+        isRefreshing: false,
+        lastSyncedAt: Date.now(),
+        loadedUserId: userId,
+      });
     } catch (error) {
       reportError(error, { stage: "sync-friends" });
-      set({ error: "Failed to load friends.", isLoading: false });
+      set({ error: "Failed to load friends.", isRefreshing: false });
     }
   },
   clearFriends: () => {
-    set({ relationships: [], error: null, isLoading: false });
+    set({
+      relationships: [],
+      error: null,
+      isLoading: false,
+      isRefreshing: false,
+      lastSyncedAt: null,
+      loadedUserId: null,
+    });
   },
   addFriendByUsername: async (myUserId: string, username: string) => {
     set({ isLoading: true, error: null });
@@ -65,7 +93,8 @@ export const useFriendStore = create<FriendStoreState>((set, get) => ({
       }
 
       await createFriendship(myUserId, targetUserId);
-      await get().syncFriends(myUserId);
+      await get().syncFriends(myUserId, { force: true });
+      set({ isLoading: false });
       return { success: true, message: "Friend request sent!" };
     } catch (error) {
       reportError(error, { stage: "add-friend-by-username" });
@@ -77,7 +106,8 @@ export const useFriendStore = create<FriendStoreState>((set, get) => ({
     set({ isLoading: true });
     try {
       await updateFriendshipStatus(myUserId, targetUserId, "accepted");
-      await get().syncFriends(myUserId);
+      await get().syncFriends(myUserId, { force: true });
+      set({ isLoading: false });
     } catch (error) {
       reportError(error, { stage: "accept-friend-request" });
       set({ isLoading: false });
@@ -87,7 +117,8 @@ export const useFriendStore = create<FriendStoreState>((set, get) => ({
     set({ isLoading: true });
     try {
       await deleteFriendship(myUserId, targetUserId);
-      await get().syncFriends(myUserId);
+      await get().syncFriends(myUserId, { force: true });
+      set({ isLoading: false });
     } catch (error) {
       reportError(error, { stage: "decline-friend-request" });
       set({ isLoading: false });

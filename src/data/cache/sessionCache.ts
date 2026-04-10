@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import type { PendingScoreEntry } from "../../domain/account/types";
 import type { ClientAttempt } from "../../domain/attempt/types";
 import type { PuzzleDefinition } from "../../domain/puzzle/types";
 import { reportError } from "../observability/errorReporter";
@@ -57,6 +58,25 @@ export async function loadPendingAttempts(): Promise<ClientAttempt[]> {
   } catch (error) {
     reportError(error, { stage: "load-pending-attempts" });
     await AsyncStorage.removeItem(storageKeys.pendingAttempts);
+    return [];
+  }
+}
+
+export async function savePendingScores(scores: PendingScoreEntry[]): Promise<void> {
+  await AsyncStorage.setItem(storageKeys.pendingScores, JSON.stringify(scores));
+}
+
+export async function loadPendingScores(): Promise<PendingScoreEntry[]> {
+  const raw = await AsyncStorage.getItem(storageKeys.pendingScores);
+  if (!raw) {
+    return [];
+  }
+
+  try {
+    return JSON.parse(raw) as PendingScoreEntry[];
+  } catch (error) {
+    reportError(error, { stage: "load-pending-scores" });
+    await AsyncStorage.removeItem(storageKeys.pendingScores);
     return [];
   }
 }

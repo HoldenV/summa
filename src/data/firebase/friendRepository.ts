@@ -71,33 +71,39 @@ export async function deleteFriendship(currentUserId: string, targetUserId: stri
 export async function loadFriendships(userId: string): Promise<FriendRelationship[]> {
   if (!firebaseFirestore) return [];
 
-  const friendsRef = collection(firebaseFirestore, firestoreCollections.friendships);
+  const firestore = firebaseFirestore;
+  const friendsRef = collection(firestore, firestoreCollections.friendships);
   const q = query(friendsRef, where("participants", "array-contains", userId));
   const snapshot = await getDocs(q);
 
-  const relationships: FriendRelationship[] = [];
+  const relationships = await Promise.all(
+    snapshot.docs.map(async (friendshipDoc) => {
+      const data = friendshipDoc.data();
+      const otherUserId = data.participants.find((participant: string) => participant !== userId);
 
-  for (const friendshipDoc of snapshot.docs) {
-    const data = friendshipDoc.data();
-    const otherUserId = data.participants.find((p: string) => p !== userId);
+      if (!otherUserId) {
+        return null;
+      }
 
-    if (otherUserId) {
-      // Fetch the other user's profile to get their display name
-      const userRef = doc(firebaseFirestore, firestoreCollections.users, otherUserId);
+      const userRef = doc(firestore, firestoreCollections.users, otherUserId);
       const userSnap = await getDoc(userRef);
 
-      if (userSnap.exists()) {
-        const userData = userSnap.data();
-        relationships.push({
-          id: otherUserId,
-          displayName: userData.displayName || "Unknown Solver",
-          username: userData.username || "",
-          status: data.status || "accepted",
-          initiatorId: data.initiatorId || "",
-        });
+      if (!userSnap.exists()) {
+        return null;
       }
-    }
-  }
 
-  return relationships;
+      const userData = userSnap.data();
+      return {
+        id: otherUserId,
+        displayName: userData.displayName || "Unknown Solver",
+        username: userData.username || "",
+        status: data.status || "accepted",
+        initiatorId: data.initiatorId || "",
+      } satisfies FriendRelationship;
+    }),
+  );
+
+  return relationships.filter(
+    (relationship): relationship is FriendRelationship => relationship != null,
+  );
 }

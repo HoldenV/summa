@@ -22,19 +22,22 @@ function formatLastSync(lastSyncedAt: number | null): string {
 
 export function SettingsSyncPanel({ palette }: Readonly<SettingsSyncPanelProps>) {
   const syncStatus = usePuzzleStore((state) => state.syncStatus);
-  const lastAttemptSyncedAt = usePuzzleStore((state) => state.lastSyncedAt);
-  const syncPendingAttempts = usePuzzleStore((state) => state.syncPendingAttempts);
+  const lastGameDataSyncedAt = usePuzzleStore((state) => state.lastSyncedAt);
+  const pendingAttemptsCount = usePuzzleStore((state) => state.pendingAttempts.length);
+  const pendingScoresCount = usePuzzleStore((state) => state.pendingScores.length);
+  const syncPendingGameData = usePuzzleStore((state) => state.syncPendingGameData);
 
   const lastSettingsSyncedAt = useAppSettingsStore((state) => state.lastSettingsSyncedAt);
   const isSyncingSettings = useAppSettingsStore((state) => state.isSyncingSettings);
   const syncSettingsToCloud = useAppSettingsStore((state) => state.syncSettingsToCloud);
 
   const latestSyncedAt =
-    Math.max(lastAttemptSyncedAt ?? 0, lastSettingsSyncedAt ?? 0) > 0
-      ? Math.max(lastAttemptSyncedAt ?? 0, lastSettingsSyncedAt ?? 0)
+    Math.max(lastGameDataSyncedAt ?? 0, lastSettingsSyncedAt ?? 0) > 0
+      ? Math.max(lastGameDataSyncedAt ?? 0, lastSettingsSyncedAt ?? 0)
       : null;
 
   const isSyncing = isSyncingSettings || syncStatus === "pending";
+  const pendingGameItems = pendingAttemptsCount + pendingScoresCount;
 
   const runSync = () => {
     if (isSyncing) {
@@ -42,17 +45,26 @@ export function SettingsSyncPanel({ palette }: Readonly<SettingsSyncPanelProps>)
     }
 
     void (async () => {
-      await Promise.all([syncPendingAttempts(), syncSettingsToCloud()]);
+      await Promise.all([syncPendingGameData(), syncSettingsToCloud()]);
     })();
   };
 
   return (
-    <SectionCard title="Sync" subtitle="Manual sync for settings and attempts" palette={palette}>
+    <SectionCard
+      title="Sync"
+      subtitle="Manual sync for settings, scores, and attempts"
+      palette={palette}
+    >
       <View style={styles.infoRow}>
         <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>Last Synced</Text>
         <Text style={[styles.infoValue, { color: palette.textPrimary }]}>
           {formatLastSync(latestSyncedAt)}
         </Text>
+      </View>
+
+      <View style={styles.infoRow}>
+        <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>Queued</Text>
+        <Text style={[styles.infoValue, { color: palette.textPrimary }]}>{pendingGameItems}</Text>
       </View>
 
       <View style={styles.buttonRow}>

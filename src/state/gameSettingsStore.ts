@@ -6,10 +6,12 @@ import { reportError } from "../data/observability/errorReporter";
 
 interface GameSettingsStoreState {
   autoNoteBehavior: boolean;
+  autoSolveBehavior: boolean;
   disableHighlighting: boolean;
   zenMode: boolean;
   isLeftHandedMode: boolean;
   setAutoNoteBehavior: (value: boolean) => void;
+  setAutoSolveBehavior: (value: boolean) => void;
   setDisableHighlighting: (value: boolean) => void;
   setZenMode: (value: boolean) => void;
   setIsLeftHandedMode: (value: boolean) => void;
@@ -19,6 +21,7 @@ interface GameSettingsStoreState {
 
 interface PersistedGameSettings {
   autoNoteBehavior: boolean;
+  autoSolveBehavior: boolean;
   disableHighlighting: boolean;
   zenMode: boolean;
   isLeftHandedMode: boolean;
@@ -26,6 +29,7 @@ interface PersistedGameSettings {
 
 export const gameSettingsDefaults: PersistedGameSettings = {
   autoNoteBehavior: false,
+  autoSolveBehavior: true,
   disableHighlighting: true,
   zenMode: true,
   isLeftHandedMode: false,
@@ -45,6 +49,17 @@ export const useGameSettingsStore = create<GameSettingsStoreState>((set, get) =>
     set({ autoNoteBehavior: value });
     void persistGameSettings({
       autoNoteBehavior: value,
+      autoSolveBehavior: get().autoSolveBehavior,
+      disableHighlighting: get().disableHighlighting,
+      zenMode: get().zenMode,
+      isLeftHandedMode: get().isLeftHandedMode,
+    });
+  },
+  setAutoSolveBehavior: (value) => {
+    set({ autoSolveBehavior: value });
+    void persistGameSettings({
+      autoNoteBehavior: get().autoNoteBehavior,
+      autoSolveBehavior: value,
       disableHighlighting: get().disableHighlighting,
       zenMode: get().zenMode,
       isLeftHandedMode: get().isLeftHandedMode,
@@ -54,6 +69,7 @@ export const useGameSettingsStore = create<GameSettingsStoreState>((set, get) =>
     set({ disableHighlighting: value });
     void persistGameSettings({
       autoNoteBehavior: get().autoNoteBehavior,
+      autoSolveBehavior: get().autoSolveBehavior,
       disableHighlighting: value,
       zenMode: get().zenMode,
       isLeftHandedMode: get().isLeftHandedMode,
@@ -63,6 +79,7 @@ export const useGameSettingsStore = create<GameSettingsStoreState>((set, get) =>
     set({ zenMode: value });
     void persistGameSettings({
       autoNoteBehavior: get().autoNoteBehavior,
+      autoSolveBehavior: get().autoSolveBehavior,
       disableHighlighting: get().disableHighlighting,
       zenMode: value,
       isLeftHandedMode: get().isLeftHandedMode,
@@ -72,6 +89,7 @@ export const useGameSettingsStore = create<GameSettingsStoreState>((set, get) =>
     set({ isLeftHandedMode: value });
     void persistGameSettings({
       autoNoteBehavior: get().autoNoteBehavior,
+      autoSolveBehavior: get().autoSolveBehavior,
       disableHighlighting: get().disableHighlighting,
       zenMode: get().zenMode,
       isLeftHandedMode: value,
@@ -88,6 +106,7 @@ export const useGameSettingsStore = create<GameSettingsStoreState>((set, get) =>
         const parsed = JSON.parse(raw) as Partial<PersistedGameSettings>;
         set({
           autoNoteBehavior: parsed.autoNoteBehavior ?? gameSettingsDefaults.autoNoteBehavior,
+          autoSolveBehavior: parsed.autoSolveBehavior ?? gameSettingsDefaults.autoSolveBehavior,
           disableHighlighting:
             parsed.disableHighlighting ?? gameSettingsDefaults.disableHighlighting,
           zenMode: parsed.zenMode ?? gameSettingsDefaults.zenMode,

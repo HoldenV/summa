@@ -6,6 +6,7 @@ import { useFriendStore } from "../state/friendStore";
 import { useGameSettingsStore } from "../state/gameSettingsStore";
 import { usePuzzleStore } from "../state/puzzleStore";
 import { useUserStore } from "../state/userStore";
+import { useUserStatsStore } from "../state/userStatsStore";
 import type { AppRouteName } from "./types";
 
 interface AppBootstrapState {
@@ -28,6 +29,8 @@ export function useAppBootstrap(): AppBootstrapState {
   const setCurrentUserId = usePuzzleStore((state) => state.setCurrentUserId);
   const hydratePuzzle = usePuzzleStore((state) => state.hydrate);
   const initializeUser = useUserStore((state) => state.initializeUser);
+  const hydrateUserStats = useUserStatsStore((state) => state.hydrate);
+  const refreshUserStatsFromCloud = useUserStatsStore((state) => state.refreshFromCloud);
 
   useEffect(() => {
     let isActive = true;
@@ -43,13 +46,24 @@ export function useAppBootstrap(): AppBootstrapState {
         const user = useUserStore.getState().user;
         if (user) {
           setCurrentUserId(user.id);
-
-          if (!user.isAnonymous) {
-            await Promise.allSettled([syncFriends(user.id), refreshSettingsFromCloud(user.id)]);
-          }
+          await hydrateUserStats(user.id);
+        } else {
+          await hydrateUserStats(null);
         }
 
         await hydratePuzzle();
+
+        const activeUser = useUserStore.getState().user;
+        if (activeUser && !activeUser.isAnonymous) {
+          const pendingScores = usePuzzleStore
+            .getState()
+            .pendingScores.filter((score) => score.userId === activeUser.id);
+          await Promise.allSettled([
+            syncFriends(activeUser.id),
+            refreshSettingsFromCloud(activeUser.id),
+            refreshUserStatsFromCloud(activeUser.id, pendingScores),
+          ]);
+        }
       } catch (error) {
         if (error && (error as Error).stack) {
           console.error("BOOTSTRAP ERROR FULL STACK:", (error as Error).stack);
@@ -95,7 +109,9 @@ export function useAppBootstrap(): AppBootstrapState {
     hydrateGameSettings,
     hydratePuzzle,
     initializeUser,
+    hydrateUserStats,
     refreshSettingsFromCloud,
+    refreshUserStatsFromCloud,
     setCurrentUserId,
     syncFriends,
   ]);

@@ -9,6 +9,12 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function hasValidFriendshipParticipants(data) {
+      return data.participants is list
+        && data.participants.size() == 2
+        && request.auth.uid in data.participants;
+    }
+
     match /users/{userId} {
       allow read: if isSignedIn();
       allow create, update: if isOwnUser(userId);
@@ -28,7 +34,7 @@ service cloud.firestore {
     }
 
     match /attempts/{attemptId} {
-      allow read: if isSignedIn();
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
       allow create: if isSignedIn()
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.puzzleId is string
@@ -38,21 +44,31 @@ service cloud.firestore {
 
     match /scores/{scoreId} {
       allow read: if true;
-      allow create: if isSignedIn()
+      allow create, update: if isSignedIn()
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.score is number
         && request.resource.data.size is number
         && request.resource.data.difficulty is string;
-      allow update, delete: if false;
+      allow delete: if false;
     }
 
     match /friendships/{friendshipId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn()
-        && request.resource.data.participants is list
-        && request.resource.data.participants.size() == 2
-        && request.auth.uid in request.resource.data.participants;
-      allow delete: if false;
+      allow read: if isSignedIn() && request.auth.uid in resource.data.participants;
+      allow create: if isSignedIn()
+        && hasValidFriendshipParticipants(request.resource.data)
+        && request.resource.data.status == "pending"
+        && request.resource.data.initiatorId == request.auth.uid
+        && request.resource.data.createdAt is number;
+      allow update: if isSignedIn()
+        && request.auth.uid in resource.data.participants
+        && hasValidFriendshipParticipants(request.resource.data)
+        && request.resource.data.participants == resource.data.participants
+        && request.resource.data.initiatorId == resource.data.initiatorId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && resource.data.status == "pending"
+        && request.resource.data.status == "accepted"
+        && request.auth.uid != resource.data.initiatorId;
+      allow delete: if isSignedIn() && request.auth.uid in resource.data.participants;
     }
 
     match /leaderboards/{dailyDate}/{entryId} {
