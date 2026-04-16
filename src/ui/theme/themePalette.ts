@@ -167,7 +167,7 @@ function buildSemanticPalette(isDark: boolean) {
 
 // ─── Public builder ───────────────────────────────────────────────────
 
-export function buildThemePalette(accent: AccentName, isDark: boolean): ThemePalette {
+function buildThemePalette(accent: AccentName, isDark: boolean): ThemePalette {
   const cfg = themeConfigs[accent] ?? themeConfigs.slate;
 
   const basePalette = buildBasePalette(isDark, cfg.colorA, cfg.colorB);

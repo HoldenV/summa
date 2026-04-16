@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 
-import type { StartGameRequest } from "../../app/types";
 import type { PuzzleDifficulty } from "../../domain/puzzle/types";
 import { useAppSettingsStore } from "../../state/appSettingsStore";
 import { useFriendStore } from "../../state/friendStore";
@@ -12,6 +11,11 @@ import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
 type PlayStage = "sizes" | "difficulty";
+
+type StartGameRequest =
+  | { mode: "daily" }
+  | { mode: "custom"; size: number; difficulty: PuzzleDifficulty }
+  | { mode: "code"; code: string };
 
 interface HomeScreenProps {
   onStartGame: (entry: StartGameRequest) => void;

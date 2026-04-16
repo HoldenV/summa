@@ -15,14 +15,3 @@ export interface ClientAttempt {
   syncStatus: AttemptSyncStatus;
   retryCount: number;
 }
-
-export interface AttemptValidationResult {
-  accepted: boolean;
-  reason?: string;
-  canonicalScore?: number;
-}
-
-export interface AttemptSubmissionResult {
-  success: boolean;
-  rejectedReason?: string;
-}

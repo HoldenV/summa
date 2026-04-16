@@ -1,0 +1,5 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "project": ["App.tsx", "src/**/*.{ts,tsx}", "tests/**/*.ts", "scripts/**/*.mjs"],
+  "ignoreDependencies": ["expo-system-ui", "expo-updates"]
+}

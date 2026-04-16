@@ -1,5 +1,6 @@
-import { Animated, Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { isMoveValid } from "../../domain/puzzle/validator";
 import { useGameSettingsStore } from "../../state/gameSettingsStore";
@@ -95,6 +96,7 @@ export function GameScreen({
   const setHighlightedCells = usePuzzleStore((state) => state.setHighlightedCells);
   const dismissExplanation = usePuzzleStore((state) => state.dismissExplanation);
   const flashCells = usePuzzleStore((state) => state.flashCells);
+  const hapticPulse = usePuzzleStore((state) => state.hapticPulse);
 
   const softHighlightColor = useMemo(
     () => withAlphaFromHsl(palette.accent, 0.25),
@@ -102,6 +104,16 @@ export function GameScreen({
   );
 
   const transitionAnim = useRef(new Animated.Value(0)).current;
+  const lastHapticPulseRef = useRef(hapticPulse);
+
+  useEffect(() => {
+    if (hapticPulse === lastHapticPulseRef.current) {
+      return;
+    }
+
+    lastHapticPulseRef.current = hapticPulse;
+    triggerTapHaptic();
+  }, [hapticPulse]);
 
   useEffect(() => {
     if (activeExplanation) {
@@ -308,14 +320,12 @@ export function GameScreen({
         toggleCellStruckNote(cell.row, cell.col, value);
       } else if (isNoteMode) {
         toggleCellNote(cell.row, cell.col, value);
-      } else {
+      } else if (grid[cell.row][cell.col] === value) {
         // Clear if tapping the exact same value
-        if (grid[cell.row][cell.col] === value) {
-          setCellValue(cell.row, cell.col, 0);
-          clearedValue = true;
-        } else {
-          setCellValue(cell.row, cell.col, value);
-        }
+        setCellValue(cell.row, cell.col, 0);
+        clearedValue = true;
+      } else {
+        setCellValue(cell.row, cell.col, value);
       }
     });
 
@@ -743,7 +753,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   hintOverlayContainer: {
-    ...StyleSheet.absoluteFillObject,
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     paddingTop: 24, // Match helper text + gap spacing
     justifyContent: "center",
     backgroundColor: "transparent",

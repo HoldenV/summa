@@ -25,7 +25,7 @@ export interface ScoreEntry extends CompletedPuzzleRecord {
   displayName: string;
 }
 
-export interface LeaderboardEntry {
+interface LeaderboardEntry {
   userId: string;
   displayName: string;
   score: number;

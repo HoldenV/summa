@@ -6,7 +6,7 @@ import type { PuzzleDefinition } from "../../domain/puzzle/types";
 import { reportError } from "../observability/errorReporter";
 import { storageKeys } from "./storageKeys";
 
-export interface PersistedPuzzleSession {
+interface PersistedPuzzleSession {
   puzzle?: PuzzleDefinition;
   grid: number[][];
   notes?: number[][][];

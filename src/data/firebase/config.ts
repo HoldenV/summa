@@ -27,7 +27,7 @@ if (hasConfig) {
   firebaseAppInstance = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 }
 
-export const firebaseApp = firebaseAppInstance;
+const firebaseApp = firebaseAppInstance;
 
 type FirebaseAuthModule = {
   getAuth: (app?: FirebaseApp) => Auth;
@@ -35,9 +35,9 @@ type FirebaseAuthModule = {
   initializeAuth: (app: FirebaseApp, options: { persistence: unknown }) => Auth;
 };
 
-// `@firebase/auth` exposes the React Native persistence helper without breaking Node-based tests.
+// `firebase/auth` exposes the React Native persistence helper without breaking Node-based tests.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const authModule = require("@firebase/auth") as FirebaseAuthModule;
+const authModule = require("firebase/auth") as FirebaseAuthModule;
 
 export const firebaseAuth = firebaseApp
   ? (() => {

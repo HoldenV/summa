@@ -13,7 +13,7 @@ type PersistedAccentName =
   | "forest"
   | "violet";
 
-export interface PersistedUserSettings {
+interface PersistedUserSettings {
   accent: PersistedAccentName;
   isDark?: boolean;
   hapticsEnabled: boolean;

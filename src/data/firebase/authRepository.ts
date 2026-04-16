@@ -54,7 +54,7 @@ async function saveUserProfile(profile: UserProfile): Promise<void> {
   await AsyncStorage.setItem(storageKeys.userProfile, JSON.stringify(profile));
 }
 
-export async function clearUserProfile(): Promise<void> {
+async function clearUserProfile(): Promise<void> {
   await AsyncStorage.removeItem(storageKeys.userProfile);
 }
 
@@ -134,7 +134,7 @@ function defaultDisplayNameFromEmail(email: string): string {
     .join(" ");
 }
 
-export async function signInWithGoogle(): Promise<UserProfile> {
+async function signInWithGoogle(): Promise<UserProfile> {
   if (!firebaseAuth) {
     throw new Error("Firebase Auth is not configured.");
   }
@@ -305,38 +305,4 @@ export async function reserveUsername(userId: string, username: string): Promise
   } catch {
     return false;
   }
-}
-
-export async function getOrCreateAnonymousUser(): Promise<UserProfile> {
-  const saved = await loadUserProfile();
-  if (saved) {
-    return saved;
-  }
-
-  if (firebaseAuth) {
-    try {
-      const userCredential = await signInAnonymously(firebaseAuth);
-      const profile: UserProfile = {
-        id: userCredential.user.uid,
-        isAnonymous: true,
-        displayName: "Anonymous Solver",
-        provider: "guest",
-      };
-
-      await saveUserProfile(profile);
-      await syncProfileToFirestore(profile);
-      return profile;
-    } catch (error) {
-      reportError(error, { stage: "bootstrap-anonymous-auth" });
-    }
-  }
-
-  const profile: UserProfile = {
-    id: `local-${nanoid(10)}`,
-    isAnonymous: true,
-    displayName: "Anonymous Solver",
-    provider: "guest",
-  };
-  await saveUserProfile(profile);
-  return profile;
 }

@@ -1,6 +1,6 @@
 import type { PuzzleDefinition, PuzzleDifficulty } from "./types";
 
-export interface ParsedPuzzleCode {
+interface ParsedPuzzleCode {
   mode: "daily" | "custom";
   size: number;
   difficulty: PuzzleDifficulty;
@@ -75,7 +75,7 @@ function normalizedAlphanumericCode(input: string): string {
   return input
     .trim()
     .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "");
+    .replaceAll(/[^A-Z0-9]/g, "");
 }
 
 export function buildPuzzleCode(puzzle: PuzzleDefinition): string {
@@ -121,7 +121,7 @@ export function parsePuzzleCode(input: string): ParsedPuzzleCode | null {
     }
   }
 
-  const legacyMatch = /^([DC])-([3-9])-([EMHXI])-([0-9]{8})(?:-([A-Z0-9-]+))?$/.exec(normalized);
+  const legacyMatch = /^([DC])-([3-9])-([EMHXI])-(\d{8})(?:-([A-Z0-9-]+))?$/.exec(normalized);
   if (!legacyMatch) {
     return null;
   }

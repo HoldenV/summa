@@ -93,7 +93,7 @@ function replaceRecentResult(
     .slice(0, MAX_RECENT_RESULTS);
 }
 
-export function findRecentResultByPuzzleId(
+function findRecentResultByPuzzleId(
   stats: UserStats,
   puzzleId: string,
 ): CompletedPuzzleRecord | undefined {
@@ -159,13 +159,9 @@ export function calculateBestStreak(playedDates: string[]): number {
   let current = 1;
 
   for (let index = 1; index < sortedDates.length; index += 1) {
-    if (sortedDates[index] === shiftDate(sortedDates[index - 1], 1)) {
-      current += 1;
-      best = Math.max(best, current);
-      continue;
-    }
-
-    current = 1;
+    const isConsecutive = sortedDates[index] === shiftDate(sortedDates[index - 1], 1);
+    current = isConsecutive ? current + 1 : 1;
+    best = Math.max(best, current);
   }
 
   return best;

@@ -1,0 +1,12 @@
+# Core ownership baseline for all changes
+
+* @HoldenV
+
+# High-risk paths that always require explicit owner review when branch protections enforce CODEOWNERS
+
+/.github/workflows/ @HoldenV
+/src/domain/ @HoldenV
+/src/data/ @HoldenV
+/src/state/ @HoldenV
+/firebase/ @HoldenV
+/sonar-project.properties @HoldenV

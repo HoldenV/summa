@@ -4,7 +4,7 @@ import type { PuzzleDifficulty } from "../domain/puzzle/types";
 import { reportError } from "../data/observability/errorReporter";
 import { fetchLeaderboard, fetchFriendLeaderboard } from "../data/firebase/scoreRepository";
 
-export interface LeaderboardEntry {
+interface LeaderboardEntry {
   userId: string;
   displayName: string;
   score: number;

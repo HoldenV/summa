@@ -20,7 +20,7 @@ function product(values: number[]): number {
   return values.reduce((acc, value) => acc * value, 1);
 }
 
-export function isValueInRange(value: number, size: number): boolean {
+function isValueInRange(value: number, size: number): boolean {
   return Number.isInteger(value) && value >= 1 && value <= size;
 }
 

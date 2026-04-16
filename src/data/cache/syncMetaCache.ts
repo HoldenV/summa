@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { reportError } from "../observability/errorReporter";
 import { storageKeys } from "./storageKeys";
 
-export interface SyncMeta {
+interface SyncMeta {
   lastSyncedAt: number | null;
 }
 

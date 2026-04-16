@@ -56,6 +56,6 @@ Expo + React Native puzzle app backed by Firebase.
 
 ## Google Sign-In Notes
 
-- The app currently uses `expo-auth-session` and the custom redirect scheme `summa://auth`.
+- The app currently uses `@react-native-google-signin/google-signin` with the custom redirect scheme `summa://auth`.
 - Expo recommends testing OAuth flows like this in a development build or standalone build instead of Expo Go.
 - If Google sign-in fails in a native build, verify the Google and Firebase OAuth configuration matches the app scheme and runtime environment.

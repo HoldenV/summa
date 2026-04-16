@@ -3,10 +3,24 @@
 # dependencies
 node_modules/
 
+# agent and local automation artifacts
+.agents/
+.kilo/
+skills-lock.json
+
+# local Python tooling environments
+.venv/
+venv/
+__pycache__/
+
+# local tool caches
+.cache/
+
 # Expo
 .expo/
 dist/
 expo-env.d.ts
+coverage/
 
 # Native
 .kotlin/
@@ -39,6 +53,10 @@ pglite-debug.log
 # macOS
 .DS_Store
 *.pem
+
+# editors
+.vscode/
+.idea/
 
 
 # local env files

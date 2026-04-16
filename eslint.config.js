@@ -9,14 +9,29 @@ module.exports = [
       ".expo/**",
       ".agents/**",
       ".kilo/**",
+      ".venv/**",
+      "venv/**",
+      "__pycache__/**",
       "dist/**",
+      "coverage/**",
+      ".firebase/**",
+      ".scannerwork/**",
+      "ios/**",
+      "android/**",
+      ".vscode/**",
+      ".idea/**",
+      "skills-lock.json",
       "eslint.config.js",
       "firebase/**",
       "assets/**",
     ],
   },
   js.configs.recommended,
-  ...tseslint.configs.recommended,
+  ...tseslint.configs.recommendedTypeChecked,
+  {
+    files: ["**/*.js", "**/*.cjs", "**/*.mjs"],
+    ...tseslint.configs.disableTypeChecked,
+  },
   {
     files: ["**/*.ts", "**/*.tsx"],
     languageOptions: {
@@ -43,6 +58,29 @@ module.exports = [
           fixStyle: "separate-type-imports",
         },
       ],
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/ban-ts-comment": [
+        "error",
+        {
+          "ts-ignore": "allow-with-description",
+          "ts-expect-error": "allow-with-description",
+          "ts-nocheck": true,
+          "ts-check": false,
+          minimumDescriptionLength: 10,
+        },
+      ],
+      "@typescript-eslint/no-unsafe-assignment": "off",
+      "@typescript-eslint/no-unsafe-argument": "off",
+      "@typescript-eslint/no-unsafe-call": "off",
+      "@typescript-eslint/no-unsafe-member-access": "off",
+      "@typescript-eslint/no-unsafe-return": "off",
+      "@typescript-eslint/no-confusing-void-expression": "off",
+      "@typescript-eslint/no-deprecated": "off",
+      "@typescript-eslint/no-non-null-assertion": "off",
+      "@typescript-eslint/no-unnecessary-condition": "off",
+      "@typescript-eslint/no-unnecessary-type-arguments": "off",
+      "@typescript-eslint/require-await": "off",
+      "@typescript-eslint/restrict-template-expressions": "off",
     },
   },
   {
@@ -58,6 +96,7 @@ module.exports = [
             "**/state/**",
             "**/ui/**",
             "**/data/**",
+            "**/app/**",
           ],
         },
       ],
@@ -69,7 +108,29 @@ module.exports = [
       "no-restricted-imports": [
         "error",
         {
-          patterns: ["**/ui/**", "**/state/**"],
+          patterns: ["**/ui/**", "**/state/**", "**/app/**"],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/state/**/*.ts", "src/state/**/*.tsx"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: ["**/ui/**", "**/app/**"],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/ui/**/*.ts", "src/ui/**/*.tsx"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: ["**/app/**"],
         },
       ],
     },

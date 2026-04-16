@@ -32,7 +32,6 @@ import { generatePuzzle, getDailyPuzzle } from "../data/repositories/puzzleRepos
 import { syncAttempt, waitForRetryWindow } from "../data/sync/attemptSyncService";
 import { syncScore } from "../data/sync/scoreSyncService";
 import { attemptDocId, scoreDocId } from "../data/firebase/contracts";
-import { triggerTapHaptic } from "../ui/feedback/haptics";
 import { solveForHint } from "../domain/puzzle/hintEngine";
 import { useUserStore } from "./userStore";
 import { useUserStatsStore } from "./userStatsStore";
@@ -105,6 +104,7 @@ interface PuzzleStoreState {
   autoSolvingCageId: string | null;
   activeExplanation: HintExplanation | null;
   highlightedCells: Record<string, string>;
+  hapticPulse: number;
   setCurrentUserId: (userId: string) => void;
   hydrate: () => Promise<void>;
   startGame: (config: StartGameConfig) => Promise<void>;
@@ -243,6 +243,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
 
   activeExplanation: null,
   highlightedCells: {},
+  hapticPulse: 0,
 
   setCurrentUserId: (userId) => {
     set({ currentUserId: userId });
@@ -307,26 +308,28 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
   },
 
   startGame: async (config) => {
-    const nextPuzzle =
-      config.mode === "daily"
-        ? await getDailyPuzzle()
-        : config.mode === "custom"
-          ? generatePuzzle(config.size, config.difficulty)
-          : (() => {
-              const parsedCode = parsePuzzleCode(config.code);
-              if (!parsedCode) {
-                throw new Error("Invalid puzzle code.");
-              }
+    let nextPuzzle: PuzzleDefinition;
 
-              return parsedCode.mode === "daily"
-                ? generatePuzzle(parsedCode.size, parsedCode.difficulty, parsedCode.dailyDate)
-                : generatePuzzle(
-                    parsedCode.size,
-                    parsedCode.difficulty,
-                    parsedCode.dailyDate,
-                    parsedCode.seed,
-                  );
-            })();
+    if (config.mode === "daily") {
+      nextPuzzle = await getDailyPuzzle();
+    } else if (config.mode === "custom") {
+      nextPuzzle = generatePuzzle(config.size, config.difficulty);
+    } else {
+      const parsedCode = parsePuzzleCode(config.code);
+      if (!parsedCode) {
+        throw new Error("Invalid puzzle code.");
+      }
+
+      nextPuzzle =
+        parsedCode.mode === "daily"
+          ? generatePuzzle(parsedCode.size, parsedCode.difficulty, parsedCode.dailyDate)
+          : generatePuzzle(
+              parsedCode.size,
+              parsedCode.difficulty,
+              parsedCode.dailyDate,
+              parsedCode.seed,
+            );
+    }
 
     set({
       puzzle: nextPuzzle,
@@ -887,8 +890,11 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     }
 
     // Phase 1: Highlight the cell (triggers faster zoom-in animation)
-    triggerTapHaptic();
-    set({ recoveringCell: cell, recoveryQueue: nextQueue });
+    set({
+      recoveringCell: cell,
+      recoveryQueue: nextQueue,
+      hapticPulse: state.hapticPulse + 1,
+    });
 
     // Phase 2: After zoom-in, clear the value
     setTimeout(() => {
@@ -902,11 +908,11 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       const nextExcluded = cloneNotesGrid(currentState.excludedNotes);
       nextExcluded[cell.row][cell.col] = [];
 
-      triggerTapHaptic();
       set({
         grid: nextGrid,
         notes: nextNotes,
         excludedNotes: nextExcluded,
+        hapticPulse: currentState.hapticPulse + 1,
       });
 
       // Phase 3: Wait a bit more before moving to next cell
@@ -937,8 +943,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     const cell = currentSingles[0];
 
     // Phase 1: Highlight the cell (triggers zoom-in animation using recoveringCell style)
-    triggerTapHaptic();
-    set({ autoSolvingCell: cell });
+    set({ autoSolvingCell: cell, hapticPulse: state.hapticPulse + 1 });
 
     // Phase 2: After zoom-in, set the value
     setTimeout(() => {
@@ -954,12 +959,12 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       const nextExcluded = cloneNotesGrid(currentState.excludedNotes);
       nextExcluded[cell.row][cell.col] = [];
 
-      triggerTapHaptic();
       set({
         grid: nextGrid,
         notes: nextNotes,
         excludedNotes: nextExcluded,
         systemNotes: buildAutoNotes(currentState.puzzle, nextGrid),
+        hapticPulse: currentState.hapticPulse + 1,
       });
 
       // Phase 3: Wait a bit more before finding the next single

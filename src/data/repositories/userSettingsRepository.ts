@@ -4,7 +4,7 @@ import { firebaseAuth, firebaseFirestore } from "../firebase/config";
 import { firestoreCollections } from "../firebase/contracts";
 import { reportError } from "../observability/errorReporter";
 
-export interface CloudUserSettings {
+interface CloudUserSettings {
   accent: "slate" | "bone" | "ember" | "verdant" | "obsidian" | "dune" | "forest" | "violet";
   isDark?: boolean;
   hapticsEnabled: boolean;
