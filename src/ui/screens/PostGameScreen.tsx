@@ -6,7 +6,13 @@ import { useFriendStore } from "../../state/friendStore";
 import { buildLeaderboardScopeKey, useLeaderboardStore } from "../../state/leaderboardStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
-import { AppButton, AppChip, SectionCard } from "../components/AppPrimitives";
+import {
+  AppButton,
+  AppChip,
+  ScreenHeader,
+  ScreenLayout,
+  SectionCard,
+} from "../components/AppPrimitives";
 import { useThemePalette, withAlphaFromHsl } from "../theme/themePalette";
 
 type BoardTab = "friends" | "global";
@@ -144,140 +150,128 @@ export function GameReceiptScreen({
   }
 
   return (
-    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
-      <View style={[styles.content, compactLayout ? styles.contentCompact : null]}>
-        <View style={styles.header}>
-          <Text
-            style={[
-              styles.title,
-              compactLayout ? styles.titleCompact : null,
-              { color: palette.accentSecondaryStrong },
-            ]}
-          >
-            Receipt
-          </Text>
-          <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-            {puzzle.size}x{puzzle.size} {puzzle.difficulty}
-          </Text>
-        </View>
+    <ScreenLayout
+      palette={palette}
+      contentContainerStyle={[styles.content, compactLayout ? styles.contentCompact : null]}
+    >
+      <ScreenHeader
+        title="Receipt"
+        subtitle={`${puzzle.size}x${puzzle.size} ${puzzle.difficulty}`}
+        palette={palette}
+        titleStyle={compactLayout ? styles.titleCompact : undefined}
+      />
 
-        <SectionCard
-          title="Score"
-          subtitle="Final board summary"
-          palette={palette}
-          style={compactLayout ? styles.scoreCardCompact : undefined}
-        >
-          {receipt ? (
-            <>
-              <View style={styles.receiptStrip}>
-                <View
-                  style={[
-                    styles.summaryPill,
-                    { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
-                  ]}
-                >
-                  <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>Base</Text>
-                  <Text style={[styles.summaryValue, { color: palette.textPrimary }]}>
-                    {receipt.breakdown.baseScore}
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.summaryPill,
-                    { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
-                  ]}
-                >
-                  <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>Bonus</Text>
-                  <Text style={[styles.summaryValue, { color: palette.success }]}>
-                    +{receipt.breakdown.timeBonus}
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.summaryPill,
-                    { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
-                  ]}
-                >
-                  <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>
-                    Penalty
-                  </Text>
-                  <Text style={[styles.summaryValue, { color: palette.danger }]}>
-                    -{penaltyTotal}
-                  </Text>
-                </View>
-              </View>
-
+      <SectionCard
+        title="Score"
+        subtitle="Final board summary"
+        palette={palette}
+        style={compactLayout ? styles.scoreCardCompact : undefined}
+      >
+        {receipt ? (
+          <>
+            <View style={styles.receiptStrip}>
               <View
                 style={[
-                  styles.finalScoreBlock,
+                  styles.summaryPill,
                   { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
                 ]}
               >
-                <Text style={[styles.finalScoreLabel, { color: palette.textSecondary }]}>
-                  Final Score
-                </Text>
-                <Text style={[styles.finalScoreValue, { color: palette.accentStrong }]}>
-                  {receipt.totalScore}
+                <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>Base</Text>
+                <Text style={[styles.summaryValue, { color: palette.textPrimary }]}>
+                  {receipt.breakdown.baseScore}
                 </Text>
               </View>
-
-              <View style={[styles.codeRow, { borderTopColor: palette.border }]}>
-                <Text style={[styles.codeLabel, { color: palette.textSecondary }]}>Share Code</Text>
-                <Text selectable style={[styles.codeText, { color: palette.accentTertiary }]}>
-                  {puzzleCode}
+              <View
+                style={[
+                  styles.summaryPill,
+                  { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
+                ]}
+              >
+                <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>Bonus</Text>
+                <Text style={[styles.summaryValue, { color: palette.success }]}>
+                  +{receipt.breakdown.timeBonus}
                 </Text>
               </View>
-            </>
-          ) : (
-            <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
-              No receipt found yet. Complete a puzzle to populate this screen.
-            </Text>
-          )}
-        </SectionCard>
+              <View
+                style={[
+                  styles.summaryPill,
+                  { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
+                ]}
+              >
+                <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>Penalty</Text>
+                <Text style={[styles.summaryValue, { color: palette.danger }]}>
+                  -{penaltyTotal}
+                </Text>
+              </View>
+            </View>
 
-        <SectionCard
-          title="Leaderboard"
-          subtitle={tab === "friends" ? "Friends" : "Global"}
-          palette={palette}
-          style={styles.leaderboardCard}
-          bodyStyle={styles.leaderboardBody}
-        >
-          <View style={styles.tabRow}>
-            <AppChip
-              label="Friends"
-              palette={palette}
-              active={tab === "friends"}
-              onPress={() => setTab("friends")}
-            />
-            <AppChip
-              label="Global"
-              palette={palette}
-              active={tab === "global"}
-              onPress={() => setTab("global")}
-            />
-          </View>
-          <View style={styles.leaderboardContent}>{leaderboardContent}</View>
-        </SectionCard>
+            <View
+              style={[
+                styles.finalScoreBlock,
+                { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.finalScoreLabel, { color: palette.textSecondary }]}>
+                Final Score
+              </Text>
+              <Text style={[styles.finalScoreValue, { color: palette.accentStrong }]}>
+                {receipt.totalScore}
+              </Text>
+            </View>
 
-        <View style={styles.buttonRow}>
-          <AppButton
-            label="Play Again"
-            onPress={onPlayAgain}
+            <View style={[styles.codeRow, { borderTopColor: palette.border }]}>
+              <Text style={[styles.codeLabel, { color: palette.textSecondary }]}>Share Code</Text>
+              <Text selectable style={[styles.codeText, { color: palette.accentTertiary }]}>
+                {puzzleCode}
+              </Text>
+            </View>
+          </>
+        ) : (
+          <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
+            No receipt found yet. Complete a puzzle to populate this screen.
+          </Text>
+        )}
+      </SectionCard>
+
+      <SectionCard
+        title="Leaderboard"
+        subtitle={tab === "friends" ? "Friends" : "Global"}
+        palette={palette}
+        style={styles.leaderboardCard}
+        bodyStyle={styles.leaderboardBody}
+      >
+        <View style={styles.tabRow}>
+          <AppChip
+            label="Friends"
             palette={palette}
-            kind="primary"
-            style={styles.button}
+            active={tab === "friends"}
+            onPress={() => setTab("friends")}
           />
-          <AppButton label="Home" onPress={onBackHome} palette={palette} style={styles.button} />
+          <AppChip
+            label="Global"
+            palette={palette}
+            active={tab === "global"}
+            onPress={() => setTab("global")}
+          />
         </View>
+        <View style={styles.leaderboardContent}>{leaderboardContent}</View>
+      </SectionCard>
+
+      <View style={styles.buttonRow}>
+        <AppButton
+          label="Play Again"
+          onPress={onPlayAgain}
+          palette={palette}
+          kind="primary"
+          style={styles.button}
+        />
+        <AppButton label="Home" onPress={onBackHome} palette={palette} style={styles.button} />
       </View>
-    </View>
+    </ScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
   content: {
     flex: 1,
     paddingHorizontal: 18,
@@ -290,24 +284,9 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 10,
   },
-  header: {
-    gap: 2,
-  },
-  title: {
-    fontSize: 42,
-    fontWeight: "900",
-    letterSpacing: -0.8,
-    lineHeight: 42,
-  },
   titleCompact: {
     fontSize: 34,
     lineHeight: 34,
-  },
-  subtitle: {
-    fontSize: 13,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
   },
   scoreCardCompact: {
     paddingVertical: 10,

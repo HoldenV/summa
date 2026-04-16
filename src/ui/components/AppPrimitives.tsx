@@ -1,5 +1,14 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import type { StyleProp, TextStyle, ViewStyle } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
@@ -289,6 +298,72 @@ export function AppCheckbox({ label, checked, onToggle, palette }: Readonly<Chec
   );
 }
 
+interface ScreenLayoutProps {
+  palette: ThemePalette;
+  children: ReactNode;
+  withKeyboard?: boolean;
+  style?: StyleProp<ViewStyle>;
+  contentContainerStyle?: StyleProp<ViewStyle>;
+}
+
+export function ScreenLayout({
+  palette,
+  children,
+  withKeyboard = false,
+  style,
+  contentContainerStyle,
+}: Readonly<ScreenLayoutProps>) {
+  const content = <View style={[styles.screenContent, contentContainerStyle]}>{children}</View>;
+
+  const wrapper = withKeyboard ? (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      style={styles.keyboardView}
+    >
+      <Pressable style={styles.flex1} onPress={() => Keyboard.dismiss()} accessible={false}>
+        {content}
+      </Pressable>
+    </KeyboardAvoidingView>
+  ) : (
+    content
+  );
+
+  return (
+    <View style={[styles.safeArea, { backgroundColor: palette.background }, style]}>{wrapper}</View>
+  );
+}
+
+interface ScreenHeaderProps {
+  title: string;
+  subtitle?: string | ReactNode;
+  palette: ThemePalette;
+  style?: StyleProp<ViewStyle>;
+  titleStyle?: StyleProp<TextStyle>;
+}
+
+export function ScreenHeader({
+  title,
+  subtitle,
+  palette,
+  style,
+  titleStyle,
+}: Readonly<ScreenHeaderProps>) {
+  return (
+    <View style={[styles.screenHeader, style]}>
+      <Text style={[styles.screenTitle, { color: palette.accentSecondaryStrong }, titleStyle]}>
+        {title}
+      </Text>
+      {subtitle ? (
+        typeof subtitle === "string" ? (
+          <Text style={[styles.screenSubtitle, { color: palette.textSecondary }]}>{subtitle}</Text>
+        ) : (
+          subtitle
+        )
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   button: {
     borderRadius: 0,
@@ -416,5 +491,34 @@ const styles = StyleSheet.create({
   statSubValue: {
     fontSize: 12,
     fontWeight: "700",
+  },
+  safeArea: {
+    flex: 1,
+  },
+  keyboardView: {
+    flex: 1,
+  },
+  flex1: {
+    flex: 1,
+  },
+  screenContent: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 14,
+    gap: 12,
+  },
+  screenHeader: {
+    gap: 6,
+  },
+  screenTitle: {
+    fontSize: 42,
+    fontWeight: "900",
+    letterSpacing: 0.8,
+  },
+  screenSubtitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    letterSpacing: 0.7,
   },
 });

@@ -5,7 +5,13 @@ import { useFriendStore } from "../../state/friendStore";
 import { buildLeaderboardScopeKey, useLeaderboardStore } from "../../state/leaderboardStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
-import { AppBackButton, AppChip, SectionCard } from "../components/AppPrimitives";
+import {
+  AppBackButton,
+  AppChip,
+  ScreenHeader,
+  ScreenLayout,
+  SectionCard,
+} from "../components/AppPrimitives";
 import { useThemePalette, withAlphaFromHsl } from "../theme/themePalette";
 
 type BoardTab = "friends" | "global";
@@ -123,67 +129,44 @@ export function LeaderboardScreen({ onBack, isActive = true }: Readonly<Leaderbo
   }
 
   return (
-    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>Leaderboard</Text>
-          <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-            {puzzle.size}x{puzzle.size} {puzzle.difficulty}
-          </Text>
+    <ScreenLayout palette={palette} contentContainerStyle={styles.content}>
+      <ScreenHeader
+        title="Leaderboard"
+        subtitle={`${puzzle.size}x${puzzle.size} ${puzzle.difficulty}`}
+        palette={palette}
+      />
+
+      <SectionCard title="Current Board" subtitle="Scores for the active puzzle" palette={palette}>
+        <View style={styles.tabRow}>
+          <AppChip
+            label="Global"
+            palette={palette}
+            active={tab === "global"}
+            onPress={() => setTab("global")}
+          />
+          <AppChip
+            label="Friends"
+            palette={palette}
+            active={tab === "friends"}
+            onPress={() => setTab("friends")}
+          />
         </View>
 
-        <SectionCard
-          title="Current Board"
-          subtitle="Scores for the active puzzle"
-          palette={palette}
-        >
-          <View style={styles.tabRow}>
-            <AppChip
-              label="Global"
-              palette={palette}
-              active={tab === "global"}
-              onPress={() => setTab("global")}
-            />
-            <AppChip
-              label="Friends"
-              palette={palette}
-              active={tab === "friends"}
-              onPress={() => setTab("friends")}
-            />
-          </View>
+        {boardContent}
+      </SectionCard>
 
-          {boardContent}
-        </SectionCard>
-
-        <AppBackButton onPress={onBack} palette={palette} style={styles.backButton} />
-      </View>
-    </View>
+      <AppBackButton onPress={onBack} palette={palette} style={styles.backButton} />
+    </ScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
   content: {
     flex: 1,
     paddingHorizontal: 18,
     paddingTop: 18,
     paddingBottom: 14,
     gap: 10,
-  },
-  header: {
-    gap: 6,
-  },
-  title: {
-    fontSize: 42,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-  },
-  subtitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    letterSpacing: 0.7,
   },
   tabRow: {
     flexDirection: "row",

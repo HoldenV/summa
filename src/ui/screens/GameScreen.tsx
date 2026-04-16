@@ -1,10 +1,11 @@
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 
 import { isMoveValid } from "../../domain/puzzle/validator";
 import { useGameSettingsStore } from "../../state/gameSettingsStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { AppButton } from "../components/AppPrimitives";
+import { GameMetricsBar } from "../components/GameMetricsBar";
+import { NumberPad } from "../components/NumberPad";
 import { PuzzleBoard } from "../components/PuzzleBoard";
 import { triggerSuccessHaptic, triggerTapHaptic, triggerWarningHaptic } from "../feedback/haptics";
 import { useThemePalette, withAlphaFromHsl } from "../theme/themePalette";
@@ -22,15 +23,6 @@ interface GameScreenProps {
 interface SelectedCell {
   row: number;
   col: number;
-}
-
-function formatElapsed(totalSeconds: number): string {
-  const minutes = Math.floor(totalSeconds / 60)
-    .toString()
-    .padStart(2, "0");
-  const seconds = (totalSeconds % 60).toString().padStart(2, "0");
-
-  return `${minutes}:${seconds}`;
 }
 
 function buildHelperText(
@@ -339,7 +331,7 @@ export function GameScreen({
   const notesCount = notes.flat(2).filter((v) => v > 0).length;
 
   return (
-    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
+    <View style={[{ flex: 1 }, { backgroundColor: palette.background }]}>
       <Pressable style={styles.content} onPress={handleBackgroundPress}>
         <View
           style={[
@@ -356,36 +348,13 @@ export function GameScreen({
             </View>
 
             {!zenMode && (
-              <View style={styles.metricsGroup}>
-                <View style={styles.metricItem}>
-                  <Ionicons name="time-outline" size={12} color={palette.accentTertiary} />
-                  <View style={[styles.metricSeparator, { backgroundColor: palette.border }]} />
-                  <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
-                    {formatElapsed(elapsedSeconds)}
-                  </Text>
-                </View>
-                <View style={styles.metricItem}>
-                  <Ionicons name="sync-outline" size={12} color={palette.accentQuaternary} />
-                  <View style={[styles.metricSeparator, { backgroundColor: palette.border }]} />
-                  <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
-                    {recoveriesUsed}
-                  </Text>
-                </View>
-                <View style={styles.metricItem}>
-                  <Ionicons name="pencil-outline" size={12} color={palette.accent} />
-                  <View style={[styles.metricSeparator, { backgroundColor: palette.border }]} />
-                  <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
-                    {notesCount}
-                  </Text>
-                </View>
-                <View style={styles.metricItem}>
-                  <Ionicons name="bulb-outline" size={12} color={palette.accentSecondary} />
-                  <View style={[styles.metricSeparator, { backgroundColor: palette.border }]} />
-                  <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
-                    {hintsUsed}
-                  </Text>
-                </View>
-              </View>
+              <GameMetricsBar
+                palette={palette}
+                elapsedSeconds={elapsedSeconds}
+                recoveriesUsed={recoveriesUsed}
+                notesCount={notesCount}
+                hintsUsed={hintsUsed}
+              />
             )}
           </View>
 
@@ -472,58 +441,24 @@ export function GameScreen({
             <View
               style={[styles.inputRow, { flexDirection: isLeftHandedMode ? "row" : "row-reverse" }]}
             >
-              <View
-                style={[
-                  styles.numberPad,
-                  { borderColor: palette.accent, backgroundColor: palette.surface },
-                ]}
-              >
-                {padNumbers.map((value) => {
-                  let isEnabled = value <= puzzle.size;
-
-                  if (isEnabled && selectedCells.length > 0) {
-                    isEnabled = selectedCells.every((cell) =>
-                      isMoveValid(puzzle, grid, cell.row, cell.col, value),
-                    );
-                  }
-
-                  let backgroundColor = palette.background;
-                  const isSelected = activeNumpadValue === value;
-
-                  if (!isEnabled) {
-                    backgroundColor = palette.surfaceMuted;
-                  } else if (isSelected) {
-                    backgroundColor = palette.accentSecondarySoft;
-                  }
-
-                  return (
-                    <Pressable
-                      key={value}
-                      onPress={() => applyValue(value)}
-                      onLongPress={() => {
-                        triggerTapHaptic();
-                        const nextValue = value === activeNumpadValue ? 0 : value;
-                        setActiveNumpadValue(nextValue);
-                        setStrikeMode(false);
-                        setNoteMode(nextValue > 0);
-                      }}
-                      disabled={!isEnabled}
-                      style={[
-                        styles.padKey,
-                        {
-                          borderColor: isSelected ? palette.accent : palette.border,
-                          backgroundColor,
-                          opacity: isEnabled ? 1 : 0.45,
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.padKeyLabel, { color: palette.textPrimary }]}>
-                        {value}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+              <NumberPad
+                palette={palette}
+                padNumbers={padNumbers}
+                puzzleSize={puzzle.size}
+                activeNumpadValue={activeNumpadValue}
+                selectedCellsLength={selectedCells.length}
+                isMoveValidForSelected={(val) =>
+                  selectedCells.every((cell) => isMoveValid(puzzle, grid, cell.row, cell.col, val))
+                }
+                onApplyValue={applyValue}
+                onLongPressValue={(value) => {
+                  triggerTapHaptic();
+                  const nextValue = value === activeNumpadValue ? 0 : value;
+                  setActiveNumpadValue(nextValue);
+                  setStrikeMode(false);
+                  setNoteMode(nextValue > 0);
+                }}
+              />
 
               <View style={styles.optionsColumn}>
                 <AppButton
@@ -603,9 +538,6 @@ export function GameScreen({
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
   content: {
     flex: 1,
     paddingHorizontal: 16,
@@ -627,33 +559,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 16,
-  },
-  metricsGroup: {
-    flex: 1,
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
-  },
-  metricItem: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 8,
-    gap: 2,
-  },
-  metricSeparator: {
-    width: 12,
-    height: 1,
-    opacity: 0.5,
-  },
-  metricLabel: {
-    fontSize: 9,
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  metricValue: {
-    fontSize: 13,
-    fontWeight: "900",
   },
   menuButton: {
     width: 44,
@@ -708,32 +613,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
-  },
-  numberPad: {
-    borderWidth: 1,
-    borderRadius: 0,
-    flex: 1,
-    aspectRatio: 1,
-    alignSelf: "flex-start",
-    padding: 6,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 4,
-    justifyContent: "center",
-    alignContent: "center",
-  },
-  padKey: {
-    width: "30%",
-    height: "30%",
-    aspectRatio: 1,
-    borderWidth: 1,
-    borderRadius: 0,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  padKeyLabel: {
-    fontSize: 20,
-    fontWeight: "900",
   },
   optionsColumn: {
     width: 100,

@@ -1,21 +1,12 @@
 import { useState } from "react";
-import {
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { isGoogleSignInConfigured } from "../../data/firebase/authRepository";
 import { useFriendStore } from "../../state/friendStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
 import { useUserStatsStore } from "../../state/userStatsStore";
-import { AppBackButton, AppButton } from "../components/AppPrimitives";
+import { AppBackButton, AppButton, ScreenHeader, ScreenLayout } from "../components/AppPrimitives";
 import { useThemePalette } from "../theme/themePalette";
 
 interface LoginScreenProps {
@@ -137,162 +128,152 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
   };
 
   return (
-    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.keyboardView}
-      >
-        <Pressable style={{ flex: 1 }} onPress={Keyboard.dismiss} accessible={false}>
-          <View style={styles.content}>
-            <View style={styles.hero}>
-              <Text style={[styles.title, { color: palette.accentStrong }]}>Summa</Text>
-              <Text style={[styles.subtitle, { color: palette.accentTertiary }]}>
-                A math sudoku game
-              </Text>
+    <ScreenLayout palette={palette} withKeyboard contentContainerStyle={styles.content}>
+      <ScreenHeader
+        title="Summa"
+        subtitle={
+          <Text style={[styles.subtitle, { color: palette.accentTertiary }]}>
+            A math sudoku game
+          </Text>
+        }
+        palette={palette}
+        style={styles.hero}
+        titleStyle={[styles.title, { color: palette.accentStrong }]}
+      />
+
+      <View style={styles.actionContainer}>
+        {authError ? (
+          <Text style={[styles.errorText, { color: palette.danger }]}>{authError}</Text>
+        ) : null}
+
+        {loginView === "options" ? (
+          <View style={styles.buttonStack}>
+            <View style={styles.buttonRow}>
+              <AppButton
+                label={googleButtonLabel}
+                onPress={() => handleProviderSignIn("google")}
+                palette={palette}
+                kind="primary"
+                disabled={isSigningIn || !googleConfigured}
+                isLoading={isSigningIn && pendingAction === "google"}
+                style={{ flex: 1 }}
+              />
             </View>
-
-            <View style={styles.actionContainer}>
-              {authError ? (
-                <Text style={[styles.errorText, { color: palette.danger }]}>{authError}</Text>
-              ) : null}
-
-              {loginView === "options" ? (
-                <View style={styles.buttonStack}>
-                  <View style={styles.buttonRow}>
-                    <AppButton
-                      label={googleButtonLabel}
-                      onPress={() => handleProviderSignIn("google")}
-                      palette={palette}
-                      kind="primary"
-                      disabled={isSigningIn || !googleConfigured}
-                      isLoading={isSigningIn && pendingAction === "google"}
-                      style={{ flex: 1 }}
-                    />
-                  </View>
-                  <View style={styles.buttonRow}>
-                    <AppButton
-                      label="Continue with Email"
-                      onPress={() => {
-                        setAuthError(null);
-                        setLoginView("email");
-                      }}
-                      palette={palette}
-                      disabled={isSigningIn}
-                      style={{ flex: 1 }}
-                    />
-                  </View>
-                  <View style={styles.buttonRow}>
-                    <AppButton
-                      label="Continue as Guest"
-                      onPress={() => handleProviderSignIn("guest")}
-                      palette={palette}
-                      kind="secondary"
-                      disabled={isSigningIn}
-                      isLoading={isSigningIn && pendingAction === "guest"}
-                      style={{ flex: 1 }}
-                    />
-                  </View>
-                </View>
-              ) : (
-                <View
-                  style={[
-                    styles.inputPanel,
-                    { borderColor: palette.accent, backgroundColor: palette.backgroundAlt },
-                  ]}
-                >
-                  <Text style={[styles.panelLabel, { color: palette.textSecondary }]}>
-                    Email and Password
-                  </Text>
-                  <TextInput
-                    style={[
-                      styles.input,
-                      {
-                        borderColor: palette.border,
-                        backgroundColor: palette.background,
-                        color: palette.textPrimary,
-                      },
-                    ]}
-                    placeholder="email@example.com"
-                    placeholderTextColor={palette.textSecondary}
-                    value={emailInput}
-                    onChangeText={setEmailInput}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    textContentType="emailAddress"
-                    returnKeyType="done"
-                    onSubmitEditing={() => Keyboard.dismiss()}
-                  />
-                  <TextInput
-                    style={[
-                      styles.input,
-                      {
-                        borderColor: palette.border,
-                        backgroundColor: palette.background,
-                        color: palette.textPrimary,
-                      },
-                    ]}
-                    placeholder="password"
-                    placeholderTextColor={palette.textSecondary}
-                    value={passwordInput}
-                    onChangeText={setPasswordInput}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    secureTextEntry
-                    textContentType="password"
-                    returnKeyType="done"
-                    onSubmitEditing={() => Keyboard.dismiss()}
-                  />
-                  <View style={styles.buttonStack}>
-                    <View style={styles.buttonRow}>
-                      <AppButton
-                        label="Sign In"
-                        onPress={() => handleEmailAuth("email-sign-in")}
-                        palette={palette}
-                        disabled={isSigningIn || !emailReady}
-                        isLoading={isSigningIn && pendingAction === "email-sign-in"}
-                        style={{ flex: 1 }}
-                      />
-                    </View>
-                    <View style={styles.buttonRow}>
-                      <AppButton
-                        label="Create Account"
-                        onPress={() => handleEmailAuth("email-create")}
-                        palette={palette}
-                        kind="primary"
-                        disabled={isSigningIn || !emailReady}
-                        isLoading={isSigningIn && pendingAction === "email-create"}
-                        style={{ flex: 1 }}
-                      />
-                    </View>
-                  </View>
-                </View>
-              )}
-
-              {!googleConfigured && loginView === "options" ? (
-                <Text style={[styles.helperText, { color: palette.textSecondary }]}>
-                  Add `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` to enable Google sign-in.
-                </Text>
-              ) : null}
+            <View style={styles.buttonRow}>
+              <AppButton
+                label="Continue with Email"
+                onPress={() => {
+                  setAuthError(null);
+                  setLoginView("email");
+                }}
+                palette={palette}
+                disabled={isSigningIn}
+                style={{ flex: 1 }}
+              />
             </View>
-
-            {loginView === "email" ? (
-              <AppBackButton onPress={showOptions} palette={palette} style={styles.backButton} />
-            ) : null}
+            <View style={styles.buttonRow}>
+              <AppButton
+                label="Continue as Guest"
+                onPress={() => handleProviderSignIn("guest")}
+                palette={palette}
+                kind="secondary"
+                disabled={isSigningIn}
+                isLoading={isSigningIn && pendingAction === "guest"}
+                style={{ flex: 1 }}
+              />
+            </View>
           </View>
-        </Pressable>
-      </KeyboardAvoidingView>
-    </View>
+        ) : (
+          <View
+            style={[
+              styles.inputPanel,
+              { borderColor: palette.accent, backgroundColor: palette.backgroundAlt },
+            ]}
+          >
+            <Text style={[styles.panelLabel, { color: palette.textSecondary }]}>
+              Email and Password
+            </Text>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  borderColor: palette.border,
+                  backgroundColor: palette.background,
+                  color: palette.textPrimary,
+                },
+              ]}
+              placeholder="email@example.com"
+              placeholderTextColor={palette.textSecondary}
+              value={emailInput}
+              onChangeText={setEmailInput}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              textContentType="emailAddress"
+              returnKeyType="done"
+              onSubmitEditing={() => Keyboard.dismiss()}
+            />
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  borderColor: palette.border,
+                  backgroundColor: palette.background,
+                  color: palette.textPrimary,
+                },
+              ]}
+              placeholder="password"
+              placeholderTextColor={palette.textSecondary}
+              value={passwordInput}
+              onChangeText={setPasswordInput}
+              autoCapitalize="none"
+              autoCorrect={false}
+              secureTextEntry
+              textContentType="password"
+              returnKeyType="done"
+              onSubmitEditing={() => Keyboard.dismiss()}
+            />
+            <View style={styles.buttonStack}>
+              <View style={styles.buttonRow}>
+                <AppButton
+                  label="Sign In"
+                  onPress={() => handleEmailAuth("email-sign-in")}
+                  palette={palette}
+                  disabled={isSigningIn || !emailReady}
+                  isLoading={isSigningIn && pendingAction === "email-sign-in"}
+                  style={{ flex: 1 }}
+                />
+              </View>
+              <View style={styles.buttonRow}>
+                <AppButton
+                  label="Create Account"
+                  onPress={() => handleEmailAuth("email-create")}
+                  palette={palette}
+                  kind="primary"
+                  disabled={isSigningIn || !emailReady}
+                  isLoading={isSigningIn && pendingAction === "email-create"}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            </View>
+          </View>
+        )}
+
+        {!googleConfigured && loginView === "options" ? (
+          <Text style={[styles.helperText, { color: palette.textSecondary }]}>
+            Add `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` to enable Google sign-in.
+          </Text>
+        ) : null}
+      </View>
+
+      {loginView === "email" ? (
+        <AppBackButton onPress={showOptions} palette={palette} style={styles.backButton} />
+      ) : null}
+    </ScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
-  keyboardView: {
-    flex: 1,
-  },
   content: {
     flex: 1,
     paddingHorizontal: 22,

@@ -4,7 +4,13 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { appSettingsDefaults, useAppSettingsStore } from "../../state/appSettingsStore";
 import { gameSettingsDefaults, useGameSettingsStore } from "../../state/gameSettingsStore";
 import { themeDefaults, type AccentName, useThemeStore } from "../../state/themeStore";
-import { AppBackButton, AppButton, AppChip, SectionCard } from "../components/AppPrimitives";
+import {
+  AppBackButton,
+  AppButton,
+  AppChip,
+  ScreenLayout,
+  SectionCard,
+} from "../components/AppPrimitives";
 import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
@@ -142,133 +148,124 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
   const showDeveloperHint = typeof devHintRemaining === "number";
 
   return (
-    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <Pressable onPress={onTitlePress}>
-            <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>
-              Global Settings
-            </Text>
-          </Pressable>
-          <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-            Tune your app profile{isDeveloper ? ", developer" : ""}
+    <ScreenLayout palette={palette} contentContainerStyle={styles.content}>
+      <View style={styles.header}>
+        <Pressable onPress={onTitlePress}>
+          <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>
+            Global Settings
           </Text>
-          {showDeveloperHint ? (
-            <Text style={[styles.devHint, { color: palette.textSecondary, marginTop: 8 }]}>
-              {devHintRemaining} more {devHintRemaining === 1 ? "press" : "presses"} to become a
-              developer
-            </Text>
-          ) : null}
-        </View>
-
-        <SectionCard title="Accent Theme" subtitle="Choose your color style" palette={palette}>
-          <View style={styles.optionRow}>
-            {accentOptions.map((option) => (
-              <AppChip
-                key={option.value}
-                label={option.label}
-                palette={palette}
-                active={accent === option.value}
-                onPress={() => onAccentChange(option.value)}
-              />
-            ))}
-          </View>
-        </SectionCard>
-
-        <SectionCard title="Night Mode" subtitle="Dark or light appearance" palette={palette}>
-          <View style={styles.optionRow}>
-            <AppChip
-              label="Dark"
-              palette={palette}
-              active={isDark}
-              onPress={() => onDarkModeChange(true)}
-            />
-            <AppChip
-              label="Light"
-              palette={palette}
-              active={!isDark}
-              onPress={() => onDarkModeChange(false)}
-            />
-          </View>
-        </SectionCard>
-
-        <SectionCard
-          title="Feedback"
-          subtitle="Tactile response for interactions"
-          palette={palette}
-        >
-          <View style={styles.optionRow}>
-            <AppChip
-              label="Haptics On"
-              palette={palette}
-              active={hapticsEnabled}
-              onPress={() => {
-                setShowResetConfirmation(false);
-                setHapticsEnabled(true).catch(() => undefined);
-              }}
-            />
-            <AppChip
-              label="Haptics Off"
-              palette={palette}
-              active={!hapticsEnabled}
-              onPress={() => {
-                setShowResetConfirmation(false);
-                setHapticsEnabled(false).catch(() => undefined);
-              }}
-            />
-          </View>
-        </SectionCard>
-
-        <SectionCard title="Animations" subtitle="Screen transition effects" palette={palette}>
-          <Pressable
-            onPress={() => {
-              triggerTapHaptic();
-              setShowResetConfirmation(false);
-              setAnimationsDisabled(!animationsDisabled).catch(() => undefined);
-            }}
-            style={styles.checkboxRow}
-          >
-            <View
-              style={[
-                styles.checkbox,
-                { borderColor: palette.border },
-                animationsDisabled && {
-                  backgroundColor: palette.accent,
-                  borderColor: palette.accent,
-                },
-              ]}
-            >
-              {animationsDisabled && (
-                <Text style={[styles.checkmark, { color: palette.textOnAccent }]}>✓</Text>
-              )}
-            </View>
-            <Text style={[styles.checkboxLabel, { color: palette.textPrimary }]}>
-              Disable animations
-            </Text>
-          </Pressable>
-        </SectionCard>
-
-        {hasNonDefaultSettings ? (
-          <View style={styles.actionRow}>
-            <AppButton
-              label={showResetConfirmation ? "Confirm" : "Reset All Settings"}
-              onPress={handleResetPress}
-              palette={palette}
-              kind={showResetConfirmation ? "danger" : "secondary"}
-            />
-          </View>
+        </Pressable>
+        <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
+          Tune your app profile{isDeveloper ? ", developer" : ""}
+        </Text>
+        {showDeveloperHint ? (
+          <Text style={[styles.devHint, { color: palette.textSecondary, marginTop: 8 }]}>
+            {devHintRemaining} more {devHintRemaining === 1 ? "press" : "presses"} to become a
+            developer
+          </Text>
         ) : null}
-
-        <AppBackButton onPress={handleBack} palette={palette} style={styles.backButton} />
       </View>
-    </View>
+
+      <SectionCard title="Accent Theme" subtitle="Choose your color style" palette={palette}>
+        <View style={styles.optionRow}>
+          {accentOptions.map((option) => (
+            <AppChip
+              key={option.value}
+              label={option.label}
+              palette={palette}
+              active={accent === option.value}
+              onPress={() => onAccentChange(option.value)}
+            />
+          ))}
+        </View>
+      </SectionCard>
+
+      <SectionCard title="Night Mode" subtitle="Dark or light appearance" palette={palette}>
+        <View style={styles.optionRow}>
+          <AppChip
+            label="Dark"
+            palette={palette}
+            active={isDark}
+            onPress={() => onDarkModeChange(true)}
+          />
+          <AppChip
+            label="Light"
+            palette={palette}
+            active={!isDark}
+            onPress={() => onDarkModeChange(false)}
+          />
+        </View>
+      </SectionCard>
+
+      <SectionCard title="Feedback" subtitle="Tactile response for interactions" palette={palette}>
+        <View style={styles.optionRow}>
+          <AppChip
+            label="Haptics On"
+            palette={palette}
+            active={hapticsEnabled}
+            onPress={() => {
+              setShowResetConfirmation(false);
+              setHapticsEnabled(true).catch(() => undefined);
+            }}
+          />
+          <AppChip
+            label="Haptics Off"
+            palette={palette}
+            active={!hapticsEnabled}
+            onPress={() => {
+              setShowResetConfirmation(false);
+              setHapticsEnabled(false).catch(() => undefined);
+            }}
+          />
+        </View>
+      </SectionCard>
+
+      <SectionCard title="Animations" subtitle="Screen transition effects" palette={palette}>
+        <Pressable
+          onPress={() => {
+            triggerTapHaptic();
+            setShowResetConfirmation(false);
+            setAnimationsDisabled(!animationsDisabled).catch(() => undefined);
+          }}
+          style={styles.checkboxRow}
+        >
+          <View
+            style={[
+              styles.checkbox,
+              { borderColor: palette.border },
+              animationsDisabled && {
+                backgroundColor: palette.accent,
+                borderColor: palette.accent,
+              },
+            ]}
+          >
+            {animationsDisabled && (
+              <Text style={[styles.checkmark, { color: palette.textOnAccent }]}>✓</Text>
+            )}
+          </View>
+          <Text style={[styles.checkboxLabel, { color: palette.textPrimary }]}>
+            Disable animations
+          </Text>
+        </Pressable>
+      </SectionCard>
+
+      {hasNonDefaultSettings ? (
+        <View style={styles.actionRow}>
+          <AppButton
+            label={showResetConfirmation ? "Confirm" : "Reset All Settings"}
+            onPress={handleResetPress}
+            palette={palette}
+            kind={showResetConfirmation ? "danger" : "secondary"}
+          />
+        </View>
+      ) : null}
+
+      <AppBackButton onPress={handleBack} palette={palette} style={styles.backButton} />
+    </ScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
   content: {
     flex: 1,
     paddingHorizontal: 18,
