@@ -111,13 +111,13 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
   const onAccentChange = (nextAccent: AccentName) => {
     setShowResetConfirmation(false);
     setAccent(nextAccent);
-    void persistCurrentSettings();
+    persistCurrentSettings().catch(() => undefined);
   };
 
   const onDarkModeChange = (dark: boolean) => {
     setShowResetConfirmation(false);
     setIsDark(dark);
-    void persistCurrentSettings();
+    persistCurrentSettings().catch(() => undefined);
   };
 
   const handleResetPress = () => {
@@ -127,11 +127,11 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
     }
 
     setShowResetConfirmation(false);
-    void (async () => {
+    (async () => {
       await resetToDefaults();
       // `resetGameSettingsToDefaults` is synchronous; do not await a non-Promise
       resetGameSettingsToDefaults();
-    })();
+    })().catch(() => undefined);
   };
 
   const handleBack = () => {
@@ -204,7 +204,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
               active={hapticsEnabled}
               onPress={() => {
                 setShowResetConfirmation(false);
-                void setHapticsEnabled(true);
+                setHapticsEnabled(true).catch(() => undefined);
               }}
             />
             <AppChip
@@ -213,7 +213,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
               active={!hapticsEnabled}
               onPress={() => {
                 setShowResetConfirmation(false);
-                void setHapticsEnabled(false);
+                setHapticsEnabled(false).catch(() => undefined);
               }}
             />
           </View>
@@ -224,7 +224,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
             onPress={() => {
               triggerTapHaptic();
               setShowResetConfirmation(false);
-              void setAnimationsDisabled(!animationsDisabled);
+              setAnimationsDisabled(!animationsDisabled).catch(() => undefined);
             }}
             style={styles.checkboxRow}
           >

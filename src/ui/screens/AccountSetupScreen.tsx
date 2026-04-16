@@ -25,7 +25,10 @@ function isValidUsername(username: string): boolean {
   return /^[a-z0-9_]{3,20}$/.test(username);
 }
 
-export function AccountSetupScreen({ onComplete }: Readonly<AccountSetupScreenProps>) {
+export function AccountSetupScreen({
+  onComplete,
+  isActive = true,
+}: Readonly<AccountSetupScreenProps>) {
   const palette = useThemePalette();
 
   const setUsername = useUserStore((state) => state.setUsername);
@@ -69,7 +72,7 @@ export function AccountSetupScreen({ onComplete }: Readonly<AccountSetupScreenPr
 
     setIsChecking(true);
     debounceRef.current = setTimeout(() => {
-      void checkAvailability(usernameInput);
+      checkAvailability(usernameInput).catch(() => undefined);
     }, 400);
 
     return () => {
@@ -163,7 +166,7 @@ export function AccountSetupScreen({ onComplete }: Readonly<AccountSetupScreenPr
                   maxLength={20}
                   autoCapitalize="none"
                   autoCorrect={false}
-                  autoFocus
+                  autoFocus={isActive}
                   returnKeyType="done"
                   onSubmitEditing={() => Keyboard.dismiss()}
                 />

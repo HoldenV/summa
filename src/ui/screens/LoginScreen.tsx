@@ -71,13 +71,13 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
     setCurrentUserId(user.id);
     await hydrateUserStats(user.id);
     if (!user.isAnonymous) {
-      void syncFriends(user.id);
-      void refreshUserStatsFromCloud(
+      syncFriends(user.id).catch(() => undefined);
+      refreshUserStatsFromCloud(
         user.id,
         pendingScores.filter((score) => score.userId === user.id),
-      );
+      ).catch(() => undefined);
     }
-    void syncPendingGameData();
+    syncPendingGameData().catch(() => undefined);
     onLoginSuccess();
   };
 

@@ -61,14 +61,14 @@ export function GameReceiptScreen({
 
   useEffect(() => {
     if (isActive && user && !user.isAnonymous) {
-      void refreshLeaderboards(
+      refreshLeaderboards(
         user.id,
         friendIds,
         puzzle.id,
         puzzle.size,
         puzzle.difficulty,
         puzzle.dailyDate,
-      );
+      ).catch(() => undefined);
     }
   }, [
     user,
@@ -81,12 +81,17 @@ export function GameReceiptScreen({
     isActive,
   ]);
 
-  const activeBoard =
-    hasCurrentBoardData && tab === "friends"
-      ? dailyFriends
-      : hasCurrentBoardData
-        ? dailyGlobal
-        : [];
+  const activeBoard = (() => {
+    if (!hasCurrentBoardData) {
+      return [];
+    }
+
+    if (tab === "friends") {
+      return dailyFriends;
+    }
+
+    return dailyGlobal;
+  })();
   const currentUserHighlight = useMemo(
     () => withAlphaFromHsl(palette.accentSoft, 0.38),
     [palette.accentSoft],

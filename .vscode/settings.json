@@ -3,8 +3,12 @@
   "editor.codeActionsOnSave": {
     "source.fixAll.eslint": "explicit"
   },
+  "js/ts.tsserver.maxMemory": 4096,
   "eslint.useFlatConfig": true,
+  "eslint.run": "onType",
+  "eslint.workingDirectories": [{ "mode": "auto" }],
   "eslint.validate": ["javascript", "javascriptreact", "typescript", "typescriptreact"],
+  "problems.showCurrentInStatus": true,
   "json.schemaDownload.trustedDomains": {
     "https://raw.githubusercontent.com/": true
   },

@@ -25,7 +25,7 @@ export default function SummaApp() {
     setRoute("loading");
     const loadingStartedAt = Date.now();
 
-    void startGame(request)
+    startGame(request)
       .then(async () => {
         const isDeveloper = useAppSettingsStore.getState().isDeveloper;
         const minLoadingMs = isDeveloper ? 1000 : 0;

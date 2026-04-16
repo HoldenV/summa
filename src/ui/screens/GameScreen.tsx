@@ -1,6 +1,5 @@
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { isMoveValid } from "../../domain/puzzle/validator";
 import { useGameSettingsStore } from "../../state/gameSettingsStore";
@@ -340,7 +339,7 @@ export function GameScreen({
   const notesCount = notes.flat(2).filter((v) => v > 0).length;
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]}>
+    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <Pressable style={styles.content} onPress={handleBackgroundPress}>
         <View
           style={[
@@ -599,7 +598,7 @@ export function GameScreen({
           )}
         </View>
       </Pressable>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -750,7 +749,7 @@ const styles = StyleSheet.create({
   },
   inputStack: {
     flex: 1,
-    justifyContent: "center",
+    justifyContent: "flex-start",
   },
   hintOverlayContainer: {
     position: "absolute",

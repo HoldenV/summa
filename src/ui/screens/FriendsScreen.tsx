@@ -64,8 +64,49 @@ export function FriendsScreen({
   const usernameLookupRequestRef = useRef(0);
   const normalizedPuzzleCode = puzzleCodeInput.trim().toUpperCase();
   const parsedPuzzleCode = parsePuzzleCode(normalizedPuzzleCode);
-  const acceptedFriendIds = accepted.map((friend) => friend.id).sort();
+  const puzzleCodeSummary = (() => {
+    if (!parsedPuzzleCode) {
+      return "Daily codes start with D. Shared codes start with size and difficulty.";
+    }
+
+    const modeLabel = parsedPuzzleCode.mode === "daily" ? "Daily" : "Shared";
+    return `${modeLabel} ${parsedPuzzleCode.size}x${parsedPuzzleCode.size} ${parsedPuzzleCode.difficulty}`;
+  })();
+  const acceptedFriendIds = accepted
+    .map((friend) => friend.id)
+    .sort((left, right) => {
+      return left.localeCompare(right);
+    });
   const acceptedFriendIdsKey = acceptedFriendIds.join(":");
+
+  const handleAcceptRequest = (targetUserId: string) => {
+    if (!user) {
+      return;
+    }
+
+    acceptRequest(user.id, targetUserId).catch(() => undefined);
+  };
+
+  const handleDeclineRequest = (targetUserId: string) => {
+    if (!user) {
+      return;
+    }
+
+    declineRequest(user.id, targetUserId).catch(() => undefined);
+  };
+
+  const handleConfirmRemoveFriend = (friend: FriendRelationship) => {
+    Alert.alert("Remove Friend", `Are you sure you want to remove ${friend.displayName}?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: () => {
+          handleDeclineRequest(friend.id);
+        },
+      },
+    ]);
+  };
 
   useEffect(() => {
     const username = friendUsernameInput.trim().toLowerCase();
@@ -106,7 +147,7 @@ export function FriendsScreen({
 
   useEffect(() => {
     if (isActive && user && !user.isAnonymous) {
-      void syncFriends(user.id);
+      syncFriends(user.id).catch(() => undefined);
     }
   }, [user, syncFriends, isActive]);
 
@@ -136,7 +177,7 @@ export function FriendsScreen({
       }
     };
 
-    void loadDailyScores();
+    loadDailyScores().catch(() => undefined);
 
     return () => {
       isCancelled = true;
@@ -229,9 +270,7 @@ export function FriendsScreen({
                   />
                 </View>
                 <Text style={[styles.helperText, { color: palette.textSecondary }]}>
-                  {parsedPuzzleCode
-                    ? `${parsedPuzzleCode.mode === "daily" ? "Daily" : "Shared"} ${parsedPuzzleCode.size}x${parsedPuzzleCode.size} ${parsedPuzzleCode.difficulty}`
-                    : "Daily codes start with D. Shared codes start with size and difficulty."}
+                  {puzzleCodeSummary}
                 </Text>
               </SectionCard>
 
@@ -296,9 +335,7 @@ export function FriendsScreen({
                         </View>
                         <View style={styles.actionRowInline}>
                           <Pressable
-                            onPress={() => {
-                              if (user) void acceptRequest(user.id, req.id);
-                            }}
+                            onPress={() => handleAcceptRequest(req.id)}
                             style={[styles.miniButton, { backgroundColor: palette.success }]}
                           >
                             <Text style={[styles.miniButtonText, { color: palette.textOnAccent }]}>
@@ -306,9 +343,7 @@ export function FriendsScreen({
                             </Text>
                           </Pressable>
                           <Pressable
-                            onPress={() => {
-                              if (user) void declineRequest(user.id, req.id);
-                            }}
+                            onPress={() => handleDeclineRequest(req.id)}
                             style={[
                               styles.miniButton,
                               {
@@ -346,9 +381,7 @@ export function FriendsScreen({
                           </Text>
                         </View>
                         <Pressable
-                          onPress={() => {
-                            if (user) void declineRequest(user.id, req.id);
-                          }}
+                          onPress={() => handleDeclineRequest(req.id)}
                           style={[
                             styles.miniButton,
                             {
@@ -371,69 +404,58 @@ export function FriendsScreen({
               <SectionCard title="My Friends" subtitle="Accepted connections" palette={palette}>
                 <View style={styles.requestList}>
                   {accepted.length > 0 ? (
-                    accepted.map((friend: FriendRelationship) => (
-                      <View
-                        key={friend.id}
-                        style={[styles.friendRow, { borderBottomColor: palette.border }]}
-                      >
-                        <View style={styles.friendTextBlock}>
-                          <Text style={[styles.friendName, { color: palette.textPrimary }]}>
-                            {friend.displayName}
-                          </Text>
-                          <Text style={[styles.friendMeta, { color: palette.textSecondary }]}>
-                            @{friend.username}
-                          </Text>
-                        </View>
-                        <View style={styles.friendActions}>
-                          <View style={styles.scoreBlock}>
-                            <Text style={[styles.scoreLabel, { color: palette.textSecondary }]}>
-                              Daily
+                    accepted.map((friend: FriendRelationship) => {
+                      const friendDailyScore = dailyScoresByFriendId[friend.id];
+                      const hasFriendDailyScore = typeof friendDailyScore === "number";
+
+                      return (
+                        <View
+                          key={friend.id}
+                          style={[styles.friendRow, { borderBottomColor: palette.border }]}
+                        >
+                          <View style={styles.friendTextBlock}>
+                            <Text style={[styles.friendName, { color: palette.textPrimary }]}>
+                              {friend.displayName}
                             </Text>
-                            <Text
-                              style={[
-                                styles.scoreValue,
-                                {
-                                  color:
-                                    dailyScoresByFriendId[friend.id] != null
-                                      ? palette.accentTertiary
-                                      : palette.textSecondary,
-                                },
-                              ]}
-                            >
-                              {dailyScoresByFriendId[friend.id]?.toLocaleString() ?? "---"}
+                            <Text style={[styles.friendMeta, { color: palette.textSecondary }]}>
+                              @{friend.username}
                             </Text>
                           </View>
-                          <Pressable
-                            onPress={() => {
-                              Alert.alert(
-                                "Remove Friend",
-                                `Are you sure you want to remove ${friend.displayName}?`,
-                                [
-                                  { text: "Cancel", style: "cancel" },
+                          <View style={styles.friendActions}>
+                            <View style={styles.scoreBlock}>
+                              <Text style={[styles.scoreLabel, { color: palette.textSecondary }]}>
+                                Daily
+                              </Text>
+                              <Text
+                                style={[
+                                  styles.scoreValue,
                                   {
-                                    text: "Remove",
-                                    style: "destructive",
-                                    onPress: () => {
-                                      if (user) void declineRequest(user.id, friend.id);
-                                    },
+                                    color: hasFriendDailyScore
+                                      ? palette.accentTertiary
+                                      : palette.textSecondary,
                                   },
-                                ],
-                              );
-                            }}
-                            style={[
-                              styles.removeButton,
-                              {
-                                backgroundColor: palette.danger,
-                                borderColor: palette.danger,
-                              },
-                            ]}
-                            accessibilityLabel={`Remove ${friend.displayName}`}
-                          >
-                            <Ionicons name="close" size={18} color={palette.textOnDanger} />
-                          </Pressable>
+                                ]}
+                              >
+                                {hasFriendDailyScore ? friendDailyScore.toLocaleString() : "---"}
+                              </Text>
+                            </View>
+                            <Pressable
+                              onPress={() => handleConfirmRemoveFriend(friend)}
+                              style={[
+                                styles.removeButton,
+                                {
+                                  backgroundColor: palette.danger,
+                                  borderColor: palette.danger,
+                                },
+                              ]}
+                              accessibilityLabel={`Remove ${friend.displayName}`}
+                            >
+                              <Ionicons name="close" size={18} color={palette.textOnDanger} />
+                            </Pressable>
+                          </View>
                         </View>
-                      </View>
-                    ))
+                      );
+                    })
                   ) : (
                     <View style={styles.emptyState}>
                       <Text

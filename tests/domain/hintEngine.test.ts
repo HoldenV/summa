@@ -83,7 +83,7 @@ describe("hint engine", () => {
 
   it("falls back to a review hint instead of leaking a solution value", () => {
     const emptyGrid = Array.from({ length: ambiguousPuzzle.size }, () =>
-      Array(ambiguousPuzzle.size).fill(0),
+      new Array(ambiguousPuzzle.size).fill(0),
     );
 
     const hint = solveForHint(ambiguousPuzzle, emptyGrid);

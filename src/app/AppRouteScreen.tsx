@@ -29,19 +29,29 @@ interface AppRouteScreenProps {
   resumeGame: () => void;
 }
 
+const ALL_APP_ROUTES: readonly AppRouteName[] = [
+  "splash",
+  "home",
+  "login",
+  "account-setup",
+  "global-settings",
+  "account",
+  "loading",
+  "game",
+  "game-settings",
+  "game-receipt",
+  "friends",
+  "leaderboard",
+];
+
 /**
- * Two-layer screen transition engine.
+ * Persistent multi-layer transition engine.
  *
- * Layer A and Layer B alternate roles as "front" and "back" screens.
- * Both layers are ALWAYS mounted — we never conditionally add/remove them,
- * which eliminates the mount-flash that caused the flicker.
+ * Every route screen is mounted once and kept alive, so route changes avoid
+ * costly mount work and preserve local screen state.
  *
- * Each layer has its own Animated.Value for translateX driven with
- * useNativeDriver: true so animations run on the UI thread (no JS jank).
- *
- * On interruption mid-flight, the outgoing layer simply starts animating
- * from wherever it currently is — no snap, no reset. The incoming layer
- * always starts from fully offscreen.
+ * Each route has an Animated.Value for translateX. We animate the incoming
+ * and outgoing routes while all other routes remain parked offscreen.
  */
 export function AppRouteScreen({
   route,
@@ -57,22 +67,24 @@ export function AppRouteScreen({
   const palette = useThemePalette();
   const animationsDisabled = useAppSettingsStore((state) => state.animationsDisabled);
 
-  // Layer state: each layer holds a route and an Animated.Value for translateX.
-  // We alternate which layer is "front" (visible, interactive).
-  const [layerARoute, setLayerARoute] = useState<AppRouteName>(route);
-  const [layerBRoute, setLayerBRoute] = useState<AppRouteName>(route);
-  // Which layer is currently the "front" (destination) layer — used for render
-  const [frontLayer, setFrontLayer] = useState<"A" | "B">("A");
+  const [frontRoute, setFrontRoute] = useState<AppRouteName>(route);
+  const [outgoingRoute, setOutgoingRoute] = useState<AppRouteName | null>(null);
   const [isTransitioning, setIsTransitioning] = useState(false);
 
-  const layerATranslateX = useRef(new Animated.Value(0)).current;
-  const layerBTranslateX = useRef(new Animated.Value(0)).current;
+  const routeTranslateXByRouteRef = useRef<Record<AppRouteName, Animated.Value>>(
+    ALL_APP_ROUTES.reduce(
+      (acc, routeName) => {
+        acc[routeName] = new Animated.Value(routeName === route ? 0 : width);
+        return acc;
+      },
+      {} as Record<AppRouteName, Animated.Value>,
+    ),
+  );
+  const routeTranslateXByRoute = routeTranslateXByRouteRef.current;
 
   const animRef = useRef<Animated.CompositeAnimation | null>(null);
   const generationRef = useRef(0);
   const currentRouteRef = useRef<AppRouteName>(route);
-  // Ref-mirror of frontLayer so the effect doesn't depend on the state variable
-  const frontLayerRef = useRef<"A" | "B">("A");
 
   const homeForwardRoutes = useMemo<AppRouteName[]>(
     () => ["game-receipt", "game-settings", "splash", "login", "account-setup"],
@@ -117,6 +129,32 @@ export function AppRouteScreen({
   );
 
   useLayoutEffect(() => {
+    for (const routeName of ALL_APP_ROUTES) {
+      if (routeName === frontRoute) {
+        if (!isTransitioning) {
+          routeTranslateXByRoute[routeName].setValue(0);
+        }
+        continue;
+      }
+
+      if (isTransitioning && routeName === outgoingRoute) {
+        continue;
+      }
+
+      routeTranslateXByRoute[routeName].setValue(width);
+    }
+  }, [width, frontRoute, isTransitioning, outgoingRoute, routeTranslateXByRoute]);
+
+  useLayoutEffect(() => {
+    return () => {
+      if (animRef.current) {
+        animRef.current.stop();
+        animRef.current = null;
+      }
+    };
+  }, []);
+
+  useLayoutEffect(() => {
     if (route === currentRouteRef.current) return;
 
     const gen = ++generationRef.current;
@@ -130,37 +168,25 @@ export function AppRouteScreen({
     }
 
     const direction = getSlideDirection(prevRoute, route);
+    const incomingTranslateX = routeTranslateXByRoute[route];
+    const outgoingTranslateX = routeTranslateXByRoute[prevRoute];
 
-    // Determine which layer becomes the new front (toggle A↔B)
-    const currentFront = frontLayerRef.current;
-    const newFrontLayer = currentFront === "A" ? "B" : "A";
-    frontLayerRef.current = newFrontLayer;
-
-    const incomingTranslateX = newFrontLayer === "A" ? layerATranslateX : layerBTranslateX;
-    const outgoingTranslateX = newFrontLayer === "A" ? layerBTranslateX : layerATranslateX;
-
-    // Set the new route on the incoming layer BEFORE making it visible.
-    // The outgoing layer keeps its current route (it's sliding away).
-    if (newFrontLayer === "A") {
-      setLayerARoute(route);
-    } else {
-      setLayerBRoute(route);
-    }
+    setFrontRoute(route);
+    setOutgoingRoute(prevRoute);
 
     if (animationsDisabled) {
       // Instant transition — no animation
       incomingTranslateX.setValue(0);
-      outgoingTranslateX.setValue(-width * direction);
-      setFrontLayer(newFrontLayer);
-      setIsTransitioning(false);
+      outgoingTranslateX.setValue(width);
 
-      // Pre-warm the other layer so the next transition is "A -> A -> C" instead of "A -> B -> C"
-      // This eliminates the stale-screen flash.
-      if (newFrontLayer === "A") {
-        setLayerBRoute(route);
-      } else {
-        setLayerARoute(route);
+      for (const routeName of ALL_APP_ROUTES) {
+        if (routeName !== route) {
+          routeTranslateXByRoute[routeName].setValue(width);
+        }
       }
+
+      setOutgoingRoute(null);
+      setIsTransitioning(false);
       return;
     }
 
@@ -168,8 +194,6 @@ export function AppRouteScreen({
     // useLayoutEffect runs before paint, so the user never sees it at x=0.
     incomingTranslateX.setValue(width * direction);
 
-    // Flip z-order so incoming is on top and mark transitioning
-    setFrontLayer(newFrontLayer);
     setIsTransitioning(true);
 
     // Animate both layers simultaneously
@@ -195,18 +219,18 @@ export function AppRouteScreen({
     anim.start(() => {
       if (gen === generationRef.current) {
         animRef.current = null;
-        setIsTransitioning(false);
 
-        // After the animation finishes, update the back layer to match the front layer.
-        // This ensures the next navigation starts from a "clean" slate.
-        if (frontLayerRef.current === "A") {
-          setLayerBRoute(route);
-        } else {
-          setLayerARoute(route);
+        for (const routeName of ALL_APP_ROUTES) {
+          if (routeName !== currentRouteRef.current) {
+            routeTranslateXByRoute[routeName].setValue(width);
+          }
         }
+
+        setOutgoingRoute(null);
+        setIsTransitioning(false);
       }
     });
-  }, [route, layerATranslateX, layerBTranslateX, width, animationsDisabled, getSlideDirection]);
+  }, [route, width, animationsDisabled, getSlideDirection, routeTranslateXByRoute]);
 
   const renderScreen = (targetRoute: AppRouteName, isActive: boolean) => {
     switch (targetRoute) {
@@ -300,42 +324,36 @@ export function AppRouteScreen({
     bottom: targetRoute === "splash" ? 0 : insets.bottom,
   });
 
-  // Front layer gets pointer events; back layer is touch-disabled.
-  // Buttons on the front layer are always active, even during animations,
-  // so the user can tap mid-transition and trigger the next navigation.
-  const layerAIsFront = frontLayer === "A";
-
-  // During transition, BOTH layers are active to ensure internal animations/effects
-  // don't freeze while a screen is sliding away.
-  const layerAActive = layerAIsFront || isTransitioning;
-  const layerBActive = !layerAIsFront || isTransitioning;
-
   return (
     <View style={[styles.container, { backgroundColor: palette.background }]}>
-      <Animated.View
-        pointerEvents={layerAIsFront ? "auto" : "none"}
-        style={[
-          getLayerFrame(layerARoute),
-          {
-            zIndex: layerAIsFront ? 2 : 1,
-            transform: [{ translateX: layerATranslateX }],
-          },
-        ]}
-      >
-        {renderScreen(layerARoute, layerAActive)}
-      </Animated.View>
-      <Animated.View
-        pointerEvents={layerAIsFront ? "none" : "auto"}
-        style={[
-          getLayerFrame(layerBRoute),
-          {
-            zIndex: layerAIsFront ? 1 : 2,
-            transform: [{ translateX: layerBTranslateX }],
-          },
-        ]}
-      >
-        {renderScreen(layerBRoute, layerBActive)}
-      </Animated.View>
+      {ALL_APP_ROUTES.map((routeName) => {
+        const isRouteFront = routeName === frontRoute;
+        const isRouteOutgoing = routeName === outgoingRoute;
+        const isRouteActive = isRouteFront || (isTransitioning && isRouteOutgoing);
+        let layerZIndex = 0;
+
+        if (isRouteFront) {
+          layerZIndex = 2;
+        } else if (isRouteOutgoing) {
+          layerZIndex = 1;
+        }
+
+        return (
+          <Animated.View
+            key={routeName}
+            pointerEvents={isRouteFront ? "auto" : "none"}
+            style={[
+              getLayerFrame(routeName),
+              {
+                zIndex: layerZIndex,
+                transform: [{ translateX: routeTranslateXByRoute[routeName] }],
+              },
+            ]}
+          >
+            {renderScreen(routeName, isRouteActive)}
+          </Animated.View>
+        );
+      })}
     </View>
   );
 }

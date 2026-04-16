@@ -27,7 +27,8 @@ function hashSeed(seed: string): number {
   let hash = 2166136261;
 
   for (const char of seed) {
-    hash ^= char.charCodeAt(0);
+    const codePoint = char.codePointAt(0) ?? 0;
+    hash ^= codePoint;
     hash = Math.imul(hash, 16777619);
   }
 
@@ -279,11 +280,15 @@ function buildPuzzleId(
 ): string {
   const difficultySlug = difficulty.toLowerCase();
 
-  return customSeed == null
-    ? `puzzle-${dateKey}-${size}-${difficultySlug}`
-    : isShortCustomSeed(customSeed)
-      ? `puzzle-custom-${size}-${difficultySlug}-${customSeed}`
-      : `puzzle-${dateKey}-${size}-${difficultySlug}-${customSeed}`;
+  if (customSeed == null) {
+    return `puzzle-${dateKey}-${size}-${difficultySlug}`;
+  }
+
+  if (isShortCustomSeed(customSeed)) {
+    return `puzzle-custom-${size}-${difficultySlug}-${customSeed}`;
+  }
+
+  return `puzzle-${dateKey}-${size}-${difficultySlug}-${customSeed}`;
 }
 
 function buildPuzzleCandidate(
@@ -321,31 +326,28 @@ export function generatePuzzle(
 ): PuzzleDefinition {
   const dateKey = dailyDate ?? utcDateKey();
   const providedSeed = seedKey?.trim();
-  const customSeed =
-    providedSeed != null && providedSeed.length > 0
-      ? isShortCustomSeed(providedSeed)
-        ? providedSeed.toUpperCase()
-        : providedSeed
-      : dailyDate
-        ? null
-        : createCustomPuzzleSeed();
+  let customSeed: string | null;
+
+  if (providedSeed != null && providedSeed.length > 0) {
+    customSeed = isShortCustomSeed(providedSeed) ? providedSeed.toUpperCase() : providedSeed;
+  } else if (dailyDate) {
+    customSeed = null;
+  } else {
+    customSeed = createCustomPuzzleSeed();
+  }
 
   let fallbackPuzzle: PuzzleDefinition | null = null;
   let uniquePuzzle: PuzzleDefinition | null = null;
 
   for (let variant = 0; variant < MAX_GENERATION_ATTEMPTS; variant += 1) {
     const puzzle = buildPuzzleCandidate(size, difficulty, dateKey, customSeed, variant);
-    if (!fallbackPuzzle) {
-      fallbackPuzzle = puzzle;
-    }
+    fallbackPuzzle ??= puzzle;
 
     if (countPuzzleSolutions(puzzle, 2) !== 1) {
       continue;
     }
 
-    if (!uniquePuzzle) {
-      uniquePuzzle = puzzle;
-    }
+    uniquePuzzle ??= puzzle;
 
     if (canSolveLogically(puzzle)) {
       return puzzle;

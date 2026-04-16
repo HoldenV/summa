@@ -17,6 +17,8 @@ type StartGameRequest =
   | { mode: "custom"; size: number; difficulty: PuzzleDifficulty }
   | { mode: "code"; code: string };
 
+const FLOW_TRANSITION_DURATION_MS = 400;
+
 interface HomeScreenProps {
   onStartGame: (entry: StartGameRequest) => void;
   onResumeGame: () => void;
@@ -36,6 +38,7 @@ export function HomeScreen({
   onOpenFriends,
   onOpenLeaderboard,
   onNavigateToLogin,
+  isActive = true,
 }: Readonly<HomeScreenProps>) {
   const palette = useThemePalette();
   const user = useUserStore((state) => state.user);
@@ -193,6 +196,44 @@ export function HomeScreen({
     }
   };
 
+  useEffect(() => {
+    if (isActive) {
+      return;
+    }
+
+    stopPlayFlowAnim();
+    stopStageAnim();
+
+    if (hintTimeoutRef.current) {
+      clearTimeout(hintTimeoutRef.current);
+      hintTimeoutRef.current = null;
+    }
+
+    setShowGuestPlayHint(false);
+    setIsPlayFlow(false);
+    setPlayStage("sizes");
+    setSelectedSize(4);
+
+    homeOptionsOpacity.setValue(1);
+    homeOptionsTranslateX.setValue(0);
+    playOpacity.setValue(0);
+    playTranslateX.setValue(120);
+    sizeOpacity.setValue(1);
+    sizeTranslateX.setValue(0);
+    diffOpacity.setValue(0);
+    diffTranslateX.setValue(120);
+  }, [
+    diffOpacity,
+    diffTranslateX,
+    homeOptionsOpacity,
+    homeOptionsTranslateX,
+    isActive,
+    playOpacity,
+    playTranslateX,
+    sizeOpacity,
+    sizeTranslateX,
+  ]);
+
   const beginPlayFlow = () => {
     if (isPlayFlow) {
       return;
@@ -220,25 +261,25 @@ export function HomeScreen({
     const anim = Animated.parallel([
       Animated.timing(homeOptionsOpacity, {
         toValue: 0,
-        duration: 550,
+        duration: FLOW_TRANSITION_DURATION_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(homeOptionsTranslateX, {
         toValue: -460,
-        duration: 550,
+        duration: FLOW_TRANSITION_DURATION_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(playOpacity, {
         toValue: 1,
-        duration: 550,
+        duration: FLOW_TRANSITION_DURATION_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(playTranslateX, {
         toValue: 0,
-        duration: 550,
+        duration: FLOW_TRANSITION_DURATION_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
@@ -264,25 +305,25 @@ export function HomeScreen({
     const anim = Animated.parallel([
       Animated.timing(sizeOpacity, {
         toValue: 0,
-        duration: 550,
+        duration: FLOW_TRANSITION_DURATION_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(sizeTranslateX, {
         toValue: -120,
-        duration: 550,
+        duration: FLOW_TRANSITION_DURATION_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(diffOpacity, {
         toValue: 1,
-        duration: 550,
+        duration: FLOW_TRANSITION_DURATION_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(diffTranslateX, {
         toValue: 0,
-        duration: 550,
+        duration: FLOW_TRANSITION_DURATION_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
@@ -308,25 +349,25 @@ export function HomeScreen({
     const anim = Animated.parallel([
       Animated.timing(sizeOpacity, {
         toValue: 1,
-        duration: 550,
+        duration: FLOW_TRANSITION_DURATION_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(sizeTranslateX, {
         toValue: 0,
-        duration: 550,
+        duration: FLOW_TRANSITION_DURATION_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(diffOpacity, {
         toValue: 0,
-        duration: 550,
+        duration: FLOW_TRANSITION_DURATION_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(diffTranslateX, {
         toValue: 120,
-        duration: 550,
+        duration: FLOW_TRANSITION_DURATION_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
@@ -359,25 +400,25 @@ export function HomeScreen({
     const anim = Animated.parallel([
       Animated.timing(homeOptionsOpacity, {
         toValue: 1,
-        duration: 550,
+        duration: FLOW_TRANSITION_DURATION_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(homeOptionsTranslateX, {
         toValue: 0,
-        duration: 550,
+        duration: FLOW_TRANSITION_DURATION_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(playOpacity, {
         toValue: 0,
-        duration: 550,
+        duration: FLOW_TRANSITION_DURATION_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(playTranslateX, {
         toValue: 120,
-        duration: 550,
+        duration: FLOW_TRANSITION_DURATION_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),

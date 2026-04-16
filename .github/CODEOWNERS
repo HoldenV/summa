@@ -9,4 +9,4 @@
 /src/data/ @HoldenV
 /src/state/ @HoldenV
 /firebase/ @HoldenV
-/sonar-project.properties @HoldenV
+/config/quality/sonar-project.properties @HoldenV

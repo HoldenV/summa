@@ -5,7 +5,11 @@ import { useThemePalette } from "../theme/themePalette";
 
 const INDICATOR_DELAY_MS = 500;
 
-export function LoadingScreen({ isActive = true }: { isActive?: boolean }) {
+interface LoadingScreenProps {
+  isActive?: boolean;
+}
+
+export function LoadingScreen({ isActive = true }: Readonly<LoadingScreenProps>) {
   const palette = useThemePalette();
   const [showIndicator, setShowIndicator] = useState(false);
 

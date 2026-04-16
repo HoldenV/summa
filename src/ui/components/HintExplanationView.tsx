@@ -54,7 +54,7 @@ export function HintExplanationView({
           if (explanation.value !== undefined) {
             const valStr = explanation.value.toString();
             // Using capture group so the delimiter (valStr) is kept in the array
-            const valParts = part.split(new RegExp(`\\b(${valStr})\\b`, "g"));
+            const valParts = part.split(new RegExp(String.raw`\b(${valStr})\b`, "g"));
             if (valParts.length > 1) {
               return (
                 <Text key={partKey}>
