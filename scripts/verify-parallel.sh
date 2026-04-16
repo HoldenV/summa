@@ -39,8 +39,8 @@ done
 
 wait || true
 
-declare -a failed_indices
-declare -a failed_task_names
+failed_indices=()
+failed_task_names=()
 
 for i in "${!task_names[@]}"; do
   status_file="$tmp_dir/$i.status"
@@ -56,15 +56,18 @@ for i in "${!task_names[@]}"; do
   fi
 done
 
-if [[ "${#failed_indices[@]}" -eq 0 ]]; then
+failed_count="${#failed_indices[@]}"
+
+if [[ "$failed_count" -eq 0 ]]; then
   echo "No problems found!"
   exit 0
 fi
 
-echo "Parallel verify failed (${#failed_indices[@]}/${#task_names[@]} tasks)." >&2
+echo "Parallel verify failed ($failed_count/${#task_names[@]} tasks)." >&2
 echo "Failing tasks: ${failed_task_names[*]}" >&2
 
-for failure in "${failed_indices[@]}"; do
+for failed_i in "${!failed_indices[@]}"; do
+  failure="${failed_indices[$failed_i]}"
   i="${failure%%:*}"
   status="${failure##*:}"
 
