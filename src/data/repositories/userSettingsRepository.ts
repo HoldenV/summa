@@ -5,7 +5,8 @@ import { firestoreCollections } from "../firebase/contracts";
 import { reportError } from "../observability/errorReporter";
 
 export interface CloudUserSettings {
-  accent: "obsidian" | "dune" | "forest" | "violet";
+  accent: "slate" | "bone" | "ember" | "verdant" | "obsidian" | "dune" | "forest" | "violet";
+  isDark?: boolean;
   hapticsEnabled: boolean;
   animationsDisabled?: boolean;
   isDeveloper?: boolean;

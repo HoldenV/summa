@@ -143,7 +143,7 @@ export function AccountSetupScreen({ onComplete }: Readonly<AccountSetupScreenPr
               <View
                 style={[
                   styles.inputPanel,
-                  { borderColor: palette.accentSecondary, backgroundColor: palette.surface },
+                  { borderColor: palette.accent, backgroundColor: palette.backgroundAlt },
                 ]}
               >
                 <Text style={[styles.inputLabel, { color: palette.textSecondary }]}>USERNAME</Text>

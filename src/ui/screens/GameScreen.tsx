@@ -349,21 +349,21 @@ export function GameScreen({
             {!zenMode && (
               <View style={styles.metricsGroup}>
                 <View style={styles.metricItem}>
-                  <Ionicons name="time-outline" size={12} color={palette.accentSecondary} />
+                  <Ionicons name="time-outline" size={12} color={palette.accentTertiary} />
                   <View style={[styles.metricSeparator, { backgroundColor: palette.border }]} />
                   <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
                     {formatElapsed(elapsedSeconds)}
                   </Text>
                 </View>
                 <View style={styles.metricItem}>
-                  <Ionicons name="sync-outline" size={12} color={palette.accentSecondary} />
+                  <Ionicons name="sync-outline" size={12} color={palette.accentQuaternary} />
                   <View style={[styles.metricSeparator, { backgroundColor: palette.border }]} />
                   <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
                     {recoveriesUsed}
                   </Text>
                 </View>
                 <View style={styles.metricItem}>
-                  <Ionicons name="pencil-outline" size={12} color={palette.accentSecondary} />
+                  <Ionicons name="pencil-outline" size={12} color={palette.accent} />
                   <View style={[styles.metricSeparator, { backgroundColor: palette.border }]} />
                   <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
                     {notesCount}
@@ -466,7 +466,7 @@ export function GameScreen({
               <View
                 style={[
                   styles.numberPad,
-                  { borderColor: palette.accentSecondary, backgroundColor: palette.surface },
+                  { borderColor: palette.accent, backgroundColor: palette.surface },
                 ]}
               >
                 {padNumbers.map((value) => {

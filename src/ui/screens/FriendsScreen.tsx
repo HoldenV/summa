@@ -185,7 +185,7 @@ export function FriendsScreen({
                 {user?.username ? (
                   <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
                     Your username:{" "}
-                    <Text style={{ color: palette.accentSecondaryStrong }}>@{user.username}</Text>
+                    <Text style={{ color: palette.accentTertiary }}>@{user.username}</Text>
                   </Text>
                 ) : (
                   <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
@@ -395,7 +395,7 @@ export function FriendsScreen({
                                 {
                                   color:
                                     dailyScoresByFriendId[friend.id] != null
-                                      ? palette.accentSecondaryStrong
+                                      ? palette.accentTertiary
                                       : palette.textSecondary,
                                 },
                               ]}

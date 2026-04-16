@@ -146,7 +146,7 @@ export function AppBackButton({
       }}
       style={[
         styles.backButton,
-        { borderColor: palette.accentSecondary, backgroundColor: palette.surface },
+        { borderColor: palette.accent, backgroundColor: palette.backgroundAlt },
         style,
       ]}
     >
@@ -178,7 +178,7 @@ export function SectionCard({
       style={[
         styles.card,
         {
-          backgroundColor: palette.surface,
+          backgroundColor: palette.backgroundAlt,
           borderColor: palette.border,
           borderLeftWidth: 3.5,
           borderLeftColor: palette.accent,

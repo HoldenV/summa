@@ -81,7 +81,7 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
                   label="Best"
                   value={stats.highestScore}
                   palette={palette}
-                  color={palette.accentStrong}
+                  color={palette.accentTertiary}
                 />
               </View>
               <View style={styles.gridRow}>
@@ -90,7 +90,12 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
                   value={formatDuration(averageTimeSeconds)}
                   palette={palette}
                 />
-                <StatBlock label="Streak" value={currentStreak} palette={palette} />
+                <StatBlock
+                  label="Streak"
+                  value={currentStreak}
+                  palette={palette}
+                  color={palette.accentQuaternary}
+                />
               </View>
               <View style={styles.metaRow}>
                 <View style={styles.metaItem}>

@@ -23,7 +23,7 @@ export function LoadingScreen({ isActive = true }: { isActive?: boolean }) {
 
   return (
     <View style={[styles.container, { backgroundColor: palette.background }]}>
-      {showIndicator && <ActivityIndicator size="large" color={palette.accentSecondary} />}
+      {showIndicator && <ActivityIndicator size="large" color={palette.accent} />}
     </View>
   );
 }

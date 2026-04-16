@@ -146,7 +146,7 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
           <View style={styles.content}>
             <View style={styles.hero}>
               <Text style={[styles.title, { color: palette.accentStrong }]}>Summa</Text>
-              <Text style={[styles.subtitle, { color: palette.accentSecondary }]}>
+              <Text style={[styles.subtitle, { color: palette.accentTertiary }]}>
                 A math sudoku game
               </Text>
             </View>
@@ -197,7 +197,7 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
                 <View
                   style={[
                     styles.inputPanel,
-                    { borderColor: palette.accentSecondary, backgroundColor: palette.surface },
+                    { borderColor: palette.accent, backgroundColor: palette.backgroundAlt },
                   ]}
                 >
                   <Text style={[styles.panelLabel, { color: palette.textSecondary }]}>

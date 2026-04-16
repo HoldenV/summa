@@ -7,14 +7,14 @@ import {
 } from "../data/repositories/userSettingsRepository";
 import { themeDefaults, type AccentName, useThemeStore } from "./themeStore";
 
-const validAccents = new Set<AccentName>(["obsidian", "dune", "forest", "violet"]);
+const validAccents = new Set<AccentName>(["slate", "bone", "ember", "verdant"]);
 
 function sanitizeAccent(accent: unknown): AccentName {
   if (typeof accent === "string" && validAccents.has(accent as AccentName)) {
     return accent as AccentName;
   }
 
-  return "obsidian";
+  return "slate";
 }
 
 export const appSettingsDefaults = {
@@ -48,6 +48,7 @@ async function persistSnapshot(
   const theme = useThemeStore.getState();
   await saveUserSettings({
     accent: theme.accent,
+    isDark: theme.isDark,
     hapticsEnabled,
     animationsDisabled,
     isDeveloper,
@@ -83,7 +84,10 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
       return;
     }
 
-    useThemeStore.setState({ accent: sanitizeAccent(saved.accent) });
+    useThemeStore.setState({
+      accent: sanitizeAccent(saved.accent),
+      isDark: saved.isDark ?? themeDefaults.isDark,
+    });
 
     set({
       hapticsEnabled: saved.hapticsEnabled,
@@ -99,7 +103,10 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
       return;
     }
 
-    useThemeStore.setState({ accent: sanitizeAccent(cloudSettings.accent) });
+    useThemeStore.setState({
+      accent: sanitizeAccent(cloudSettings.accent),
+      isDark: cloudSettings.isDark ?? themeDefaults.isDark,
+    });
 
     set({
       hapticsEnabled: cloudSettings.hapticsEnabled,
@@ -168,6 +175,7 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
       const theme = useThemeStore.getState();
       const syncedAt = await pushUserSettingsToCloud({
         accent: theme.accent,
+        isDark: theme.isDark,
         hapticsEnabled: state.hapticsEnabled,
         animationsDisabled: state.animationsDisabled,
         isDeveloper: state.isDeveloper,
@@ -201,6 +209,7 @@ export const useAppSettingsStore = create<AppSettingsStoreState>((set, get) => (
     });
     await saveUserSettings({
       accent: themeDefaults.accent,
+      isDark: themeDefaults.isDark,
       hapticsEnabled: appSettingsDefaults.hapticsEnabled,
       animationsDisabled: appSettingsDefaults.animationsDisabled,
       isDeveloper: appSettingsDefaults.isDeveloper,

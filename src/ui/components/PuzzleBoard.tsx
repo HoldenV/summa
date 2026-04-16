@@ -361,7 +361,7 @@ export function PuzzleBoard({
                       }
                       highlightColor={highlightedCells[`${rowIndex}:${colIndex}`]}
                       isEditMode={isEditMode}
-                      selectedBorderColor={isStrikeMode ? palette.danger : palette.accentStrong}
+                      selectedBorderColor={isStrikeMode ? palette.danger : palette.accentDark}
                     />
                   );
                 })}
@@ -379,7 +379,7 @@ export function PuzzleBoard({
 
             const style: ViewStyle = {
               position: "absolute",
-              backgroundColor: palette.textPrimary,
+              backgroundColor: palette.textOnSurface,
               zIndex: 20,
             };
 
@@ -501,12 +501,12 @@ const PuzzleCell = memo(function PuzzleCell({
         <View
           style={{
             position: "absolute",
-            top: 2,
-            left: 2,
-            right: 2,
-            bottom: 2,
+            top: 0.5,
+            left: 0.5,
+            right: 0.5,
+            bottom: 0.5,
             zIndex: 10,
-            borderWidth: 2,
+            borderWidth: 3.5,
             borderColor: selectedBorderColor,
             borderStyle: isEditMode ? "dashed" : "solid",
             pointerEvents: "none",
@@ -559,7 +559,7 @@ const PuzzleCell = memo(function PuzzleCell({
         <Text
           style={[
             styles.cageLabel,
-            { color: palette.textPrimary, fontSize: cageLabelSize, fontWeight: "900" },
+            { color: palette.textOnSurface, fontSize: cageLabelSize, fontWeight: "900" },
           ]}
         >
           {cageLabel}
@@ -572,7 +572,7 @@ const PuzzleCell = memo(function PuzzleCell({
             style={[
               styles.value,
               {
-                color: palette.textPrimary,
+                color: palette.textOnSurface,
                 fontSize: valueSize,
                 lineHeight: valueSize * 1.2,
               },
@@ -605,7 +605,7 @@ const PuzzleCell = memo(function PuzzleCell({
             const isStruck = struckSet.has(noteValue);
             const isHighlighted = activeNumpadValue === noteValue && (isPresent || isStruck);
 
-            let noteColor = palette.textSecondary;
+            let noteColor = withAlphaFromHsl(palette.textOnSurface, 0.6);
             if (isOutOfRange || (!isPresent && !isStruck)) {
               noteColor = "transparent";
             } else if (isStruck) {

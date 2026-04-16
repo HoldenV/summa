@@ -2,19 +2,53 @@ import { useMemo } from "react";
 
 import { type AccentName, useThemeStore } from "../../state/themeStore";
 
-interface AccentConfig {
-  hue: number;
-  saturation: number;
-  secondaryHue: number;
-  secondarySaturation: number;
-  isDark: boolean;
+/**
+ * Palette architecture — three analogous colours + one complement:
+ *
+ *   colorA:     Background shade. The anchor of the triad.
+ *   colorB:     Surface / border shade. Slight hue shift for depth.
+ *   colorC:     Vibrant member of the triad — the interactive accent colour.
+ *   complement: One contrasting pop colour for secondary accents.
+ *
+ *   Night mode (isDark) controls lightness only:
+ *     Dark  → deep shades  (L ≈ 8-20)
+ *     Light → TRUE colours  (L ≈ 35-48)   ← never washed-out pastel
+ *
+ *   Text is always white (both modes have coloured backgrounds).
+ *   Surface (game board, number pad) is always dark.
+ */
+interface ThemeConfig {
+  colorA: { hue: number; saturation: number };
+  colorB: { hue: number; saturation: number };
+  colorC: { hue: number; saturation: number };
+  complement: { hue: number; saturation: number };
 }
 
-const accentConfigs: Record<AccentName, AccentConfig> = {
-  obsidian: { hue: 215, saturation: 20, secondaryHue: 10, secondarySaturation: 85, isDark: true },
-  dune: { hue: 25, saturation: 50, secondaryHue: 185, secondarySaturation: 65, isDark: true },
-  forest: { hue: 148, saturation: 47, secondaryHue: 35, secondarySaturation: 68, isDark: true },
-  violet: { hue: 266, saturation: 62, secondaryHue: 340, secondarySaturation: 65, isDark: true },
+const themeConfigs: Record<AccentName, ThemeConfig> = {
+  slate: {
+    colorA: { hue: 228, saturation: 45 }, // royal blue
+    colorB: { hue: 238, saturation: 38 }, // deep sapphire
+    colorC: { hue: 210, saturation: 80 }, // electric azure
+    complement: { hue: 350, saturation: 72 }, // rose
+  },
+  bone: {
+    colorA: { hue: 32, saturation: 42 }, // warm tan
+    colorB: { hue: 25, saturation: 34 }, // sandstone
+    colorC: { hue: 40, saturation: 75 }, // rich amber
+    complement: { hue: 195, saturation: 65 }, // ocean teal
+  },
+  ember: {
+    colorA: { hue: 355, saturation: 32 }, // wine / burgundy
+    colorB: { hue: 345, saturation: 26 }, // dusty mauve
+    colorC: { hue: 8, saturation: 75 }, // bright coral-red
+    complement: { hue: 180, saturation: 70 }, // teal / cyan
+  },
+  verdant: {
+    colorA: { hue: 160, saturation: 32 }, // forest green
+    colorB: { hue: 148, saturation: 26 }, // sage
+    colorC: { hue: 155, saturation: 62 }, // emerald
+    complement: { hue: 320, saturation: 55 }, // orchid / magenta
+  },
 };
 
 function hsl(hue: number, saturation: number, lightness: number): string {
@@ -36,133 +70,150 @@ export interface ThemePalette {
   accent: string;
   accentStrong: string;
   accentSoft: string;
+  accentDark: string;
   accentSecondary: string;
   accentSecondaryStrong: string;
   accentSecondarySoft: string;
+  accentTertiary: string;
+  accentQuaternary: string;
   danger: string;
   success: string;
   textOnAccent: string;
   textOnDanger: string;
+  textOnSurface: string;
 }
 
-function selectByTheme<T>(isDark: boolean, darkValue: T, lightValue: T): T {
-  return isDark ? darkValue : lightValue;
-}
+// ─── Base palette ─────────────────────────────────────────────────────
+// Dark  = deep shades (L 8-20).  Light = true mid-tones (L 35-48).
+// Text is always white.  Surface is always dark.
 
-function buildBackgroundPalette(isDark: boolean, pH: number, pS: number, sH: number, sS: number) {
-  const bgSat = Math.floor(pS * 0.42);
-  const bgSatAlt = Math.floor(sS * 0.38);
+function buildBasePalette(isDark: boolean, a: ThemeConfig["colorA"], b: ThemeConfig["colorB"]) {
+  if (isDark) {
+    return {
+      background: hsl(a.hue, a.saturation, 8),
+      backgroundAlt: hsl(b.hue, b.saturation, 12),
+      surface: hsl(a.hue, Math.floor(a.saturation * 0.2), 14),
+      surfaceMuted: hsl(b.hue, Math.floor(b.saturation * 0.7), 15),
+      surfaceAccented: hsl(a.hue, Math.floor(a.saturation * 0.9), 13),
+      border: hsl(b.hue, Math.floor(b.saturation * 0.5), 20),
+      textPrimary: hsl(0, 0, 90), // Soft light grey instead of white
+      textSecondary: hsl(0, 0, 55),
+      textOnSurface: hsl(0, 0, 90),
+    };
+  }
 
+  // Light mode — vivid background, theme-coloured chrome, light grey text.
+  // Only `surface` is light grey (reserved for game board & number pad).
   return {
-    background: selectByTheme(isDark, hsl(pH, bgSat, 6), hsl(pH, bgSat, 96)),
-    backgroundAlt: selectByTheme(isDark, hsl(sH, bgSatAlt, 10), hsl(sH, bgSatAlt, 92)),
-    backgroundTintPrimary: selectByTheme(
-      isDark,
-      hsl(pH, Math.floor(pS * 0.5), 9),
-      hsl(pH, Math.floor(pS * 0.45), 92),
-    ),
-    backgroundTintSecondary: selectByTheme(
-      isDark,
-      hsl(sH, Math.floor(sS * 0.45), 8),
-      hsl(sH, Math.floor(sS * 0.4), 93),
-    ),
+    background: hsl(a.hue, a.saturation, 40),
+    backgroundAlt: hsl(b.hue, Math.floor(b.saturation * 0.9), 50),
+    surface: hsl(a.hue, Math.floor(a.saturation * 0.15), 90), // Calming paper white
+    surfaceMuted: hsl(b.hue, Math.floor(b.saturation * 0.7), 55),
+    surfaceAccented: hsl(a.hue, Math.floor(a.saturation * 0.85), 45),
+    border: hsl(b.hue, Math.floor(b.saturation * 0.5), 33),
+    textPrimary: hsl(0, 0, 90), // All text is soft light grey on vivid bg
+    textSecondary: hsl(0, 0, 75),
+    textOnSurface: hsl(0, 0, 10),
   };
 }
 
-function buildSurfacePalette(isDark: boolean, pH: number, pS: number) {
-  const surfSat = Math.floor(pS * 0.4);
+// ─── Accent colour ramps ──────────────────────────────────────────────
 
+function buildAccentRamp(isDark: boolean, h: number, s: number) {
+  if (isDark) {
+    return {
+      base: hsl(h, s, 62),
+      strong: hsl(h, Math.min(s + 12, 95), 72),
+      soft: hsl(h, Math.floor(s * 0.5), 22),
+    };
+  }
+
+  // Light mode: bright accents that pop against the deep vivid backgrounds.
   return {
-    surface: selectByTheme(isDark, hsl(pH, surfSat, 11), hsl(pH, surfSat, 98)),
-    surfaceMuted: selectByTheme(
-      isDark,
-      hsl(pH, Math.floor(pS * 0.25), 16),
-      hsl(pH, Math.floor(pS * 0.2), 87),
-    ),
-    surfaceAccented: selectByTheme(
-      isDark,
-      hsl(pH, Math.floor(pS * 0.55), 14),
-      hsl(pH, Math.floor(pS * 0.4), 93),
-    ),
+    base: hsl(h, s, 72),
+    strong: hsl(h, Math.min(s + 12, 95), 82),
+    soft: hsl(h, Math.floor(s * 0.5), 30),
   };
 }
 
-function buildTextPalette(isDark: boolean, pH: number, pS: number, sH: number, sS: number) {
-  const textSat = Math.floor(pS * 0.22);
-  const secondarySat = Math.floor(sS * 0.25);
+// ─── Tinted backgrounds ───────────────────────────────────────────────
+
+function buildTintedBackground(
+  isDark: boolean,
+  c: ThemeConfig["colorC"],
+  comp: ThemeConfig["complement"],
+) {
+  if (isDark) {
+    return {
+      backgroundTintPrimary: hsl(c.hue, Math.floor(c.saturation * 0.3), 10),
+      backgroundTintSecondary: hsl(comp.hue, Math.floor(comp.saturation * 0.25), 10),
+    };
+  }
 
   return {
-    textPrimary: selectByTheme(isDark, hsl(pH, textSat, 94), hsl(pH, textSat, 10)),
-    textSecondary: selectByTheme(isDark, hsl(sH, secondarySat, 62), hsl(sH, secondarySat, 38)),
+    backgroundTintPrimary: hsl(c.hue, Math.floor(c.saturation * 0.3), 38),
+    backgroundTintSecondary: hsl(comp.hue, Math.floor(comp.saturation * 0.25), 38),
   };
 }
 
-function buildAccentPalette(isDark: boolean, pH: number, pS: number, sH: number, sS: number) {
-  return {
-    accent: selectByTheme(isDark, hsl(pH, pS, 62), hsl(pH, pS, 42)),
-    accentStrong: selectByTheme(
-      isDark,
-      hsl(pH, Math.min(pS + 10, 92), 72),
-      hsl(pH, Math.min(pS + 10, 92), 30),
-    ),
-    accentSoft: selectByTheme(
-      isDark,
-      hsl(pH, Math.floor(pS * 0.55), 25),
-      hsl(pH, Math.floor(pS * 0.45), 85),
-    ),
-    accentSecondary: selectByTheme(isDark, hsl(sH, sS, 62), hsl(sH, sS, 42)),
-    accentSecondaryStrong: selectByTheme(
-      isDark,
-      hsl(sH, Math.min(sS + 10, 92), 72),
-      hsl(sH, Math.min(sS + 10, 92), 30),
-    ),
-    accentSecondarySoft: selectByTheme(
-      isDark,
-      hsl(sH, Math.floor(sS * 0.55), 25),
-      hsl(sH, Math.floor(sS * 0.45), 85),
-    ),
-  };
-}
+// ─── Semantic colours ──────────────────────────────────────────────────
 
 function buildSemanticPalette(isDark: boolean) {
   return {
-    danger: selectByTheme(isDark, hsl(4, 90, 62), hsl(4, 75, 48)),
-    success: selectByTheme(isDark, hsl(150, 55, 58), hsl(150, 55, 38)),
+    danger: hsl(0, 82, 52),
+    success: isDark ? hsl(150, 55, 58) : hsl(150, 55, 68),
   };
 }
 
-export function buildThemePalette(accent: AccentName): ThemePalette {
-  const cfg = accentConfigs[accent] ?? accentConfigs.obsidian;
-  const isDark = cfg.isDark;
-  const pH = cfg.hue;
-  const pS = cfg.saturation;
-  const sH = cfg.secondaryHue;
-  const sS = cfg.secondarySaturation;
+// ─── Public builder ───────────────────────────────────────────────────
 
-  const backgroundPalette = buildBackgroundPalette(isDark, pH, pS, sH, sS);
-  const surfacePalette = buildSurfacePalette(isDark, pH, pS);
-  const textPalette = buildTextPalette(isDark, pH, pS, sH, sS);
-  const accentPalette = buildAccentPalette(isDark, pH, pS, sH, sS);
-  const semanticPalette = buildSemanticPalette(isDark);
-  const borderSat = Math.floor(pS * 0.32);
+export function buildThemePalette(accent: AccentName, isDark: boolean): ThemePalette {
+  const cfg = themeConfigs[accent] ?? themeConfigs.slate;
+
+  const basePalette = buildBasePalette(isDark, cfg.colorA, cfg.colorB);
+  const primary = buildAccentRamp(isDark, cfg.colorC.hue, cfg.colorC.saturation);
+  const secondary = buildAccentRamp(isDark, cfg.complement.hue, cfg.complement.saturation);
+  const tints = buildTintedBackground(isDark, cfg.colorC, cfg.complement);
+
+  // Tertiary: colorB at accent brightness — the muted "family" accent
+  const tertiaryBase = isDark
+    ? hsl(cfg.colorB.hue, Math.min(cfg.colorB.saturation * 2, 65), 58)
+    : hsl(cfg.colorB.hue, Math.min(cfg.colorB.saturation * 2, 65), 72);
+
+  // Quaternary: complement shifted +40° for a distinct minor pop
+  const qHue = (cfg.complement.hue + 40) % 360;
+  const quaternaryBase = isDark ? hsl(qHue, 50, 58) : hsl(qHue, 50, 72);
+
+  const semantics = buildSemanticPalette(isDark);
+
+  const accentDark = isDark
+    ? primary.strong
+    : hsl(cfg.colorC.hue, Math.min(cfg.colorC.saturation + 10, 95), 28);
 
   return {
     isDark,
-    ...backgroundPalette,
-    ...surfacePalette,
-    ...textPalette,
-    border: selectByTheme(isDark, hsl(pH, borderSat, 24), hsl(pH, borderSat, 80)),
-    ...accentPalette,
-    ...semanticPalette,
-    textOnAccent: "#ffffff",
-    textOnDanger: "#ffffff",
+    ...basePalette,
+    ...tints,
+    accent: primary.base,
+    accentStrong: primary.strong,
+    accentSoft: primary.soft,
+    accentSecondary: secondary.base,
+    accentSecondaryStrong: secondary.strong,
+    accentSecondarySoft: secondary.soft,
+    accentTertiary: tertiaryBase,
+    accentQuaternary: quaternaryBase,
+    ...semantics,
+    accentDark,
+    textOnAccent: isDark ? basePalette.textPrimary : basePalette.textOnSurface,
+    textOnDanger: basePalette.textPrimary,
   };
 }
 
 export function useThemePalette(): ThemePalette {
   const accent = useThemeStore((state) => state.accent);
+  const isDark = useThemeStore((state) => state.isDark);
 
-  return useMemo(() => buildThemePalette(accent), [accent]);
+  return useMemo(() => buildThemePalette(accent, isDark), [accent, isDark]);
 }
 
 function clampAlpha(alpha: number): number {

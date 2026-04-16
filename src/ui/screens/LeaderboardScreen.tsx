@@ -100,7 +100,7 @@ export function LeaderboardScreen({ onBack, isActive = true }: Readonly<Leaderbo
         <Text style={[styles.infoLabel, { color: palette.textPrimary }]}>
           #{entry.rank} {entry.displayName}
         </Text>
-        <Text style={[styles.infoValue, { color: palette.textSecondary }]}>{entry.score}</Text>
+        <Text style={[styles.infoValue, { color: palette.accentTertiary }]}>{entry.score}</Text>
       </View>
     ));
   } else if (shouldShowLoadingState) {

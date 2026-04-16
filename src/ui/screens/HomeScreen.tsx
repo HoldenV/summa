@@ -435,13 +435,13 @@ export function HomeScreen({
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                style={[styles.actionWord, { color: palette.accentStrong }]}
+                style={[styles.actionWord, { color: palette.accentTertiary }]}
               >
                 Daily
               </Text>
             </Pressable>
 
-            <View style={[styles.divider, { backgroundColor: palette.accentSecondary }]} />
+            <View style={[styles.divider, { backgroundColor: palette.accentTertiary }]} />
 
             <View style={styles.inlineActionRow}>
               <Pressable onPress={onPressWithHaptic(beginPlayFlow)} style={styles.wordPressable}>
@@ -490,7 +490,7 @@ export function HomeScreen({
                     style={[
                       styles.pendingBadge,
                       {
-                        backgroundColor: palette.accentSecondaryStrong,
+                        backgroundColor: palette.accentQuaternary,
                         borderColor: palette.background,
                       },
                     ]}
@@ -637,7 +637,7 @@ export function HomeScreen({
                   style={[
                     styles.cornerWidget,
                     styles.createWidget,
-                    { backgroundColor: palette.accent },
+                    { backgroundColor: palette.accentSecondary },
                   ]}
                 >
                   <Text style={[styles.cornerWidgetText, { color: palette.textOnAccent }]}>

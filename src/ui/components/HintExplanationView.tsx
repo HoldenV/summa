@@ -83,10 +83,10 @@ export function HintExplanationView({
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: palette.surface }]}>
+    <View style={[styles.container, { backgroundColor: palette.backgroundAlt }]}>
       <View style={[styles.header, { borderBottomColor: palette.border }]}>
         <View style={styles.titleRow}>
-          <Ionicons name="bulb" size={18} color={palette.accent} />
+          <Ionicons name="bulb" size={18} color={palette.accentQuaternary} />
           <Text style={[styles.technique, { color: palette.accentStrong }]}>
             {explanation.technique.replaceAll(/([A-Z])/g, " $1").trim()}
           </Text>

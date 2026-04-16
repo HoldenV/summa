@@ -14,10 +14,10 @@ interface GlobalSettingsScreenProps {
 }
 
 const accentOptions: ReadonlyArray<{ value: AccentName; label: string }> = [
-  { value: "obsidian", label: "Obsidian" },
-  { value: "dune", label: "Dune" },
-  { value: "forest", label: "Forest" },
-  { value: "violet", label: "Violet" },
+  { value: "slate", label: "Cobalt" },
+  { value: "bone", label: "Bone" },
+  { value: "ember", label: "Ember" },
+  { value: "verdant", label: "Verdant" },
 ];
 
 const DEV_TAP_THRESHOLD = 10;
@@ -30,6 +30,8 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
 
   const accent = useThemeStore((state) => state.accent);
   const setAccent = useThemeStore((state) => state.setAccent);
+  const isDark = useThemeStore((state) => state.isDark);
+  const setIsDark = useThemeStore((state) => state.setIsDark);
 
   const hapticsEnabled = useAppSettingsStore((state) => state.hapticsEnabled);
   const setHapticsEnabled = useAppSettingsStore((state) => state.setHapticsEnabled);
@@ -70,6 +72,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
 
   const hasNonDefaultSettings =
     accent !== themeDefaults.accent ||
+    isDark !== themeDefaults.isDark ||
     hapticsEnabled !== appSettingsDefaults.hapticsEnabled ||
     animationsDisabled !== appSettingsDefaults.animationsDisabled ||
     autoNoteBehavior !== gameSettingsDefaults.autoNoteBehavior ||
@@ -108,6 +111,12 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
   const onAccentChange = (nextAccent: AccentName) => {
     setShowResetConfirmation(false);
     setAccent(nextAccent);
+    void persistCurrentSettings();
+  };
+
+  const onDarkModeChange = (dark: boolean) => {
+    setShowResetConfirmation(false);
+    setIsDark(dark);
     void persistCurrentSettings();
   };
 
@@ -152,11 +161,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
           ) : null}
         </View>
 
-        <SectionCard
-          title="Accent Theme"
-          subtitle="Two-tone color pairs for your interface"
-          palette={palette}
-        >
+        <SectionCard title="Accent Theme" subtitle="Choose your color style" palette={palette}>
           <View style={styles.optionRow}>
             {accentOptions.map((option) => (
               <AppChip
@@ -167,6 +172,23 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
                 onPress={() => onAccentChange(option.value)}
               />
             ))}
+          </View>
+        </SectionCard>
+
+        <SectionCard title="Night Mode" subtitle="Dark or light appearance" palette={palette}>
+          <View style={styles.optionRow}>
+            <AppChip
+              label="Dark"
+              palette={palette}
+              active={isDark}
+              onPress={() => onDarkModeChange(true)}
+            />
+            <AppChip
+              label="Light"
+              palette={palette}
+              active={!isDark}
+              onPress={() => onDarkModeChange(false)}
+            />
           </View>
         </SectionCard>
 

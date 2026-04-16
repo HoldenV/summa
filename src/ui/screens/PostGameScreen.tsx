@@ -211,14 +211,14 @@ export function GameReceiptScreen({
                 <Text style={[styles.finalScoreLabel, { color: palette.textSecondary }]}>
                   Final Score
                 </Text>
-                <Text style={[styles.finalScoreValue, { color: palette.accentSecondaryStrong }]}>
+                <Text style={[styles.finalScoreValue, { color: palette.accentStrong }]}>
                   {receipt.totalScore}
                 </Text>
               </View>
 
               <View style={[styles.codeRow, { borderTopColor: palette.border }]}>
                 <Text style={[styles.codeLabel, { color: palette.textSecondary }]}>Share Code</Text>
-                <Text selectable style={[styles.codeText, { color: palette.textPrimary }]}>
+                <Text selectable style={[styles.codeText, { color: palette.accentTertiary }]}>
                   {puzzleCode}
                 </Text>
               </View>

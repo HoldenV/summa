@@ -50,8 +50,10 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
     <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
       <View style={styles.content}>
         <View style={styles.header}>
-          <Text style={[styles.title, { color: palette.accentStrong }]}>Game Settings</Text>
-          <Text style={[styles.subtitle, { color: palette.accentSecondary }]}>
+          <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>
+            Game Settings
+          </Text>
+          <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
             Tune board behavior for your play style
           </Text>
         </View>
@@ -108,7 +110,7 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
           subtitle="Reopen this exact board anytime"
           palette={palette}
         >
-          <Text selectable style={[styles.codeText, { color: palette.accentSecondaryStrong }]}>
+          <Text selectable style={[styles.codeText, { color: palette.accentTertiary }]}>
             {puzzleCode}
           </Text>
         </SectionCard>
