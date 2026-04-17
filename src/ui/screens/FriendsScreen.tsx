@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Keyboard,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,7 +18,13 @@ import { parsePuzzleCode } from "../../domain/puzzle/puzzleCode";
 import { useUserStore } from "../../state/userStore";
 import { useFriendStore } from "../../state/friendStore";
 import type { FriendRelationship } from "../../domain/friends/types";
-import { AppBackButton, AppButton, SectionCard } from "../components/AppPrimitives";
+import {
+  AppBackButton,
+  AppButton,
+  ScreenHeader,
+  ScreenLayout,
+  SectionCard,
+} from "../components/AppPrimitives";
 import { useThemePalette } from "../theme/themePalette";
 
 interface FriendsScreenProps {
@@ -211,286 +215,277 @@ export function FriendsScreen({
   };
 
   return (
-    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.keyboardView}
-      >
-        <Pressable style={{ flex: 1 }} onPress={Keyboard.dismiss} accessible={false}>
-          <View style={styles.mainLayout}>
-            <View style={styles.fixedHeader}>
-              <View style={styles.header}>
-                <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>
-                  Friends
-                </Text>
-                {user?.username ? (
-                  <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-                    Your username:{" "}
-                    <Text style={{ color: palette.accentTertiary }}>@{user.username}</Text>
-                  </Text>
-                ) : (
-                  <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-                    Connect with others and play.
-                  </Text>
-                )}
-              </View>
-
-              <SectionCard
-                title="Play A Friend's Puzzle"
-                subtitle="Enter a shared puzzle code"
-                palette={palette}
+    <ScreenLayout palette={palette} withKeyboard contentContainerStyle={styles.mainLayout}>
+      <View style={styles.fixedHeader}>
+        <ScreenHeader
+          title="Friends"
+          subtitle={
+            user?.username ? (
+              <Text
+                style={{
+                  fontSize: 15,
+                  fontWeight: "700",
+                  letterSpacing: 0.7,
+                  color: palette.textSecondary,
+                }}
               >
-                <View style={styles.providerRow}>
-                  <TextInput
-                    style={[
-                      styles.usernameInput,
-                      {
-                        borderColor: palette.border,
-                        backgroundColor: palette.background,
-                        color: palette.textPrimary,
-                      },
-                    ]}
-                    placeholder="4M7X9Q"
-                    placeholderTextColor={palette.textSecondary}
-                    value={puzzleCodeInput}
-                    onChangeText={setPuzzleCodeInput}
-                    maxLength={16}
-                    autoCapitalize="characters"
-                    autoCorrect={false}
-                    returnKeyType="done"
-                    onSubmitEditing={handlePlayPuzzleFromCode}
-                  />
-                  <AppButton
-                    label="Play"
-                    onPress={handlePlayPuzzleFromCode}
-                    palette={palette}
-                    kind={parsedPuzzleCode ? "primary" : "secondary"}
-                    disabled={!parsedPuzzleCode}
-                    style={{ flex: 1, height: 48 }}
-                  />
-                </View>
-                <Text style={[styles.helperText, { color: palette.textSecondary }]}>
-                  {puzzleCodeSummary}
-                </Text>
-              </SectionCard>
+                Your username:{" "}
+                <Text style={{ color: palette.accentTertiary }}>@{user.username}</Text>
+              </Text>
+            ) : (
+              "Connect with others and play."
+            )
+          }
+          palette={palette}
+        />
 
-              <SectionCard title="Add by Username" palette={palette}>
-                <View style={styles.providerRow}>
-                  <TextInput
-                    style={[
-                      styles.usernameInput,
-                      {
-                        borderColor: palette.border,
-                        backgroundColor: palette.background,
-                        color: palette.textPrimary,
-                      },
-                    ]}
-                    placeholder="enter username"
-                    placeholderTextColor={palette.textSecondary}
-                    value={friendUsernameInput}
-                    onChangeText={(text) => setFriendUsernameInput(text.toLowerCase())}
-                    maxLength={20}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    returnKeyType="done"
-                    onSubmitEditing={() => Keyboard.dismiss()}
-                  />
-                  <AppButton
-                    label="Add"
-                    isLoading={isSearching || isLoading}
-                    onPress={handleAddFriend}
-                    palette={palette}
-                    kind={userFound ? "primary" : "secondary"}
-                    disabled={!userFound || isLoading || isSearching}
-                    style={{ flex: 1, height: 48 }}
-                  />
-                </View>
-              </SectionCard>
-            </View>
+        <SectionCard
+          title="Play A Friend's Puzzle"
+          subtitle="Enter a shared puzzle code"
+          palette={palette}
+        >
+          <View style={styles.providerRow}>
+            <TextInput
+              style={[
+                styles.usernameInput,
+                {
+                  borderColor: palette.border,
+                  backgroundColor: palette.background,
+                  color: palette.textPrimary,
+                },
+              ]}
+              placeholder="4M7X9Q"
+              placeholderTextColor={palette.textSecondary}
+              value={puzzleCodeInput}
+              onChangeText={setPuzzleCodeInput}
+              maxLength={16}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              returnKeyType="done"
+              onSubmitEditing={handlePlayPuzzleFromCode}
+            />
+            <AppButton
+              label="Play"
+              onPress={handlePlayPuzzleFromCode}
+              palette={palette}
+              kind={parsedPuzzleCode ? "primary" : "secondary"}
+              disabled={!parsedPuzzleCode}
+              style={{ flex: 1, height: 48 }}
+            />
+          </View>
+          <Text style={[styles.helperText, { color: palette.textSecondary }]}>
+            {puzzleCodeSummary}
+          </Text>
+        </SectionCard>
 
-            <ScrollView
-              style={styles.scrollArea}
-              contentContainerStyle={styles.scrollContent}
-              keyboardShouldPersistTaps="handled"
-            >
-              {incoming.length > 0 && (
-                <SectionCard
-                  title="Incoming Requests"
-                  subtitle="People who want to connect"
-                  palette={palette}
+        <SectionCard title="Add by Username" palette={palette}>
+          <View style={styles.providerRow}>
+            <TextInput
+              style={[
+                styles.usernameInput,
+                {
+                  borderColor: palette.border,
+                  backgroundColor: palette.background,
+                  color: palette.textPrimary,
+                },
+              ]}
+              placeholder="enter username"
+              placeholderTextColor={palette.textSecondary}
+              value={friendUsernameInput}
+              onChangeText={(text) => setFriendUsernameInput(text.toLowerCase())}
+              maxLength={20}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="done"
+              onSubmitEditing={() => Keyboard.dismiss()}
+            />
+            <AppButton
+              label="Add"
+              isLoading={isSearching || isLoading}
+              onPress={handleAddFriend}
+              palette={palette}
+              kind={userFound ? "primary" : "secondary"}
+              disabled={!userFound || isLoading || isSearching}
+              style={{ flex: 1, height: 48 }}
+            />
+          </View>
+        </SectionCard>
+      </View>
+
+      <ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        {incoming.length > 0 && (
+          <SectionCard
+            title="Incoming Requests"
+            subtitle="People who want to connect"
+            palette={palette}
+          >
+            <View style={styles.requestList}>
+              {incoming.map((req: FriendRelationship) => (
+                <View
+                  key={req.id}
+                  style={[styles.friendRow, { borderBottomColor: palette.border }]}
                 >
-                  <View style={styles.requestList}>
-                    {incoming.map((req: FriendRelationship) => (
-                      <View
-                        key={req.id}
-                        style={[styles.friendRow, { borderBottomColor: palette.border }]}
-                      >
-                        <View style={styles.friendTextBlock}>
-                          <Text style={[styles.friendName, { color: palette.textPrimary }]}>
-                            {req.displayName}
-                          </Text>
-                          <Text style={[styles.friendMeta, { color: palette.textSecondary }]}>
-                            @{req.username}
-                          </Text>
-                        </View>
-                        <View style={styles.actionRowInline}>
-                          <Pressable
-                            onPress={() => handleAcceptRequest(req.id)}
-                            style={[styles.miniButton, { backgroundColor: palette.success }]}
-                          >
-                            <Text style={[styles.miniButtonText, { color: palette.textOnAccent }]}>
-                              Accept
-                            </Text>
-                          </Pressable>
-                          <Pressable
-                            onPress={() => handleDeclineRequest(req.id)}
-                            style={[
-                              styles.miniButton,
-                              {
-                                backgroundColor: palette.surfaceMuted,
-                                borderColor: palette.border,
-                                borderWidth: 1,
-                              },
-                            ]}
-                          >
-                            <Text style={[styles.miniButtonText, { color: palette.textSecondary }]}>
-                              Ignore
-                            </Text>
-                          </Pressable>
-                        </View>
-                      </View>
-                    ))}
+                  <View style={styles.friendTextBlock}>
+                    <Text style={[styles.friendName, { color: palette.textPrimary }]}>
+                      {req.displayName}
+                    </Text>
+                    <Text style={[styles.friendMeta, { color: palette.textSecondary }]}>
+                      @{req.username}
+                    </Text>
                   </View>
-                </SectionCard>
-              )}
+                  <View style={styles.actionRowInline}>
+                    <Pressable
+                      onPress={() => handleAcceptRequest(req.id)}
+                      style={[styles.miniButton, { backgroundColor: palette.success }]}
+                    >
+                      <Text style={[styles.miniButtonText, { color: palette.textOnAccent }]}>
+                        Accept
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => handleDeclineRequest(req.id)}
+                      style={[
+                        styles.miniButton,
+                        {
+                          backgroundColor: palette.surfaceMuted,
+                          borderColor: palette.border,
+                          borderWidth: 1,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.miniButtonText, { color: palette.textSecondary }]}>
+                        Ignore
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </SectionCard>
+        )}
 
-              {outgoing.length > 0 && (
-                <SectionCard title="Sent Requests" subtitle="Awaiting response" palette={palette}>
-                  <View style={styles.requestList}>
-                    {outgoing.map((req: FriendRelationship) => (
-                      <View
-                        key={req.id}
-                        style={[styles.friendRow, { borderBottomColor: palette.border }]}
-                      >
-                        <View style={styles.friendTextBlock}>
-                          <Text style={[styles.friendName, { color: palette.textPrimary }]}>
-                            {req.displayName}
-                          </Text>
-                          <Text style={[styles.friendMeta, { color: palette.textSecondary }]}>
-                            @{req.username}
-                          </Text>
-                        </View>
-                        <Pressable
-                          onPress={() => handleDeclineRequest(req.id)}
+        {outgoing.length > 0 && (
+          <SectionCard title="Sent Requests" subtitle="Awaiting response" palette={palette}>
+            <View style={styles.requestList}>
+              {outgoing.map((req: FriendRelationship) => (
+                <View
+                  key={req.id}
+                  style={[styles.friendRow, { borderBottomColor: palette.border }]}
+                >
+                  <View style={styles.friendTextBlock}>
+                    <Text style={[styles.friendName, { color: palette.textPrimary }]}>
+                      {req.displayName}
+                    </Text>
+                    <Text style={[styles.friendMeta, { color: palette.textSecondary }]}>
+                      @{req.username}
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => handleDeclineRequest(req.id)}
+                    style={[
+                      styles.miniButton,
+                      {
+                        backgroundColor: palette.surfaceMuted,
+                        borderColor: palette.border,
+                        borderWidth: 1,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.miniButtonText, { color: palette.textSecondary }]}>
+                      Cancel
+                    </Text>
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          </SectionCard>
+        )}
+
+        <SectionCard title="My Friends" subtitle="Accepted connections" palette={palette}>
+          <View style={styles.requestList}>
+            {accepted.length > 0 ? (
+              accepted.map((friend: FriendRelationship) => {
+                const friendDailyScore = dailyScoresByFriendId[friend.id];
+                const hasFriendDailyScore = typeof friendDailyScore === "number";
+
+                return (
+                  <View
+                    key={friend.id}
+                    style={[styles.friendRow, { borderBottomColor: palette.border }]}
+                  >
+                    <View style={styles.friendTextBlock}>
+                      <Text style={[styles.friendName, { color: palette.textPrimary }]}>
+                        {friend.displayName}
+                      </Text>
+                      <Text style={[styles.friendMeta, { color: palette.textSecondary }]}>
+                        @{friend.username}
+                      </Text>
+                    </View>
+                    <View style={styles.friendActions}>
+                      <View style={styles.scoreBlock}>
+                        <Text style={[styles.scoreLabel, { color: palette.textSecondary }]}>
+                          Daily
+                        </Text>
+                        <Text
                           style={[
-                            styles.miniButton,
+                            styles.scoreValue,
                             {
-                              backgroundColor: palette.surfaceMuted,
-                              borderColor: palette.border,
-                              borderWidth: 1,
+                              color: hasFriendDailyScore
+                                ? palette.accentTertiary
+                                : palette.textSecondary,
                             },
                           ]}
                         >
-                          <Text style={[styles.miniButtonText, { color: palette.textSecondary }]}>
-                            Cancel
-                          </Text>
-                        </Pressable>
+                          {hasFriendDailyScore ? friendDailyScore.toLocaleString() : "---"}
+                        </Text>
                       </View>
-                    ))}
-                  </View>
-                </SectionCard>
-              )}
-
-              <SectionCard title="My Friends" subtitle="Accepted connections" palette={palette}>
-                <View style={styles.requestList}>
-                  {accepted.length > 0 ? (
-                    accepted.map((friend: FriendRelationship) => {
-                      const friendDailyScore = dailyScoresByFriendId[friend.id];
-                      const hasFriendDailyScore = typeof friendDailyScore === "number";
-
-                      return (
-                        <View
-                          key={friend.id}
-                          style={[styles.friendRow, { borderBottomColor: palette.border }]}
-                        >
-                          <View style={styles.friendTextBlock}>
-                            <Text style={[styles.friendName, { color: palette.textPrimary }]}>
-                              {friend.displayName}
-                            </Text>
-                            <Text style={[styles.friendMeta, { color: palette.textSecondary }]}>
-                              @{friend.username}
-                            </Text>
-                          </View>
-                          <View style={styles.friendActions}>
-                            <View style={styles.scoreBlock}>
-                              <Text style={[styles.scoreLabel, { color: palette.textSecondary }]}>
-                                Daily
-                              </Text>
-                              <Text
-                                style={[
-                                  styles.scoreValue,
-                                  {
-                                    color: hasFriendDailyScore
-                                      ? palette.accentTertiary
-                                      : palette.textSecondary,
-                                  },
-                                ]}
-                              >
-                                {hasFriendDailyScore ? friendDailyScore.toLocaleString() : "---"}
-                              </Text>
-                            </View>
-                            <Pressable
-                              onPress={() => handleConfirmRemoveFriend(friend)}
-                              style={[
-                                styles.removeButton,
-                                {
-                                  backgroundColor: palette.danger,
-                                  borderColor: palette.danger,
-                                },
-                              ]}
-                              accessibilityLabel={`Remove ${friend.displayName}`}
-                            >
-                              <Ionicons name="close" size={18} color={palette.textOnDanger} />
-                            </Pressable>
-                          </View>
-                        </View>
-                      );
-                    })
-                  ) : (
-                    <View style={styles.emptyState}>
-                      <Text
-                        style={{
-                          color: palette.textSecondary,
-                          fontSize: 13,
-                          fontWeight: "600",
-                          letterSpacing: 1,
-                        }}
+                      <Pressable
+                        onPress={() => handleConfirmRemoveFriend(friend)}
+                        style={[
+                          styles.removeButton,
+                          {
+                            backgroundColor: palette.danger,
+                            borderColor: palette.danger,
+                          },
+                        ]}
+                        accessibilityLabel={`Remove ${friend.displayName}`}
                       >
-                        NO CONNECTIONS YET
-                      </Text>
+                        <Ionicons name="close" size={18} color={palette.textOnDanger} />
+                      </Pressable>
                     </View>
-                  )}
-                </View>
-              </SectionCard>
-            </ScrollView>
-
-            <View style={styles.footer}>
-              <AppBackButton onPress={onBack} palette={palette} style={styles.backButton} />
-            </View>
+                  </View>
+                );
+              })
+            ) : (
+              <View style={styles.emptyState}>
+                <Text
+                  style={{
+                    color: palette.textSecondary,
+                    fontSize: 13,
+                    fontWeight: "600",
+                    letterSpacing: 1,
+                  }}
+                >
+                  NO CONNECTIONS YET
+                </Text>
+              </View>
+            )}
           </View>
-        </Pressable>
-      </KeyboardAvoidingView>
-    </View>
+        </SectionCard>
+      </ScrollView>
+
+      <View style={styles.footer}>
+        <AppBackButton onPress={onBack} palette={palette} style={styles.backButton} />
+      </View>
+    </ScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
-  keyboardView: {
-    flex: 1,
-  },
   mainLayout: {
     flex: 1,
     paddingHorizontal: 18,
@@ -510,20 +505,6 @@ const styles = StyleSheet.create({
   },
   footer: {
     paddingTop: 12,
-  },
-  header: {
-    gap: 6,
-  },
-  title: {
-    fontSize: 42,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-    lineHeight: 46,
-  },
-  subtitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    letterSpacing: 0.7,
   },
   providerRow: {
     flexDirection: "row",

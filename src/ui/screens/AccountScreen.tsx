@@ -9,7 +9,14 @@ import {
 import { useFriendStore } from "../../state/friendStore";
 import { useUserStore } from "../../state/userStore";
 import { useUserStatsStore } from "../../state/userStatsStore";
-import { AppBackButton, AppButton, SectionCard, StatBlock } from "../components/AppPrimitives";
+import {
+  AppBackButton,
+  AppButton,
+  ScreenHeader,
+  ScreenLayout,
+  SectionCard,
+  StatBlock,
+} from "../components/AppPrimitives";
 import { SettingsSyncPanel } from "../components/SettingsSyncPanel";
 import { useThemePalette } from "../theme/themePalette";
 
@@ -49,134 +56,99 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
       : "Never";
 
   return (
-    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
-      <View style={[styles.content, compactLayout ? styles.contentCompact : null]}>
-        <View style={styles.header}>
-          <Text
-            style={[
-              styles.title,
-              compactLayout ? styles.titleCompact : null,
-              { color: palette.accentSecondaryStrong },
-            ]}
-          >
-            Account
+    <ScreenLayout
+      palette={palette}
+      contentContainerStyle={compactLayout ? styles.contentCompact : undefined}
+    >
+      <ScreenHeader
+        title="Account"
+        subtitle={user ? (user.username ? `@${user.username}` : user.displayName) : undefined}
+        palette={palette}
+        titleStyle={compactLayout ? styles.titleCompact : undefined}
+      />
+
+      <SectionCard
+        title="Profile"
+        subtitle={stats.totalCompleted > 0 ? "Your steady record" : "Your profile starts here"}
+        palette={palette}
+      >
+        {stats.totalCompleted > 0 ? (
+          <>
+            <View style={styles.gridRow}>
+              <StatBlock label="Solves" value={stats.totalCompleted} palette={palette} />
+              <StatBlock
+                label="Best"
+                value={stats.highestScore}
+                palette={palette}
+                color={palette.accentTertiary}
+              />
+            </View>
+            <View style={styles.gridRow}>
+              <StatBlock
+                label="Avg Time"
+                value={formatDuration(averageTimeSeconds)}
+                palette={palette}
+              />
+              <StatBlock
+                label="Streak"
+                value={currentStreak}
+                palette={palette}
+                color={palette.accentQuaternary}
+              />
+            </View>
+            <View style={styles.metaRow}>
+              <View style={styles.metaItem}>
+                <Text style={[styles.metaLabel, { color: palette.textSecondary }]}>
+                  Last Played
+                </Text>
+                <Text style={[styles.metaValue, { color: palette.textPrimary }]}>
+                  {lastPlayedLabel}
+                </Text>
+              </View>
+              <View style={styles.metaItem}>
+                <Text style={[styles.metaLabel, { color: palette.textSecondary }]}>
+                  Best Streak
+                </Text>
+                <Text style={[styles.metaValue, { color: palette.textPrimary }]}>{bestStreak}</Text>
+              </View>
+            </View>
+          </>
+        ) : (
+          <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
+            Finish your first board to start building your record.
           </Text>
-          {user ? (
-            <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-              {user.username ? `@${user.username}` : user.displayName}
-            </Text>
-          ) : null}
-        </View>
+        )}
+      </SectionCard>
 
-        <SectionCard
-          title="Profile"
-          subtitle={stats.totalCompleted > 0 ? "Your steady record" : "Your profile starts here"}
+      <SettingsSyncPanel palette={palette} />
+
+      <View style={styles.footer}>
+        <AppButton
+          kind="danger"
+          label="Sign Out"
+          onPress={async () => {
+            await signOut();
+            clearFriends();
+            clearStats();
+            onSignOut();
+          }}
           palette={palette}
-        >
-          {stats.totalCompleted > 0 ? (
-            <>
-              <View style={styles.gridRow}>
-                <StatBlock label="Solves" value={stats.totalCompleted} palette={palette} />
-                <StatBlock
-                  label="Best"
-                  value={stats.highestScore}
-                  palette={palette}
-                  color={palette.accentTertiary}
-                />
-              </View>
-              <View style={styles.gridRow}>
-                <StatBlock
-                  label="Avg Time"
-                  value={formatDuration(averageTimeSeconds)}
-                  palette={palette}
-                />
-                <StatBlock
-                  label="Streak"
-                  value={currentStreak}
-                  palette={palette}
-                  color={palette.accentQuaternary}
-                />
-              </View>
-              <View style={styles.metaRow}>
-                <View style={styles.metaItem}>
-                  <Text style={[styles.metaLabel, { color: palette.textSecondary }]}>
-                    Last Played
-                  </Text>
-                  <Text style={[styles.metaValue, { color: palette.textPrimary }]}>
-                    {lastPlayedLabel}
-                  </Text>
-                </View>
-                <View style={styles.metaItem}>
-                  <Text style={[styles.metaLabel, { color: palette.textSecondary }]}>
-                    Best Streak
-                  </Text>
-                  <Text style={[styles.metaValue, { color: palette.textPrimary }]}>
-                    {bestStreak}
-                  </Text>
-                </View>
-              </View>
-            </>
-          ) : (
-            <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
-              Finish your first board to start building your record.
-            </Text>
-          )}
-        </SectionCard>
-
-        <SettingsSyncPanel palette={palette} />
-
-        <View style={styles.footer}>
-          <AppButton
-            kind="danger"
-            label="Sign Out"
-            onPress={async () => {
-              await signOut();
-              clearFriends();
-              clearStats();
-              onSignOut();
-            }}
-            palette={palette}
-          />
-          <AppBackButton onPress={onBack} palette={palette} style={styles.backButton} />
-        </View>
+        />
+        <AppBackButton onPress={onBack} palette={palette} style={styles.backButton} />
       </View>
-    </View>
+    </ScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 12,
-    gap: 10,
-  },
   contentCompact: {
     paddingTop: 10,
     paddingBottom: 10,
     gap: 8,
   },
-  header: {
-    gap: 4,
-  },
-  title: {
-    fontSize: 34,
-    fontWeight: "900",
-    letterSpacing: 0.4,
-    lineHeight: 36,
-  },
   titleCompact: {
     fontSize: 30,
     lineHeight: 32,
-  },
-  subtitle: {
-    fontSize: 13,
-    fontWeight: "700",
-    letterSpacing: 0.7,
   },
   gridRow: {
     flexDirection: "row",

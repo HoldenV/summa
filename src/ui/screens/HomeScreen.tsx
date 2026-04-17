@@ -6,7 +6,7 @@ import { useAppSettingsStore } from "../../state/appSettingsStore";
 import { useFriendStore } from "../../state/friendStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
-import { AppBackButton } from "../components/AppPrimitives";
+import { AppBackButton, ScreenHeader, ScreenLayout } from "../components/AppPrimitives";
 import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
@@ -457,257 +457,251 @@ export function HomeScreen({
   ).length;
 
   return (
-    <View style={[styles.safeArea, { backgroundColor: palette.background }]}>
-      <View style={styles.content}>
-        <View style={styles.hero}>
-          <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>Summa</Text>
-          <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-            A math sudoku game
-          </Text>
-        </View>
-        <View style={styles.menuDock}>
-          <Animated.View
-            pointerEvents={isPlayFlow ? "none" : "auto"}
-            style={[
-              styles.menuStack,
-              { opacity: homeOptionsOpacity, transform: [{ translateX: homeOptionsTranslateX }] },
-            ]}
+    <ScreenLayout palette={palette} contentContainerStyle={styles.content}>
+      <ScreenHeader
+        title="Summa"
+        subtitle="A math sudoku game"
+        palette={palette}
+        style={styles.hero}
+        titleStyle={styles.title}
+      />
+      <View style={styles.menuDock}>
+        <Animated.View
+          pointerEvents={isPlayFlow ? "none" : "auto"}
+          style={[
+            styles.menuStack,
+            { opacity: homeOptionsOpacity, transform: [{ translateX: homeOptionsTranslateX }] },
+          ]}
+        >
+          <Pressable
+            onPress={requireAccount(() => onStartGame({ mode: "daily" }))}
+            style={styles.wordPressable}
           >
-            <Pressable
-              onPress={requireAccount(() => onStartGame({ mode: "daily" }))}
-              style={styles.wordPressable}
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[styles.actionWord, { color: palette.accentTertiary }]}
             >
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={[styles.actionWord, { color: palette.accentTertiary }]}
-              >
-                Daily
-              </Text>
-            </Pressable>
+              Daily
+            </Text>
+          </Pressable>
 
-            <View style={[styles.divider, { backgroundColor: palette.accentTertiary }]} />
+          <View style={[styles.divider, { backgroundColor: palette.accentTertiary }]} />
 
-            <View style={styles.inlineActionRow}>
-              <Pressable onPress={onPressWithHaptic(beginPlayFlow)} style={styles.wordPressable}>
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  style={[styles.actionWord, { color: palette.textPrimary }]}
-                >
-                  Play
-                </Text>
-              </Pressable>
-
-              {showResumeButton ? (
-                <>
-                  <Text style={[styles.actionSlash, { color: palette.textSecondary }]}>/</Text>
-                  <Pressable onPress={onPressWithHaptic(onResumeGame)} style={styles.wordPressable}>
-                    <Text
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      style={[styles.actionWord, { color: palette.textPrimary }]}
-                    >
-                      Resume
-                    </Text>
-                  </Pressable>
-                </>
-              ) : null}
-
-              {showGuestOnlyHint ? (
-                <Text numberOfLines={1} style={[styles.playHint, { color: palette.textSecondary }]}>
-                  Guests may only play
-                </Text>
-              ) : null}
-            </View>
-
-            <Pressable onPress={requireAccount(onOpenFriends)} style={styles.wordPressable}>
-              <View style={styles.badgedWordRow}>
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  style={[styles.actionWord, { color: palette.textPrimary }]}
-                >
-                  Friends
-                </Text>
-                {pendingIncomingCount > 0 ? (
-                  <View
-                    style={[
-                      styles.pendingBadge,
-                      {
-                        backgroundColor: palette.accentQuaternary,
-                        borderColor: palette.background,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.pendingBadgeText, { color: palette.textOnAccent }]}>
-                      {pendingIncomingCount > 9 ? "9+" : pendingIncomingCount}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-            </Pressable>
-
-            <Pressable onPress={requireAccount(onOpenLeaderboard)} style={styles.wordPressable}>
+          <View style={styles.inlineActionRow}>
+            <Pressable onPress={onPressWithHaptic(beginPlayFlow)} style={styles.wordPressable}>
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 style={[styles.actionWord, { color: palette.textPrimary }]}
               >
-                Leaderboard
+                Play
               </Text>
             </Pressable>
-          </Animated.View>
 
-          <Animated.View
-            pointerEvents={isPlayFlow ? "auto" : "none"}
-            style={[
-              styles.playFlow,
-              {
-                opacity: playOpacity,
-                transform: [{ translateX: playTranslateX }],
-              },
-            ]}
-          >
-            <Animated.View
-              pointerEvents={playStage === "sizes" ? "auto" : "none"}
-              style={[
-                StyleSheet.absoluteFill,
-                { gap: 14 },
-                { opacity: sizeOpacity, transform: [{ translateX: sizeTranslateX }] },
-              ]}
-            >
-              <Text style={[styles.stageLabel, { color: palette.textSecondary }]}>
-                Choose grid size
-              </Text>
-              {sizeOptions.map((size) => (
-                <Pressable
-                  key={size}
-                  onPress={() => {
-                    triggerTapHaptic();
-                    setSelectedSize(size);
-                    enterDifficultyFlow();
-                  }}
-                  style={styles.wordPressable}
-                >
+            {showResumeButton ? (
+              <>
+                <Text style={[styles.actionSlash, { color: palette.textSecondary }]}>/</Text>
+                <Pressable onPress={onPressWithHaptic(onResumeGame)} style={styles.wordPressable}>
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
                     style={[styles.actionWord, { color: palette.textPrimary }]}
-                  >{`${size}x${size}`}</Text>
+                  >
+                    Resume
+                  </Text>
                 </Pressable>
-              ))}
-            </Animated.View>
+              </>
+            ) : null}
 
-            <Animated.View
-              pointerEvents={playStage === "difficulty" ? "auto" : "none"}
-              style={[
-                StyleSheet.absoluteFill,
-                { gap: 14 },
-                { opacity: diffOpacity, transform: [{ translateX: diffTranslateX }] },
-              ]}
-            >
-              <Text style={[styles.stageLabel, { color: palette.textSecondary }]}>
-                Size {selectedSize}x{selectedSize}
+            {showGuestOnlyHint ? (
+              <Text numberOfLines={1} style={[styles.playHint, { color: palette.textSecondary }]}>
+                Guests may only play
               </Text>
-              <Pressable
-                onPress={onPressWithHaptic(() => startCustomGame("Easy"))}
-                style={styles.wordPressable}
+            ) : null}
+          </View>
+
+          <Pressable onPress={requireAccount(onOpenFriends)} style={styles.wordPressable}>
+            <View style={styles.badgedWordRow}>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[styles.actionWord, { color: palette.textPrimary }]}
               >
-                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Easy</Text>
-              </Pressable>
-              <Pressable
-                onPress={onPressWithHaptic(() => startCustomGame("Medium"))}
-                style={styles.wordPressable}
-              >
-                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Medium</Text>
-              </Pressable>
-              <Pressable
-                onPress={onPressWithHaptic(() => startCustomGame("Hard"))}
-                style={styles.wordPressable}
-              >
-                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Hard</Text>
-              </Pressable>
-              <Pressable
-                onPress={onPressWithHaptic(() => startCustomGame("Expert"))}
-                style={styles.wordPressable}
-              >
-                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Expert</Text>
-              </Pressable>
-              <Pressable
-                onPress={onPressWithHaptic(() => startCustomGame("Insane"))}
-                style={styles.wordPressable}
-              >
-                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Insane</Text>
-              </Pressable>
-            </Animated.View>
-          </Animated.View>
-        </View>
+                Friends
+              </Text>
+              {pendingIncomingCount > 0 ? (
+                <View
+                  style={[
+                    styles.pendingBadge,
+                    {
+                      backgroundColor: palette.accentQuaternary,
+                      borderColor: palette.background,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.pendingBadgeText, { color: palette.textOnAccent }]}>
+                    {pendingIncomingCount > 9 ? "9+" : pendingIncomingCount}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          </Pressable>
+
+          <Pressable onPress={requireAccount(onOpenLeaderboard)} style={styles.wordPressable}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[styles.actionWord, { color: palette.textPrimary }]}
+            >
+              Leaderboard
+            </Text>
+          </Pressable>
+        </Animated.View>
+
         <Animated.View
           pointerEvents={isPlayFlow ? "auto" : "none"}
           style={[
-            styles.playFlowFooter,
+            styles.playFlow,
             {
               opacity: playOpacity,
               transform: [{ translateX: playTranslateX }],
             },
           ]}
         >
-          <AppBackButton
-            onPress={onPlayBack}
-            palette={palette}
-            style={[styles.backButton, { borderColor: palette.accentSecondary }]}
-          />
-        </Animated.View>
-        <Animated.View
-          pointerEvents={isPlayFlow ? "none" : "auto"}
-          style={[
-            styles.footer,
-            { opacity: homeOptionsOpacity, transform: [{ translateX: homeOptionsTranslateX }] },
-          ]}
-        >
-          <Pressable onPress={onPressWithHaptic(onOpenGlobalSettings)} style={styles.cornerWidget}>
-            <Text style={[styles.cornerWidgetText, { color: palette.textSecondary }]}>
-              Settings
+          <Animated.View
+            pointerEvents={playStage === "sizes" ? "auto" : "none"}
+            style={[
+              StyleSheet.absoluteFill,
+              { gap: 14 },
+              { opacity: sizeOpacity, transform: [{ translateX: sizeTranslateX }] },
+            ]}
+          >
+            <Text style={[styles.stageLabel, { color: palette.textSecondary }]}>
+              Choose grid size
             </Text>
-          </Pressable>
-          <View style={styles.footerRight}>
-            {user?.isAnonymous ? (
-              <Animated.View
-                style={{
-                  opacity: createFlashOpacity,
-                  transform: [{ scale: createFlashScale }],
+            {sizeOptions.map((size) => (
+              <Pressable
+                key={size}
+                onPress={() => {
+                  triggerTapHaptic();
+                  setSelectedSize(size);
+                  enterDifficultyFlow();
                 }}
+                style={styles.wordPressable}
               >
-                <Pressable
-                  onPress={onPressWithHaptic(onNavigateToLogin)}
-                  style={[
-                    styles.cornerWidget,
-                    styles.createWidget,
-                    { backgroundColor: palette.accentSecondary },
-                  ]}
-                >
-                  <Text style={[styles.cornerWidgetText, { color: palette.textOnAccent }]}>
-                    Create Account
-                  </Text>
-                </Pressable>
-              </Animated.View>
-            ) : (
-              <Pressable onPress={onPressWithHaptic(onOpenAccount)} style={styles.cornerWidget}>
-                <Text style={[styles.cornerWidgetText, { color: palette.textSecondary }]}>
-                  Account
-                </Text>
+                <Text
+                  style={[styles.actionWord, { color: palette.textPrimary }]}
+                >{`${size}x${size}`}</Text>
               </Pressable>
-            )}
-          </View>
+            ))}
+          </Animated.View>
+
+          <Animated.View
+            pointerEvents={playStage === "difficulty" ? "auto" : "none"}
+            style={[
+              StyleSheet.absoluteFill,
+              { gap: 14 },
+              { opacity: diffOpacity, transform: [{ translateX: diffTranslateX }] },
+            ]}
+          >
+            <Text style={[styles.stageLabel, { color: palette.textSecondary }]}>
+              Size {selectedSize}x{selectedSize}
+            </Text>
+            <Pressable
+              onPress={onPressWithHaptic(() => startCustomGame("Easy"))}
+              style={styles.wordPressable}
+            >
+              <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Easy</Text>
+            </Pressable>
+            <Pressable
+              onPress={onPressWithHaptic(() => startCustomGame("Medium"))}
+              style={styles.wordPressable}
+            >
+              <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Medium</Text>
+            </Pressable>
+            <Pressable
+              onPress={onPressWithHaptic(() => startCustomGame("Hard"))}
+              style={styles.wordPressable}
+            >
+              <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Hard</Text>
+            </Pressable>
+            <Pressable
+              onPress={onPressWithHaptic(() => startCustomGame("Expert"))}
+              style={styles.wordPressable}
+            >
+              <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Expert</Text>
+            </Pressable>
+            <Pressable
+              onPress={onPressWithHaptic(() => startCustomGame("Insane"))}
+              style={styles.wordPressable}
+            >
+              <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Insane</Text>
+            </Pressable>
+          </Animated.View>
         </Animated.View>
       </View>
-    </View>
+      <Animated.View
+        pointerEvents={isPlayFlow ? "auto" : "none"}
+        style={[
+          styles.playFlowFooter,
+          {
+            opacity: playOpacity,
+            transform: [{ translateX: playTranslateX }],
+          },
+        ]}
+      >
+        <AppBackButton
+          onPress={onPlayBack}
+          palette={palette}
+          style={[styles.backButton, { borderColor: palette.accentSecondary }]}
+        />
+      </Animated.View>
+      <Animated.View
+        pointerEvents={isPlayFlow ? "none" : "auto"}
+        style={[
+          styles.footer,
+          { opacity: homeOptionsOpacity, transform: [{ translateX: homeOptionsTranslateX }] },
+        ]}
+      >
+        <Pressable onPress={onPressWithHaptic(onOpenGlobalSettings)} style={styles.cornerWidget}>
+          <Text style={[styles.cornerWidgetText, { color: palette.textSecondary }]}>Settings</Text>
+        </Pressable>
+        <View style={styles.footerRight}>
+          {user?.isAnonymous ? (
+            <Animated.View
+              style={{
+                opacity: createFlashOpacity,
+                transform: [{ scale: createFlashScale }],
+              }}
+            >
+              <Pressable
+                onPress={onPressWithHaptic(onNavigateToLogin)}
+                style={[
+                  styles.cornerWidget,
+                  styles.createWidget,
+                  { backgroundColor: palette.accentSecondary },
+                ]}
+              >
+                <Text style={[styles.cornerWidgetText, { color: palette.textOnAccent }]}>
+                  Create Account
+                </Text>
+              </Pressable>
+            </Animated.View>
+          ) : (
+            <Pressable onPress={onPressWithHaptic(onOpenAccount)} style={styles.cornerWidget}>
+              <Text style={[styles.cornerWidgetText, { color: palette.textSecondary }]}>
+                Account
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      </Animated.View>
+    </ScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
   content: {
     flex: 1,
     paddingHorizontal: 24,
