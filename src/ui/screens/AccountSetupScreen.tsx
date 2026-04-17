@@ -120,7 +120,7 @@ export function AccountSetupScreen({
   return (
     <ScreenLayout palette={palette} withKeyboard contentContainerStyle={styles.content}>
       <ScreenHeader
-        title="Welcome"
+        title="Summa"
         subtitle="Choose a username to get started"
         palette={palette}
         style={styles.hero}
@@ -131,7 +131,7 @@ export function AccountSetupScreen({
         <View
           style={[
             styles.inputPanel,
-            { borderColor: palette.accent, backgroundColor: palette.backgroundAlt },
+            { borderColor: palette.accentSecondary, backgroundColor: palette.backgroundAlt },
           ]}
         >
           <Text style={[styles.inputLabel, { color: palette.textSecondary }]}>USERNAME</Text>
@@ -185,23 +185,19 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     paddingHorizontal: 22,
-    paddingTop: 80,
+    paddingTop: 56,
     paddingBottom: 40,
     justifyContent: "space-between",
   },
   hero: {
-    gap: 14,
+    gap: 12,
+    marginBottom: 10,
   },
   title: {
-    fontSize: 68,
+    fontSize: 72,
     fontWeight: "900",
-    letterSpacing: 1.1,
-    lineHeight: 74,
-  },
-  subtitle: {
-    fontSize: 22,
-    fontWeight: "600",
-    lineHeight: 28,
+    letterSpacing: -1,
+    lineHeight: 72,
   },
   inputSection: {
     gap: 12,

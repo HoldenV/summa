@@ -34,8 +34,8 @@ const themeConfigs: Record<AccentName, ThemeConfig> = {
   bone: {
     colorA: { hue: 32, saturation: 42 }, // warm tan
     colorB: { hue: 25, saturation: 34 }, // sandstone
-    colorC: { hue: 40, saturation: 75 }, // rich amber
-    complement: { hue: 195, saturation: 65 }, // ocean teal
+    colorC: { hue: 198, saturation: 72 }, // cool cyan
+    complement: { hue: 40, saturation: 74 }, // warm amber
   },
   ember: {
     colorA: { hue: 355, saturation: 32 }, // wine / burgundy

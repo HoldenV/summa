@@ -131,14 +131,10 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
     <ScreenLayout palette={palette} withKeyboard contentContainerStyle={styles.content}>
       <ScreenHeader
         title="Summa"
-        subtitle={
-          <Text style={[styles.subtitle, { color: palette.accentTertiary }]}>
-            A math sudoku game
-          </Text>
-        }
+        subtitle="A math sudoku game"
         palette={palette}
         style={styles.hero}
-        titleStyle={[styles.title, { color: palette.accentStrong }]}
+        titleStyle={styles.title}
       />
 
       <View style={styles.actionContainer}>
@@ -187,7 +183,7 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
           <View
             style={[
               styles.inputPanel,
-              { borderColor: palette.accent, backgroundColor: palette.backgroundAlt },
+              { borderColor: palette.accentSecondary, backgroundColor: palette.backgroundAlt },
             ]}
           >
             <Text style={[styles.panelLabel, { color: palette.textSecondary }]}>
@@ -276,27 +272,23 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
 const styles = StyleSheet.create({
   content: {
     flex: 1,
-    paddingHorizontal: 22,
-    paddingTop: 56,
-    paddingBottom: 40,
-    justifyContent: "space-between",
-    gap: 24,
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    paddingBottom: 14,
   },
   hero: {
-    gap: 14,
+    gap: 12,
+    marginBottom: 10,
   },
   title: {
-    fontSize: 68,
+    fontSize: 72,
     fontWeight: "900",
-    letterSpacing: 1.1,
-    lineHeight: 74,
-  },
-  subtitle: {
-    fontSize: 22,
-    fontWeight: "600",
-    lineHeight: 28,
+    letterSpacing: -1,
+    lineHeight: 72,
   },
   actionContainer: {
+    flex: 1,
+    justifyContent: "flex-end",
     gap: 16,
   },
   errorText: {
