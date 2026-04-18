@@ -42,6 +42,9 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
   const refreshUserStatsFromCloud = useUserStatsStore((state) => state.refreshFromCloud);
 
   const [authError, setAuthError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [emailAuthError, setEmailAuthError] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<AuthAction | null>(null);
   const [loginView, setLoginView] = useState<LoginView>("options");
   const [emailInput, setEmailInput] = useState("");
@@ -91,14 +94,17 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
 
   const handleEmailAuth = async (action: "email-sign-in" | "email-create") => {
     setAuthError(null);
+    setEmailError(null);
+    setPasswordError(null);
+    setEmailAuthError(null);
 
     if (!isValidEmail(normalizedEmail)) {
-      setAuthError("Enter a valid email address.");
+      setEmailError("Enter a valid email address.");
       return;
     }
 
     if (!isValidPassword(password)) {
-      setAuthError("Password must be at least 6 characters.");
+      setPasswordError("Password must be at least 6 characters.");
       return;
     }
 
@@ -111,7 +117,7 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
         await completeLogin(() => createAccountWithEmail(normalizedEmail, password));
       }
     } catch {
-      setAuthError(
+      setEmailAuthError(
         action === "email-sign-in"
           ? "Email sign-in failed. Check your credentials and try again."
           : "Could not create account. Try a different email or password.",
@@ -124,11 +130,14 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
   const showOptions = () => {
     Keyboard.dismiss();
     setAuthError(null);
+    setEmailError(null);
+    setPasswordError(null);
+    setEmailAuthError(null);
     setLoginView("options");
   };
 
   return (
-    <ScreenLayout palette={palette} withKeyboard contentContainerStyle={styles.content}>
+    <ScreenLayout palette={palette} keyboardMode="overlay" contentContainerStyle={styles.content}>
       <ScreenHeader
         title="Summa"
         subtitle="A math sudoku game"
@@ -137,8 +146,13 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
         titleStyle={styles.title}
       />
 
-      <View style={styles.actionContainer}>
-        {authError ? (
+      <View
+        style={[
+          styles.actionContainer,
+          loginView === "email" ? styles.actionContainerEmail : styles.actionContainerOptions,
+        ]}
+      >
+        {loginView === "options" && authError ? (
           <Text style={[styles.errorText, { color: palette.danger }]}>{authError}</Text>
         ) : null}
 
@@ -160,6 +174,9 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
                 label="Continue with Email"
                 onPress={() => {
                   setAuthError(null);
+                  setEmailError(null);
+                  setPasswordError(null);
+                  setEmailAuthError(null);
                   setLoginView("email");
                 }}
                 palette={palette}
@@ -183,7 +200,7 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
           <View
             style={[
               styles.inputPanel,
-              { borderColor: palette.accentSecondary, backgroundColor: palette.backgroundAlt },
+              { borderColor: palette.border, backgroundColor: palette.background },
             ]}
           >
             <Text style={[styles.panelLabel, { color: palette.textSecondary }]}>
@@ -201,7 +218,15 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
               placeholder="email@example.com"
               placeholderTextColor={palette.textSecondary}
               value={emailInput}
-              onChangeText={setEmailInput}
+              onChangeText={(value) => {
+                setEmailInput(value);
+                if (emailError) {
+                  setEmailError(null);
+                }
+                if (emailAuthError) {
+                  setEmailAuthError(null);
+                }
+              }}
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
@@ -209,6 +234,9 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
               returnKeyType="done"
               onSubmitEditing={() => Keyboard.dismiss()}
             />
+            {emailError ? (
+              <Text style={[styles.fieldErrorText, { color: palette.danger }]}>{emailError}</Text>
+            ) : null}
             <TextInput
               style={[
                 styles.input,
@@ -221,7 +249,15 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
               placeholder="password"
               placeholderTextColor={palette.textSecondary}
               value={passwordInput}
-              onChangeText={setPasswordInput}
+              onChangeText={(value) => {
+                setPasswordInput(value);
+                if (passwordError) {
+                  setPasswordError(null);
+                }
+                if (emailAuthError) {
+                  setEmailAuthError(null);
+                }
+              }}
               autoCapitalize="none"
               autoCorrect={false}
               secureTextEntry
@@ -229,6 +265,16 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
               returnKeyType="done"
               onSubmitEditing={() => Keyboard.dismiss()}
             />
+            {passwordError ? (
+              <Text style={[styles.fieldErrorText, { color: palette.danger }]}>
+                {passwordError}
+              </Text>
+            ) : null}
+            {emailAuthError ? (
+              <Text style={[styles.fieldErrorText, { color: palette.danger }]}>
+                {emailAuthError}
+              </Text>
+            ) : null}
             <View style={styles.buttonStack}>
               <View style={styles.buttonRow}>
                 <AppButton
@@ -246,7 +292,7 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
                   onPress={() => handleEmailAuth("email-create")}
                   palette={palette}
                   kind="primary"
-                  disabled={isSigningIn || !emailReady}
+                  disabled={isSigningIn}
                   isLoading={isSigningIn && pendingAction === "email-create"}
                   style={{ flex: 1 }}
                 />
@@ -288,13 +334,23 @@ const styles = StyleSheet.create({
   },
   actionContainer: {
     flex: 1,
-    justifyContent: "flex-end",
     gap: 16,
+  },
+  actionContainerOptions: {
+    justifyContent: "flex-end",
+  },
+  actionContainerEmail: {
+    justifyContent: "center",
   },
   errorText: {
     fontSize: 14,
     fontWeight: "700",
     textAlign: "center",
+  },
+  fieldErrorText: {
+    fontSize: 12,
+    fontWeight: "700",
+    marginTop: -6,
   },
   buttonStack: {
     gap: 12,

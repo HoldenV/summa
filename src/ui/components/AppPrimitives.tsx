@@ -301,6 +301,7 @@ export function AppCheckbox({ label, checked, onToggle, palette }: Readonly<Chec
 interface ScreenLayoutProps {
   palette: ThemePalette;
   children: ReactNode;
+  keyboardMode?: "none" | "avoid" | "overlay";
   withKeyboard?: boolean;
   style?: StyleProp<ViewStyle>;
   contentContainerStyle?: StyleProp<ViewStyle>;
@@ -309,24 +310,34 @@ interface ScreenLayoutProps {
 export function ScreenLayout({
   palette,
   children,
-  withKeyboard = false,
+  keyboardMode,
+  withKeyboard,
   style,
   contentContainerStyle,
 }: Readonly<ScreenLayoutProps>) {
+  const resolvedKeyboardMode = keyboardMode ?? (withKeyboard ? "avoid" : "none");
   const content = <View style={[styles.screenContent, contentContainerStyle]}>{children}</View>;
 
-  const wrapper = withKeyboard ? (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      style={styles.keyboardView}
-    >
+  let wrapper = content;
+
+  if (resolvedKeyboardMode === "avoid") {
+    wrapper = (
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={styles.keyboardView}
+      >
+        <Pressable style={styles.flex1} onPress={() => Keyboard.dismiss()} accessible={false}>
+          {content}
+        </Pressable>
+      </KeyboardAvoidingView>
+    );
+  } else if (resolvedKeyboardMode === "overlay") {
+    wrapper = (
       <Pressable style={styles.flex1} onPress={() => Keyboard.dismiss()} accessible={false}>
         {content}
       </Pressable>
-    </KeyboardAvoidingView>
-  ) : (
-    content
-  );
+    );
+  }
 
   return (
     <View style={[styles.safeArea, { backgroundColor: palette.background }, style]}>{wrapper}</View>
@@ -348,18 +359,24 @@ export function ScreenHeader({
   style,
   titleStyle,
 }: Readonly<ScreenHeaderProps>) {
+  let subtitleContent: ReactNode = null;
+
+  if (subtitle) {
+    if (typeof subtitle === "string") {
+      subtitleContent = (
+        <Text style={[styles.screenSubtitle, { color: palette.textSecondary }]}>{subtitle}</Text>
+      );
+    } else {
+      subtitleContent = subtitle;
+    }
+  }
+
   return (
     <View style={[styles.screenHeader, style]}>
       <Text style={[styles.screenTitle, { color: palette.accentSecondaryStrong }, titleStyle]}>
         {title}
       </Text>
-      {subtitle ? (
-        typeof subtitle === "string" ? (
-          <Text style={[styles.screenSubtitle, { color: palette.textSecondary }]}>{subtitle}</Text>
-        ) : (
-          subtitle
-        )
-      ) : null}
+      {subtitleContent}
     </View>
   );
 }

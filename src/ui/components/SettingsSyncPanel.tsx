@@ -23,8 +23,6 @@ function formatLastSync(lastSyncedAt: number | null): string {
 export function SettingsSyncPanel({ palette }: Readonly<SettingsSyncPanelProps>) {
   const syncStatus = usePuzzleStore((state) => state.syncStatus);
   const lastGameDataSyncedAt = usePuzzleStore((state) => state.lastSyncedAt);
-  const pendingAttemptsCount = usePuzzleStore((state) => state.pendingAttempts.length);
-  const pendingScoresCount = usePuzzleStore((state) => state.pendingScores.length);
   const syncPendingGameData = usePuzzleStore((state) => state.syncPendingGameData);
 
   const lastSettingsSyncedAt = useAppSettingsStore((state) => state.lastSettingsSyncedAt);
@@ -37,7 +35,6 @@ export function SettingsSyncPanel({ palette }: Readonly<SettingsSyncPanelProps>)
       : null;
 
   const isSyncing = isSyncingSettings || syncStatus === "pending";
-  const pendingGameItems = pendingAttemptsCount + pendingScoresCount;
 
   const runSync = () => {
     if (isSyncing) {
@@ -50,21 +47,12 @@ export function SettingsSyncPanel({ palette }: Readonly<SettingsSyncPanelProps>)
   };
 
   return (
-    <SectionCard
-      title="Sync"
-      subtitle="Manual sync for settings, scores, and attempts"
-      palette={palette}
-    >
+    <SectionCard title="Sync" palette={palette}>
       <View style={styles.infoRow}>
         <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>Last Synced</Text>
         <Text style={[styles.infoValue, { color: palette.textPrimary }]}>
           {formatLastSync(latestSyncedAt)}
         </Text>
-      </View>
-
-      <View style={styles.infoRow}>
-        <Text style={[styles.infoLabel, { color: palette.textSecondary }]}>Queued</Text>
-        <Text style={[styles.infoValue, { color: palette.textPrimary }]}>{pendingGameItems}</Text>
       </View>
 
       <View style={styles.buttonRow}>

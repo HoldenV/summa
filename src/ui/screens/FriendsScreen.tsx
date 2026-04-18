@@ -68,14 +68,6 @@ export function FriendsScreen({
   const usernameLookupRequestRef = useRef(0);
   const normalizedPuzzleCode = puzzleCodeInput.trim().toUpperCase();
   const parsedPuzzleCode = parsePuzzleCode(normalizedPuzzleCode);
-  const puzzleCodeSummary = (() => {
-    if (!parsedPuzzleCode) {
-      return "Daily codes start with D. Shared codes start with size and difficulty.";
-    }
-
-    const modeLabel = parsedPuzzleCode.mode === "daily" ? "Daily" : "Shared";
-    return `${modeLabel} ${parsedPuzzleCode.size}x${parsedPuzzleCode.size} ${parsedPuzzleCode.difficulty}`;
-  })();
   const acceptedFriendIds = accepted
     .map((friend) => friend.id)
     .sort((left, right) => {
@@ -156,6 +148,19 @@ export function FriendsScreen({
   }, [user, syncFriends, isActive]);
 
   useEffect(() => {
+    if (isActive) {
+      return;
+    }
+
+    usernameLookupRequestRef.current += 1;
+    setFriendUsernameInput("");
+    setPuzzleCodeInput("");
+    setUserFound(null);
+    setIsSearching(false);
+    Keyboard.dismiss();
+  }, [isActive]);
+
+  useEffect(() => {
     let isCancelled = false;
     const friendIds = acceptedFriendIdsKey.length > 0 ? acceptedFriendIdsKey.split(":") : [];
 
@@ -215,7 +220,11 @@ export function FriendsScreen({
   };
 
   return (
-    <ScreenLayout palette={palette} withKeyboard contentContainerStyle={styles.mainLayout}>
+    <ScreenLayout
+      palette={palette}
+      keyboardMode="overlay"
+      contentContainerStyle={styles.mainLayout}
+    >
       <View style={styles.fixedHeader}>
         <ScreenHeader
           title="Friends"
@@ -273,12 +282,9 @@ export function FriendsScreen({
               style={{ flex: 1, height: 48 }}
             />
           </View>
-          <Text style={[styles.helperText, { color: palette.textSecondary }]}>
-            {puzzleCodeSummary}
-          </Text>
         </SectionCard>
 
-        <SectionCard title="Add by Username" palette={palette}>
+        <SectionCard title="Add Friends" palette={palette}>
           <View style={styles.providerRow}>
             <TextInput
               style={[
@@ -289,7 +295,7 @@ export function FriendsScreen({
                   color: palette.textPrimary,
                 },
               ]}
-              placeholder="enter username"
+              placeholder="Enter username"
               placeholderTextColor={palette.textSecondary}
               value={friendUsernameInput}
               onChangeText={(text) => setFriendUsernameInput(text.toLowerCase())}
@@ -316,6 +322,7 @@ export function FriendsScreen({
         style={styles.scrollArea}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets={false}
       >
         {incoming.length > 0 && (
           <SectionCard
@@ -405,7 +412,7 @@ export function FriendsScreen({
           </SectionCard>
         )}
 
-        <SectionCard title="My Friends" subtitle="Accepted connections" palette={palette}>
+        <SectionCard title="My Friends" palette={palette}>
           <View style={styles.requestList}>
             {accepted.length > 0 ? (
               accepted.map((friend: FriendRelationship) => {
@@ -519,11 +526,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "800",
     letterSpacing: 1.1,
-  },
-  helperText: {
-    fontSize: 12,
-    fontWeight: "600",
-    minHeight: 18,
   },
   requestList: {
     gap: 0,

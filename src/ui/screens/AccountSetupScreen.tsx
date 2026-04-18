@@ -118,7 +118,7 @@ export function AccountSetupScreen({
   }
 
   return (
-    <ScreenLayout palette={palette} withKeyboard contentContainerStyle={styles.content}>
+    <ScreenLayout palette={palette} keyboardMode="avoid" contentContainerStyle={styles.content}>
       <ScreenHeader
         title="Summa"
         subtitle="Choose a username to get started"

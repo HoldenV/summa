@@ -5,13 +5,13 @@ import { appSettingsDefaults, useAppSettingsStore } from "../../state/appSetting
 import { gameSettingsDefaults, useGameSettingsStore } from "../../state/gameSettingsStore";
 import { themeDefaults, type AccentName, useThemeStore } from "../../state/themeStore";
 import {
+  AppCheckbox,
   AppBackButton,
   AppButton,
   AppChip,
   ScreenLayout,
   SectionCard,
 } from "../components/AppPrimitives";
-import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
 interface GlobalSettingsScreenProps {
@@ -180,73 +180,43 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
         </View>
       </SectionCard>
 
-      <SectionCard title="Night Mode" subtitle="Dark or light appearance" palette={palette}>
-        <View style={styles.optionRow}>
-          <AppChip
-            label="Dark"
+      <SectionCard
+        title="App Behavior"
+        subtitle="Visual and interaction preferences"
+        palette={palette}
+      >
+        <View style={styles.settingRow}>
+          <AppCheckbox
+            label="Enable Night Mode"
+            checked={isDark}
+            onToggle={() => onDarkModeChange(!isDark)}
             palette={palette}
-            active={isDark}
-            onPress={() => onDarkModeChange(true)}
-          />
-          <AppChip
-            label="Light"
-            palette={palette}
-            active={!isDark}
-            onPress={() => onDarkModeChange(false)}
           />
         </View>
-      </SectionCard>
 
-      <SectionCard title="Feedback" subtitle="Tactile response for interactions" palette={palette}>
-        <View style={styles.optionRow}>
-          <AppChip
-            label="Haptics On"
-            palette={palette}
-            active={hapticsEnabled}
-            onPress={() => {
+        <View style={styles.settingRow}>
+          <AppCheckbox
+            label="Enable Haptics"
+            checked={hapticsEnabled}
+            onToggle={() => {
               setShowResetConfirmation(false);
-              setHapticsEnabled(true).catch(() => undefined);
+              setHapticsEnabled(!hapticsEnabled).catch(() => undefined);
             }}
-          />
-          <AppChip
-            label="Haptics Off"
             palette={palette}
-            active={!hapticsEnabled}
-            onPress={() => {
-              setShowResetConfirmation(false);
-              setHapticsEnabled(false).catch(() => undefined);
-            }}
           />
         </View>
-      </SectionCard>
 
-      <SectionCard title="Animations" subtitle="Screen transition effects" palette={palette}>
-        <Pressable
-          onPress={() => {
-            triggerTapHaptic();
-            setShowResetConfirmation(false);
-            setAnimationsDisabled(!animationsDisabled).catch(() => undefined);
-          }}
-          style={styles.checkboxRow}
-        >
-          <View
-            style={[
-              styles.checkbox,
-              { borderColor: palette.border },
-              animationsDisabled && {
-                backgroundColor: palette.accent,
-                borderColor: palette.accent,
-              },
-            ]}
-          >
-            {animationsDisabled && (
-              <Text style={[styles.checkmark, { color: palette.textOnAccent }]}>✓</Text>
-            )}
-          </View>
-          <Text style={[styles.checkboxLabel, { color: palette.textPrimary }]}>
-            Disable animations
-          </Text>
-        </Pressable>
+        <View style={styles.settingRow}>
+          <AppCheckbox
+            label="Enable Animations"
+            checked={!animationsDisabled}
+            onToggle={() => {
+              setShowResetConfirmation(false);
+              setAnimationsDisabled(!animationsDisabled).catch(() => undefined);
+            }}
+            palette={palette}
+          />
+        </View>
       </SectionCard>
 
       {hasNonDefaultSettings ? (
@@ -291,6 +261,9 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 8,
   },
+  settingRow: {
+    gap: 8,
+  },
   devHint: {
     fontSize: 11,
     fontWeight: "600",
@@ -301,28 +274,5 @@ const styles = StyleSheet.create({
   },
   backButton: {
     marginTop: "auto",
-  },
-  checkboxRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 4,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderWidth: 2,
-    borderRadius: 4,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  checkmark: {
-    fontSize: 14,
-    fontWeight: "900",
-    lineHeight: 16,
-  },
-  checkboxLabel: {
-    fontSize: 15,
-    fontWeight: "600",
   },
 });

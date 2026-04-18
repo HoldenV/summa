@@ -70,7 +70,7 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
 
           <View style={styles.settingRow}>
             <AppCheckbox
-              label="Auto-solve (Cascades singles)"
+              label="Auto-solve"
               checked={autoSolveBehavior}
               onToggle={() => setAutoSolveBehavior(!autoSolveBehavior)}
               palette={palette}
@@ -88,7 +88,7 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
 
           <View style={styles.settingRow}>
             <AppCheckbox
-              label="Zen Mode (Hide metrics)"
+              label="Hide Metrics"
               checked={zenMode}
               onToggle={() => setZenMode(!zenMode)}
               palette={palette}
@@ -107,7 +107,7 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
 
         <SectionCard
           title="Puzzle Code"
-          subtitle="Reopen this exact board anytime"
+          subtitle="Share or reopen this exact puzzle"
           palette={palette}
         >
           <Text selectable style={[styles.codeText, { color: palette.accentTertiary }]}>

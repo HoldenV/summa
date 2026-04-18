@@ -491,26 +491,14 @@ export function HomeScreen({
 
             <View style={styles.inlineActionRow}>
               <Pressable onPress={onPressWithHaptic(beginPlayFlow)} style={styles.wordPressable}>
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  style={[styles.actionWord, { color: palette.textPrimary }]}
-                >
-                  Play
-                </Text>
+                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Play</Text>
               </Pressable>
 
               {showResumeButton ? (
                 <>
                   <Text style={[styles.actionSlash, { color: palette.textSecondary }]}>/</Text>
                   <Pressable onPress={onPressWithHaptic(onResumeGame)} style={styles.wordPressable}>
-                    <Text
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      style={[styles.actionWord, { color: palette.textPrimary }]}
-                    >
-                      Resume
-                    </Text>
+                    <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Resume</Text>
                   </Pressable>
                 </>
               ) : null}
