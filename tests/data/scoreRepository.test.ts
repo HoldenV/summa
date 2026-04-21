@@ -75,4 +75,41 @@ describe("score repository leaderboard ranking", () => {
       u2: 295,
     });
   });
+
+  it("keeps focused user visible when outside the top slice", () => {
+    const ranked = buildRankedLeaderboardEntries(
+      [
+        buildEntry({ userId: "u1", score: 500, elapsedSeconds: 120 }),
+        buildEntry({ userId: "u2", displayName: "Solver Two", score: 420, elapsedSeconds: 130 }),
+        buildEntry({ userId: "u3", displayName: "Solver Three", score: 410, elapsedSeconds: 140 }),
+        buildEntry({ userId: "u4", displayName: "Solver Four", score: 260, elapsedSeconds: 160 }),
+      ],
+      3,
+      "u4",
+    );
+
+    expect(ranked).toEqual([
+      {
+        userId: "u1",
+        displayName: "Solver One",
+        score: 500,
+        elapsedSeconds: 120,
+        rank: 1,
+      },
+      {
+        userId: "u2",
+        displayName: "Solver Two",
+        score: 420,
+        elapsedSeconds: 130,
+        rank: 2,
+      },
+      {
+        userId: "u4",
+        displayName: "Solver Four",
+        score: 260,
+        elapsedSeconds: 160,
+        rank: 4,
+      },
+    ]);
+  });
 });

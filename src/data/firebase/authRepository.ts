@@ -256,10 +256,20 @@ export async function signOutUser(): Promise<void> {
 }
 
 export async function updateUserUsername(userId: string, username: string): Promise<void> {
+  const normalizedUsername = username.trim().toLowerCase();
   const profile = await loadUserProfile();
   if (profile?.id !== userId) return;
 
-  profile.username = username.trim().toLowerCase();
+  if (profile.username && profile.username !== normalizedUsername) {
+    throw new Error("username-immutable");
+  }
+
+  const firestoreProfile = await loadProfileFromFirestore(userId);
+  if (firestoreProfile?.username && firestoreProfile.username !== normalizedUsername) {
+    throw new Error("username-immutable");
+  }
+
+  profile.username = normalizedUsername;
   await saveUserProfile(profile);
 
   if (firebaseFirestore) {

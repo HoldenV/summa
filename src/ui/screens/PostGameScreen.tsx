@@ -17,6 +17,9 @@ import { useThemePalette, withAlphaFromHsl } from "../theme/themePalette";
 
 type BoardTab = "friends" | "global";
 
+const LEADERBOARD_RETRY_DELAY_MS = 1200;
+const LEADERBOARD_PENDING_POLL_MS = 2000;
+
 interface GameReceiptScreenProps {
   onPlayAgain: () => void;
   onBackHome: () => void;
@@ -35,6 +38,9 @@ export function GameReceiptScreen({
 
   const receipt = usePuzzleStore((state) => state.lastReceipt);
   const puzzle = usePuzzleStore((state) => state.puzzle);
+  const pendingScores = usePuzzleStore((state) => state.pendingScores);
+  const lastSyncedAt = usePuzzleStore((state) => state.lastSyncedAt);
+  const syncPendingGameData = usePuzzleStore((state) => state.syncPendingGameData);
   const puzzleCode = useMemo(() => buildPuzzleCode(puzzle), [puzzle]);
 
   const dailyGlobal = useLeaderboardStore((state) => state.dailyGlobal);
@@ -57,6 +63,15 @@ export function GameReceiptScreen({
       user && !user.isAnonymous ? buildLeaderboardScopeKey(user.id, friendIds, puzzle.id) : null,
     [friendIds, puzzle.id, user],
   );
+  const hasPendingScoreForPuzzle = useMemo(() => {
+    if (!user || user.isAnonymous) {
+      return false;
+    }
+
+    return pendingScores.some(
+      (pendingScore) => pendingScore.userId === user.id && pendingScore.puzzleId === puzzle.id,
+    );
+  }, [pendingScores, puzzle.id, user]);
   const hasCurrentBoardData = boardScopeKey != null && currentBoardKey === boardScopeKey;
   const penaltyTotal =
     (receipt?.breakdown.timePenalty ?? 0) +
@@ -66,16 +81,52 @@ export function GameReceiptScreen({
     (receipt?.breakdown.resetPenalty ?? 0);
 
   useEffect(() => {
-    if (isActive && user && !user.isAnonymous) {
-      refreshLeaderboards(
-        user.id,
-        friendIds,
-        puzzle.id,
-        puzzle.size,
-        puzzle.difficulty,
-        puzzle.dailyDate,
-      ).catch(() => undefined);
+    if (!isActive || !hasPendingScoreForPuzzle) {
+      return undefined;
     }
+
+    const syncPending = () => {
+      syncPendingGameData().catch(() => undefined);
+    };
+
+    syncPending();
+    const syncInterval = setInterval(syncPending, LEADERBOARD_PENDING_POLL_MS);
+
+    return () => {
+      clearInterval(syncInterval);
+    };
+  }, [hasPendingScoreForPuzzle, isActive, syncPendingGameData]);
+
+  useEffect(() => {
+    if (isActive && user && !user.isAnonymous) {
+      const refreshBoard = () => {
+        refreshLeaderboards(
+          user.id,
+          friendIds,
+          puzzle.id,
+          puzzle.size,
+          puzzle.difficulty,
+          puzzle.dailyDate,
+        ).catch(() => undefined);
+      };
+
+      refreshBoard();
+
+      // Re-check after the current request settles so newly synced scores appear quickly.
+      const retryTimeout = setTimeout(refreshBoard, LEADERBOARD_RETRY_DELAY_MS);
+      const pendingPollInterval = hasPendingScoreForPuzzle
+        ? setInterval(refreshBoard, LEADERBOARD_PENDING_POLL_MS)
+        : null;
+
+      return () => {
+        clearTimeout(retryTimeout);
+        if (pendingPollInterval != null) {
+          clearInterval(pendingPollInterval);
+        }
+      };
+    }
+
+    return undefined;
   }, [
     user,
     friendIds,
@@ -85,6 +136,8 @@ export function GameReceiptScreen({
     puzzle.dailyDate,
     refreshLeaderboards,
     isActive,
+    hasPendingScoreForPuzzle,
+    lastSyncedAt,
   ]);
 
   const activeBoard = (() => {
@@ -98,6 +151,20 @@ export function GameReceiptScreen({
 
     return dailyGlobal;
   })();
+  const visibleBoard = useMemo(() => {
+    const topRows = activeBoard.slice(0, 4);
+
+    if (!user) {
+      return topRows;
+    }
+
+    if (topRows.some((entry) => entry.userId === user.id)) {
+      return topRows;
+    }
+
+    const userRow = activeBoard.find((entry) => entry.userId === user.id);
+    return userRow ? [...topRows, userRow] : topRows;
+  }, [activeBoard, user]);
   const currentUserHighlight = useMemo(
     () => withAlphaFromHsl(palette.accentSoft, 0.38),
     [palette.accentSoft],
@@ -130,7 +197,7 @@ export function GameReceiptScreen({
       </View>
     );
   } else {
-    leaderboardContent = activeBoard.slice(0, 4).map((entry) => (
+    leaderboardContent = visibleBoard.map((entry) => (
       <View
         key={entry.userId}
         style={[

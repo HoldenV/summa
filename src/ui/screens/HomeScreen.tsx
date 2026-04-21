@@ -6,7 +6,7 @@ import { useAppSettingsStore } from "../../state/appSettingsStore";
 import { useFriendStore } from "../../state/friendStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
-import { AppBackButton, ScreenHeader, ScreenLayout } from "../components/AppPrimitives";
+import { AppBackButton, AppBrandHeader, ScreenLayout } from "../components/AppPrimitives";
 import { triggerTapHaptic } from "../feedback/haptics";
 import { useThemePalette } from "../theme/themePalette";
 
@@ -28,6 +28,15 @@ interface HomeScreenProps {
   onOpenLeaderboard: () => void;
   onNavigateToLogin: () => void;
   isActive?: boolean;
+  showBrandHeader?: boolean;
+}
+
+function renderBrandHeader(showBrandHeader: boolean, palette: ReturnType<typeof useThemePalette>) {
+  if (showBrandHeader) {
+    return <AppBrandHeader palette={palette} />;
+  }
+
+  return <View style={styles.brandHeaderSpacer} />;
 }
 
 export function HomeScreen({
@@ -39,6 +48,7 @@ export function HomeScreen({
   onOpenLeaderboard,
   onNavigateToLogin,
   isActive = true,
+  showBrandHeader = true,
 }: Readonly<HomeScreenProps>) {
   const palette = useThemePalette();
   const user = useUserStore((state) => state.user);
@@ -458,13 +468,7 @@ export function HomeScreen({
 
   return (
     <ScreenLayout palette={palette} contentContainerStyle={styles.content}>
-      <ScreenHeader
-        title="Summa"
-        subtitle="A math sudoku game"
-        palette={palette}
-        style={styles.hero}
-        titleStyle={styles.title}
-      />
+      {renderBrandHeader(showBrandHeader, palette)}
       <View style={styles.menuDock}>
         <View style={styles.actionZone}>
           <Animated.View
@@ -694,22 +698,8 @@ const styles = StyleSheet.create({
     paddingTop: 24,
     paddingBottom: 14,
   },
-  hero: {
-    gap: 12,
-    marginBottom: 10,
-  },
-  title: {
-    fontSize: 72,
-    fontWeight: "900",
-    letterSpacing: -1,
-    lineHeight: 72,
-  },
-  subtitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    letterSpacing: 0.5,
-    lineHeight: 24,
-    textTransform: "uppercase",
+  brandHeaderSpacer: {
+    height: 100,
   },
   menuDock: {
     flex: 1,

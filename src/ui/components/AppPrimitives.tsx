@@ -381,6 +381,23 @@ export function ScreenHeader({
   );
 }
 
+interface AppBrandHeaderProps {
+  palette: ThemePalette;
+  style?: StyleProp<ViewStyle>;
+}
+
+export function AppBrandHeader({ palette, style }: Readonly<AppBrandHeaderProps>) {
+  return (
+    <ScreenHeader
+      title="Summa"
+      subtitle="A math sudoku game"
+      palette={palette}
+      style={[styles.appBrandHeader, style]}
+      titleStyle={styles.appBrandTitle}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
   button: {
     borderRadius: 0,
@@ -537,5 +554,15 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "700",
     letterSpacing: 0.7,
+  },
+  appBrandHeader: {
+    gap: 12,
+    marginBottom: 10,
+  },
+  appBrandTitle: {
+    fontSize: 72,
+    fontWeight: "900",
+    letterSpacing: -1,
+    lineHeight: 72,
   },
 });

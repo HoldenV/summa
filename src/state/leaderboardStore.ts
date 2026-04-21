@@ -67,11 +67,13 @@ export const useLeaderboardStore = create<LeaderboardStoreState>((set, get) => (
 
     try {
       const [global, friends] = await Promise.all([
-        fetchLeaderboard(puzzleId),
-        normalizedFriendIds.length > 0
-          ? fetchFriendLeaderboard(userId, normalizedFriendIds, puzzleId)
-          : Promise.resolve([]),
+        fetchLeaderboard(puzzleId, 20, userId),
+        fetchFriendLeaderboard(userId, normalizedFriendIds, puzzleId),
       ]);
+
+      if (get().activeRequestKey !== requestKey) {
+        return;
+      }
 
       set({
         dailyGlobal: global,

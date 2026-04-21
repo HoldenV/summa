@@ -9,22 +9,131 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function normalizedUsername(data) {
+      return ('username' in data && data.username is string) ? data.username : '';
+    }
+
+    function isValidUsername(username) {
+      return username == '' || username.matches('^[a-z0-9_]{3,20}$');
+    }
+
+    function canSetUsernameOnce(nextData, currentData) {
+      return normalizedUsername(nextData) == normalizedUsername(currentData)
+        || (
+          normalizedUsername(currentData) == ''
+          && normalizedUsername(nextData) != ''
+        );
+    }
+
+    function isNonNegativeWholeNumber(value) {
+      return value is number && value >= 0 && value % 1 == 0;
+    }
+
+    function maxScoreForDifficulty(difficulty) {
+      return difficulty == 'Easy' ? 140
+        : difficulty == 'Medium' ? 350
+        : difficulty == 'Hard' ? 700
+        : difficulty == 'Expert' ? 1400
+        : difficulty == 'Insane' ? 2240
+        : 0;
+    }
+
+    function hasValidScoreShape(data) {
+      return data.userId is string
+        && data.userId == request.auth.uid
+        && data.puzzleId is string
+        && data.puzzleId.size() > 0
+        && data.dailyDate is string
+        && data.dailyDate.size() > 0
+        && isNonNegativeWholeNumber(data.size)
+        && data.size >= 3
+        && data.size <= 9
+        && data.difficulty in ['Easy', 'Medium', 'Hard', 'Expert', 'Insane']
+        && data.mode in ['daily', 'custom']
+        && isNonNegativeWholeNumber(data.score)
+        && data.score <= maxScoreForDifficulty(data.difficulty)
+        && isNonNegativeWholeNumber(data.elapsedSeconds)
+        && data.elapsedSeconds >= 1
+        && isNonNegativeWholeNumber(data.mistakes)
+        && isNonNegativeWholeNumber(data.hintsUsed)
+        && isNonNegativeWholeNumber(data.aidsUsed)
+        && isNonNegativeWholeNumber(data.resetsUsed)
+        && isNonNegativeWholeNumber(data.recoveriesUsed)
+        && isNonNegativeWholeNumber(data.completedAt)
+        && data.displayName is string
+        && data.displayName.size() > 0;
+    }
+
+    function isCanonicalScoreId(scoreId, data) {
+      return scoreId == data.userId + '__' + data.puzzleId;
+    }
+
+    function isScoreIdentityUnchanged(nextData, currentData) {
+      return nextData.userId == currentData.userId
+        && nextData.puzzleId == currentData.puzzleId
+        && nextData.dailyDate == currentData.dailyDate
+        && nextData.size == currentData.size
+        && nextData.difficulty == currentData.difficulty
+        && nextData.mode == currentData.mode;
+    }
+
+    function isBetterScore(nextData, currentData) {
+      return nextData.score > currentData.score
+        || (
+          nextData.score == currentData.score
+          && nextData.elapsedSeconds < currentData.elapsedSeconds
+        )
+        || (
+          nextData.score == currentData.score
+          && nextData.elapsedSeconds == currentData.elapsedSeconds
+          && nextData.mistakes < currentData.mistakes
+        )
+        || (
+          nextData.score == currentData.score
+          && nextData.elapsedSeconds == currentData.elapsedSeconds
+          && nextData.mistakes == currentData.mistakes
+          && nextData.completedAt < currentData.completedAt
+        );
+    }
+
     function hasValidFriendshipParticipants(data) {
       return data.participants is list
         && data.participants.size() == 2
+        && data.participants[0] is string
+        && data.participants[1] is string
+        && data.participants[0] != data.participants[1]
         && request.auth.uid in data.participants;
+    }
+
+    function canonicalFriendshipId(data) {
+      return data.participants[0] < data.participants[1]
+        ? data.participants[0] + '__' + data.participants[1]
+        : data.participants[1] + '__' + data.participants[0];
+    }
+
+    function isCanonicalFriendshipId(friendshipId, data) {
+      return friendshipId == canonicalFriendshipId(data);
     }
 
     match /users/{userId} {
       allow read: if isSignedIn();
-      allow create, update: if isOwnUser(userId);
+      allow create: if isOwnUser(userId)
+        && request.resource.data.id == userId
+        && isValidUsername(normalizedUsername(request.resource.data));
+      allow update: if isOwnUser(userId)
+        && isValidUsername(normalizedUsername(request.resource.data))
+        && canSetUsernameOnce(request.resource.data, resource.data);
       allow delete: if false;
     }
 
     match /usernameIndex/{username} {
       allow read: if isSignedIn();
       allow create: if isSignedIn()
-        && request.resource.data.userId == request.auth.uid;
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.username is string
+        && request.resource.data.username == username
+        && request.resource.data.username.matches('^[a-z0-9_]{3,20}$')
+        && request.resource.data.createdAt is number;
       allow update, delete: if false;
     }
 
@@ -44,11 +153,14 @@ service cloud.firestore {
 
     match /scores/{scoreId} {
       allow read: if true;
-      allow create, update: if isSignedIn()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.score is number
-        && request.resource.data.size is number
-        && request.resource.data.difficulty is string;
+      allow create: if isSignedIn()
+        && hasValidScoreShape(request.resource.data)
+        && isCanonicalScoreId(scoreId, request.resource.data);
+      allow update: if isSignedIn()
+        && hasValidScoreShape(request.resource.data)
+        && isCanonicalScoreId(scoreId, request.resource.data)
+        && isScoreIdentityUnchanged(request.resource.data, resource.data)
+        && isBetterScore(request.resource.data, resource.data);
       allow delete: if false;
     }
 
@@ -56,12 +168,14 @@ service cloud.firestore {
       allow read: if isSignedIn() && request.auth.uid in resource.data.participants;
       allow create: if isSignedIn()
         && hasValidFriendshipParticipants(request.resource.data)
+        && isCanonicalFriendshipId(friendshipId, request.resource.data)
         && request.resource.data.status == "pending"
         && request.resource.data.initiatorId == request.auth.uid
         && request.resource.data.createdAt is number;
       allow update: if isSignedIn()
         && request.auth.uid in resource.data.participants
         && hasValidFriendshipParticipants(request.resource.data)
+        && isCanonicalFriendshipId(friendshipId, request.resource.data)
         && request.resource.data.participants == resource.data.participants
         && request.resource.data.initiatorId == resource.data.initiatorId
         && request.resource.data.createdAt == resource.data.createdAt

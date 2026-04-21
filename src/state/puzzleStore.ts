@@ -43,6 +43,10 @@ type StartGameConfig =
   | { mode: "custom"; size: number; difficulty: PuzzleDifficulty }
   | { mode: "code"; code: string };
 
+const AUTO_SOLVE_START_DELAY_MS = 90;
+const AUTO_SOLVE_HIGHLIGHT_DELAY_MS = 280;
+const AUTO_SOLVE_STEP_DELAY_MS = 180;
+
 interface UndoSnapshot {
   grid: number[][];
   notes: number[][][];
@@ -434,7 +438,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       const cage = getCageForCell(state.puzzle, row, col);
       if (cage) {
         set({ isAutoSolving: true, autoSolvingCageId: cage.id });
-        setTimeout(() => get().processAutoSolve(), 150);
+        setTimeout(() => get().processAutoSolve(), AUTO_SOLVE_START_DELAY_MS);
       }
     }
   },
@@ -649,13 +653,15 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       retryCount: 0,
     };
     const user = useUserStore.getState().user;
+    const leaderboardDisplayName =
+      user?.username?.trim() || user?.displayName?.trim() || "Anonymous Solver";
     const scoreEntry: PendingScoreEntry | null =
       user && !user.isAnonymous
         ? {
             id: nanoid(10),
             idempotencyKey: scoreDocId(user.id, state.puzzle.id),
             userId: user.id,
-            displayName: user.username ?? user.displayName,
+            displayName: leaderboardDisplayName,
             puzzleId: state.puzzle.id,
             dailyDate: state.puzzle.dailyDate,
             size: state.puzzle.size,
@@ -968,8 +974,8 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       });
 
       // Phase 3: Wait a bit more before finding the next single
-      setTimeout(() => get().processAutoSolve(), 300);
-    }, 400);
+      setTimeout(() => get().processAutoSolve(), AUTO_SOLVE_STEP_DELAY_MS);
+    }, AUTO_SOLVE_HIGHLIGHT_DELAY_MS);
   },
 
   dismissExplanation: () => {

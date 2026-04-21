@@ -1,16 +1,22 @@
 import { useState } from "react";
-import { Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
+import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { isGoogleSignInConfigured } from "../../data/firebase/authRepository";
 import { useFriendStore } from "../../state/friendStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
 import { useUserStatsStore } from "../../state/userStatsStore";
-import { AppBackButton, AppButton, ScreenHeader, ScreenLayout } from "../components/AppPrimitives";
-import { useThemePalette } from "../theme/themePalette";
+import {
+  AppBackButton,
+  AppBrandHeader,
+  AppButton,
+  ScreenLayout,
+} from "../components/AppPrimitives";
+import { type ThemePalette, useThemePalette } from "../theme/themePalette";
 
 interface LoginScreenProps {
   onLoginSuccess: () => void;
+  showBrandHeader?: boolean;
 }
 
 type AuthAction = "google" | "guest" | "email-sign-in" | "email-create";
@@ -28,7 +34,70 @@ function isValidPassword(password: string): boolean {
   return password.length >= 6;
 }
 
-export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
+interface PasswordInputRowProps {
+  palette: ThemePalette;
+  value: string;
+  onChangeText: (value: string) => void;
+  onSubmitEditing: () => void;
+}
+
+function PasswordInputRow({
+  palette,
+  value,
+  onChangeText,
+  onSubmitEditing,
+}: Readonly<PasswordInputRowProps>) {
+  const [showPassword, setShowPassword] = useState(false);
+
+  return (
+    <View
+      style={[
+        styles.passwordInputRow,
+        {
+          borderColor: palette.border,
+          backgroundColor: palette.background,
+        },
+      ]}
+    >
+      <TextInput
+        style={[styles.passwordInputField, { color: palette.textPrimary }]}
+        placeholder="password"
+        placeholderTextColor={palette.textSecondary}
+        value={value}
+        onChangeText={onChangeText}
+        autoCapitalize="none"
+        autoCorrect={false}
+        secureTextEntry={!showPassword}
+        textContentType="password"
+        returnKeyType="done"
+        onSubmitEditing={onSubmitEditing}
+      />
+      <Pressable
+        onPress={() => setShowPassword((currentValue) => !currentValue)}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+      >
+        <Text style={[styles.passwordToggle, { color: palette.textSecondary }]}>
+          {showPassword ? "Hide" : "Show"}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function renderBrandHeader(showBrandHeader: boolean, palette: ThemePalette) {
+  if (showBrandHeader) {
+    return <AppBrandHeader palette={palette} />;
+  }
+
+  return <View style={styles.brandHeaderSpacer} />;
+}
+
+export function LoginScreen({
+  onLoginSuccess,
+  showBrandHeader = true,
+}: Readonly<LoginScreenProps>) {
   const palette = useThemePalette();
 
   const signIn = useUserStore((state) => state.signIn);
@@ -138,13 +207,7 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
 
   return (
     <ScreenLayout palette={palette} keyboardMode="overlay" contentContainerStyle={styles.content}>
-      <ScreenHeader
-        title="Summa"
-        subtitle="A math sudoku game"
-        palette={palette}
-        style={styles.hero}
-        titleStyle={styles.title}
-      />
+      {renderBrandHeader(showBrandHeader, palette)}
 
       <View
         style={[
@@ -237,17 +300,8 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
             {emailError ? (
               <Text style={[styles.fieldErrorText, { color: palette.danger }]}>{emailError}</Text>
             ) : null}
-            <TextInput
-              style={[
-                styles.input,
-                {
-                  borderColor: palette.border,
-                  backgroundColor: palette.background,
-                  color: palette.textPrimary,
-                },
-              ]}
-              placeholder="password"
-              placeholderTextColor={palette.textSecondary}
+            <PasswordInputRow
+              palette={palette}
               value={passwordInput}
               onChangeText={(value) => {
                 setPasswordInput(value);
@@ -258,11 +312,6 @@ export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
                   setEmailAuthError(null);
                 }
               }}
-              autoCapitalize="none"
-              autoCorrect={false}
-              secureTextEntry
-              textContentType="password"
-              returnKeyType="done"
               onSubmitEditing={() => Keyboard.dismiss()}
             />
             {passwordError ? (
@@ -322,15 +371,8 @@ const styles = StyleSheet.create({
     paddingTop: 24,
     paddingBottom: 14,
   },
-  hero: {
-    gap: 12,
-    marginBottom: 10,
-  },
-  title: {
-    fontSize: 72,
-    fontWeight: "900",
-    letterSpacing: -1,
-    lineHeight: 72,
+  brandHeaderSpacer: {
+    height: 100,
   },
   actionContainer: {
     flex: 1,
@@ -378,6 +420,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     fontSize: 16,
     fontWeight: "700",
+  },
+  passwordInputRow: {
+    borderWidth: 1,
+    borderRadius: 0,
+    height: 52,
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  passwordInputField: {
+    flex: 1,
+    height: "100%",
+    fontSize: 16,
+    fontWeight: "700",
+    paddingVertical: 0,
+  },
+  passwordToggle: {
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
   },
   helperText: {
     fontSize: 12,

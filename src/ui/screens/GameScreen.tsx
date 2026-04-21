@@ -163,6 +163,7 @@ export function GameScreen({
   }, [puzzle.id]);
 
   const helperText = buildHelperText(isHydrating, isNoteMode, isStrikeMode, isRecovering);
+  const isInteractionLocked = isRecovering || isAutoSolving;
 
   useEffect(() => {
     if (!isActive) {
@@ -305,6 +306,14 @@ export function GameScreen({
       return;
     }
 
+    // During recovery or cascade auto-solve, keep interaction responsive by allowing
+    // selection/value prep, but defer actual board mutations until the lock ends.
+    if (isInteractionLocked) {
+      triggerTapHaptic();
+      setActiveNumpadValue(value);
+      return;
+    }
+
     let clearedValue = false;
     selectedCells.forEach((cell) => {
       if (isStrikeMode) {
@@ -410,7 +419,7 @@ export function GameScreen({
               errorMap={errorMap}
               recoveringCell={recoveringCell ?? autoSolvingCell}
               highlightedCells={highlightedCells}
-              isEditable={!isRecovering && !isAutoSolving && !activeExplanation}
+              isEditable={!activeExplanation}
             />
           </View>
         </View>

@@ -102,18 +102,25 @@ export const useUserStore = create<UserStoreState>((set, get) => ({
   },
   setUsername: async (username: string) => {
     const user = get().user;
-    if (!user) return false;
+    if (!user || user.username) return false;
 
-    const available = await isUsernameAvailable(username);
+    const normalizedUsername = username.trim().toLowerCase();
+
+    const available = await isUsernameAvailable(normalizedUsername);
     if (!available) return false;
 
-    const reserved = await reserveUsername(user.id, username);
+    const reserved = await reserveUsername(user.id, normalizedUsername);
     if (!reserved) return false;
 
-    await updateUserUsername(user.id, username);
+    try {
+      await updateUserUsername(user.id, normalizedUsername);
+    } catch (error) {
+      reportError(error, { stage: "set-username" });
+      return false;
+    }
 
     set({
-      user: { ...user, username },
+      user: { ...user, username: normalizedUsername },
       needsUsername: false,
     });
 

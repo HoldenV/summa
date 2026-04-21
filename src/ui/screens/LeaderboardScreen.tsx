@@ -16,6 +16,8 @@ import { useThemePalette, withAlphaFromHsl } from "../theme/themePalette";
 
 type BoardTab = "friends" | "global";
 
+const LEADERBOARD_PENDING_POLL_MS = 2000;
+
 interface LeaderboardScreenProps {
   onBack: () => void;
   isActive?: boolean;
@@ -26,6 +28,8 @@ export function LeaderboardScreen({ onBack, isActive = true }: Readonly<Leaderbo
   const palette = useThemePalette();
 
   const puzzle = usePuzzleStore((state) => state.puzzle);
+  const pendingScores = usePuzzleStore((state) => state.pendingScores);
+  const syncPendingGameData = usePuzzleStore((state) => state.syncPendingGameData);
   const dailyGlobal = useLeaderboardStore((state) => state.dailyGlobal);
   const dailyFriends = useLeaderboardStore((state) => state.dailyFriends);
   const ensureFresh = useLeaderboardStore((state) => state.ensureFresh);
@@ -50,7 +54,33 @@ export function LeaderboardScreen({ onBack, isActive = true }: Readonly<Leaderbo
       user && !user.isAnonymous ? buildLeaderboardScopeKey(user.id, friendIds, puzzle.id) : null,
     [friendIds, puzzle.id, user],
   );
+  const hasPendingScoreForPuzzle = useMemo(() => {
+    if (!user || user.isAnonymous) {
+      return false;
+    }
+
+    return pendingScores.some(
+      (pendingScore) => pendingScore.userId === user.id && pendingScore.puzzleId === puzzle.id,
+    );
+  }, [pendingScores, puzzle.id, user]);
   const hasCurrentBoardData = boardScopeKey != null && currentBoardKey === boardScopeKey;
+
+  useEffect(() => {
+    if (!isActive || !hasPendingScoreForPuzzle) {
+      return undefined;
+    }
+
+    const syncPending = () => {
+      syncPendingGameData().catch(() => undefined);
+    };
+
+    syncPending();
+    const syncInterval = setInterval(syncPending, LEADERBOARD_PENDING_POLL_MS);
+
+    return () => {
+      clearInterval(syncInterval);
+    };
+  }, [hasPendingScoreForPuzzle, isActive, syncPendingGameData]);
 
   useEffect(() => {
     if (isActive && user && !user.isAnonymous) {
@@ -72,6 +102,7 @@ export function LeaderboardScreen({ onBack, isActive = true }: Readonly<Leaderbo
     puzzle.dailyDate,
     ensureFresh,
     isActive,
+    hasPendingScoreForPuzzle,
   ]);
 
   const activeBoard = (() => {
