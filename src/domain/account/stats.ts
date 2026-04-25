@@ -141,14 +141,6 @@ export function mergeResultIntoUserStats(
   });
 }
 
-export function calculateAverageScore(stats: UserStats): number {
-  return stats.totalCompleted > 0 ? Math.round(stats.totalScore / stats.totalCompleted) : 0;
-}
-
-export function calculateAverageTimeSeconds(stats: UserStats): number {
-  return stats.totalCompleted > 0 ? Math.round(stats.totalPlaySeconds / stats.totalCompleted) : 0;
-}
-
 export function calculateBestStreak(playedDates: string[]): number {
   if (playedDates.length === 0) {
     return 0;

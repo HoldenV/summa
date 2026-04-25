@@ -1,19 +1,11 @@
 import { useMemo } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
-import {
-  calculateAverageScore,
-  calculateAverageTimeSeconds,
-  calculateCurrentStreak,
-  formatPlayedDateLabel,
-} from "../../domain/account/stats";
 import { buildPuzzleCode } from "../../domain/puzzle/puzzleCode";
 import { getTargetSolveSeconds } from "../../domain/scoring/score";
 import { usePuzzleStore } from "../../state/puzzleStore";
-import { useUserStatsStore } from "../../state/userStatsStore";
 import {
   AppButton,
-  AppChip,
   ScreenHeader,
   ScreenLayout,
   SectionCard,
@@ -38,23 +30,10 @@ function formatDuration(totalSeconds: number): string {
   return `${minutes}:${seconds}`;
 }
 
-function formatSignedNumber(value: number): string {
-  if (value > 0) {
-    return `+${value}`;
-  }
-
-  if (value < 0) {
-    return `${value}`;
-  }
-
-  return "0";
-}
-
 function buildRunHeadline(
   cleanRunBonus: number,
   elapsedSeconds: number,
   targetSeconds: number,
-  scoreDeltaFromAverage: number | null,
 ): string {
   if (cleanRunBonus > 0 && elapsedSeconds <= targetSeconds) {
     return "Fast, clean, and fully under control.";
@@ -64,19 +43,11 @@ function buildRunHeadline(
     return "A sharp solve. Clean inputs kept the points intact.";
   }
 
-  if (scoreDeltaFromAverage != null && scoreDeltaFromAverage > 0) {
-    return "You pushed past your usual level on this run.";
-  }
-
   if (elapsedSeconds <= targetSeconds) {
     return "Speed carried this board home.";
   }
 
   return "Finished strong. The next run has room to climb.";
-}
-
-function buildRecentResultLabel(dailyDate: string, mode: "daily" | "custom"): string {
-  return mode === "daily" ? formatPlayedDateLabel(dailyDate) : "Custom Board";
 }
 
 export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameReceiptScreenProps>) {
@@ -87,7 +58,6 @@ export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameRece
   const receipt = usePuzzleStore((state) => state.lastReceipt);
   const puzzle = usePuzzleStore((state) => state.puzzle);
   const puzzleCode = useMemo(() => buildPuzzleCode(puzzle), [puzzle]);
-  const stats = useUserStatsStore((state) => state.stats);
 
   if (!receipt) {
     return (
@@ -136,29 +106,11 @@ export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameRece
     receipt.breakdown.mistakePenalty +
     receipt.breakdown.resetPenalty +
     receipt.breakdown.recoveryPenalty;
-  const priorCompleted = Math.max(0, stats.totalCompleted - 1);
-  const priorAverageScore =
-    priorCompleted > 0
-      ? Math.round((stats.totalScore - receipt.totalScore) / priorCompleted)
-      : null;
-  const priorAverageTimeSeconds =
-    priorCompleted > 0
-      ? Math.round((stats.totalPlaySeconds - receipt.elapsedSeconds) / priorCompleted)
-      : null;
-  const scoreDeltaFromAverage =
-    priorAverageScore == null ? null : receipt.totalScore - priorAverageScore;
-  const averageTimeDelta =
-    priorAverageTimeSeconds == null ? null : priorAverageTimeSeconds - receipt.elapsedSeconds;
-  const currentStreak = calculateCurrentStreak(stats.playedDates);
-  const recentResults = stats.recentResults.slice(0, 3);
   const runHeadline = buildRunHeadline(
     receipt.breakdown.cleanRunBonus,
     receipt.elapsedSeconds,
     targetSeconds,
-    scoreDeltaFromAverage,
   );
-  const recentAverageScore = calculateAverageScore(stats);
-  const recentAverageTimeSeconds = calculateAverageTimeSeconds(stats);
 
   return (
     <ScreenLayout
@@ -173,26 +125,6 @@ export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameRece
       />
 
       <SectionCard title="Run Summary" subtitle="Points, pressure, and control" palette={palette}>
-        <View style={styles.chipRow}>
-          <AppChip
-            label={receipt.breakdown.cleanRunBonus > 0 ? "Clean Run" : "Finished"}
-            active
-            palette={palette}
-          />
-          <AppChip
-            label={receipt.elapsedSeconds <= targetSeconds ? "Ahead of Pace" : "Over Pace"}
-            active={receipt.elapsedSeconds <= targetSeconds}
-            palette={palette}
-          />
-          {scoreDeltaFromAverage == null ? null : (
-            <AppChip
-              label={`${formatSignedNumber(scoreDeltaFromAverage)} vs Avg`}
-              active={scoreDeltaFromAverage >= 0}
-              palette={palette}
-            />
-          )}
-        </View>
-
         <View
           style={[
             styles.heroBlock,
@@ -226,13 +158,13 @@ export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameRece
 
         <View style={styles.flowList}>
           <View style={styles.flowRow}>
-            <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Foundation</Text>
+            <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Base Points</Text>
             <Text style={[styles.flowValue, { color: palette.textPrimary }]}>
               +{receipt.breakdown.baseScore}
             </Text>
           </View>
           <View style={styles.flowRow}>
-            <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Pace</Text>
+            <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Time Bonus</Text>
             <Text
               style={[
                 styles.flowValue,
@@ -252,7 +184,7 @@ export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameRece
             </Text>
           </View>
           <View style={styles.flowRow}>
-            <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Clean Run</Text>
+            <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Clean Bonus</Text>
             <Text
               style={[
                 styles.flowValue,
@@ -266,7 +198,7 @@ export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameRece
             </Text>
           </View>
           <View style={styles.flowRow}>
-            <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Pressure Costs</Text>
+            <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Penalties</Text>
             <Text style={[styles.flowValue, { color: palette.danger }]}>-{supportCosts}</Text>
           </View>
         </View>
@@ -277,79 +209,6 @@ export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameRece
             {puzzleCode}
           </Text>
         </View>
-      </SectionCard>
-
-      <SectionCard
-        title="Momentum"
-        subtitle={
-          priorCompleted > 0 ? "How this run moved your trend" : "Your score arc starts here"
-        }
-        palette={palette}
-        style={styles.momentumCard}
-      >
-        <View style={styles.gridRow}>
-          <StatBlock
-            label="Vs Avg"
-            value={
-              scoreDeltaFromAverage == null ? "New" : formatSignedNumber(scoreDeltaFromAverage)
-            }
-            subValue={scoreDeltaFromAverage == null ? "first run" : undefined}
-            palette={palette}
-            color={
-              scoreDeltaFromAverage == null || scoreDeltaFromAverage >= 0
-                ? palette.accentStrong
-                : palette.danger
-            }
-          />
-          <StatBlock
-            label="Vs Pace"
-            value={averageTimeDelta == null ? "--:--" : formatDuration(Math.abs(averageTimeDelta))}
-            subValue={
-              averageTimeDelta == null ? "first run" : averageTimeDelta >= 0 ? "faster" : "slower"
-            }
-            palette={palette}
-          />
-        </View>
-        <View style={styles.gridRow}>
-          <StatBlock label="Streak" value={currentStreak} palette={palette} />
-          <StatBlock label="Solves" value={stats.totalCompleted} palette={palette} />
-        </View>
-        <View style={styles.gridRow}>
-          <StatBlock label="Avg Score" value={recentAverageScore} palette={palette} />
-          <StatBlock
-            label="Avg Time"
-            value={formatDuration(recentAverageTimeSeconds)}
-            palette={palette}
-          />
-        </View>
-
-        {recentResults.length > 0 ? (
-          <View style={styles.recentList}>
-            {recentResults.map((result) => (
-              <View
-                key={`${result.puzzleId}-${result.completedAt}`}
-                style={[styles.recentRow, { borderBottomColor: palette.border }]}
-              >
-                <View style={styles.recentTextBlock}>
-                  <Text style={[styles.recentTitle, { color: palette.textPrimary }]}>
-                    {result.size}x{result.size} {result.difficulty}
-                  </Text>
-                  <Text style={[styles.recentMeta, { color: palette.textSecondary }]}>
-                    {buildRecentResultLabel(result.dailyDate, result.mode)}
-                  </Text>
-                </View>
-                <View style={styles.recentMetricBlock}>
-                  <Text style={[styles.recentScore, { color: palette.accentTertiary }]}>
-                    {result.score}
-                  </Text>
-                  <Text style={[styles.recentTime, { color: palette.textSecondary }]}>
-                    {formatDuration(result.elapsedSeconds)}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        ) : null}
       </SectionCard>
 
       <View style={styles.buttonRow}>
@@ -383,11 +242,7 @@ const styles = StyleSheet.create({
     fontSize: 34,
     lineHeight: 34,
   },
-  chipRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
+
   heroBlock: {
     borderWidth: 1,
     minHeight: 108,
@@ -458,53 +313,11 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 1.8,
   },
-  momentumCard: {
-    flex: 1,
-    minHeight: 0,
-  },
-  recentList: {
-    gap: 2,
-  },
-  recentRow: {
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    borderBottomWidth: 1,
-    paddingVertical: 4,
-  },
-  recentTextBlock: {
-    flex: 1,
-    gap: 2,
-  },
-  recentTitle: {
-    fontSize: 13,
-    fontWeight: "800",
-  },
-  recentMeta: {
-    fontSize: 10,
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-  },
-  recentMetricBlock: {
-    alignItems: "flex-end",
-    gap: 2,
-  },
-  recentScore: {
-    fontSize: 16,
-    fontWeight: "900",
-  },
-  recentTime: {
-    fontSize: 10,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
-  },
+
   buttonRow: {
     flexDirection: "row",
     gap: 8,
+    marginTop: "auto",
   },
   button: {
     flex: 1,

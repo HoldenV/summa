@@ -26,7 +26,7 @@ function cloneGrid(grid: number[][]): number[][] {
 }
 
 function createEmptyGrid(size: number): number[][] {
-  return Array.from({ length: size }, () => Array(size).fill(0));
+  return Array.from({ length: size }, () => new Array(size).fill(0));
 }
 
 function toCellKey(row: number, col: number): string {

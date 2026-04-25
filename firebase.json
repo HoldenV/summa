@@ -2,7 +2,12 @@
   "auth": {
     "providers": {
       "anonymous": true,
-      "emailPassword": true,
+      "apple.com": {
+        "clientId": "YOUR_APP_BUNDLE_ID",
+        "teamId": "YOUR_TEAM_ID",
+        "keyId": "YOUR_KEY_ID",
+        "privateKey": "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
+      },
       "googleSignIn": {
         "oAuthBrandDisplayName": "Summa",
         "supportEmail": "support@summa.app"

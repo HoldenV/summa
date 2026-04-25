@@ -17,7 +17,7 @@ import { reportError } from "../observability/errorReporter";
 import { firebaseAuth, firebaseFirestore } from "./config";
 import { firestoreCollections } from "./contracts";
 
-export type AuthProvider = "guest" | "google" | "email";
+export type AuthProvider = "guest" | "google" | "email" | "apple";
 
 export interface UserProfile {
   id: string;
@@ -214,6 +214,10 @@ export async function createAccountWithEmailPassword(
 export async function signInWithProvider(provider: AuthProvider): Promise<UserProfile> {
   if (provider === "google") {
     return signInWithGoogle();
+  }
+
+  if (provider === "apple") {
+    throw new Error("Apple Sign-In is not yet configured.");
   }
 
   // Guest / Anonymous
