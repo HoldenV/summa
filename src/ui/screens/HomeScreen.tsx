@@ -3,7 +3,6 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-nativ
 
 import type { PuzzleDifficulty } from "../../domain/puzzle/types";
 import { useAppSettingsStore } from "../../state/appSettingsStore";
-import { useFriendStore } from "../../state/friendStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
 import { AppBackButton, AppBrandHeader, ScreenLayout } from "../components/AppPrimitives";
@@ -18,14 +17,20 @@ type StartGameRequest =
   | { mode: "code"; code: string };
 
 const FLOW_TRANSITION_DURATION_MS = 400;
+const SIZE_OPTIONS = [3, 4, 5, 6] as const;
+const DIFFICULTY_OPTIONS: readonly PuzzleDifficulty[] = [
+  "Easy",
+  "Medium",
+  "Hard",
+  "Expert",
+  "Insane",
+];
 
 interface HomeScreenProps {
   onStartGame: (entry: StartGameRequest) => void;
   onResumeGame: () => void;
   onOpenGlobalSettings: () => void;
   onOpenAccount: () => void;
-  onOpenFriends: () => void;
-  onOpenLeaderboard: () => void;
   onNavigateToLogin: () => void;
   isActive?: boolean;
   showBrandHeader?: boolean;
@@ -44,15 +49,12 @@ export function HomeScreen({
   onResumeGame,
   onOpenGlobalSettings,
   onOpenAccount,
-  onOpenFriends,
-  onOpenLeaderboard,
   onNavigateToLogin,
   isActive = true,
   showBrandHeader = true,
 }: Readonly<HomeScreenProps>) {
   const palette = useThemePalette();
   const user = useUserStore((state) => state.user);
-  const relationships = useFriendStore((state) => state.relationships);
   const hasInProgressGame = usePuzzleStore((state) => state.hasInProgressGame);
   const isComplete = usePuzzleStore((state) => state.isComplete);
 
@@ -452,8 +454,6 @@ export function HomeScreen({
     onStartGame({ mode: "custom", size: selectedSize, difficulty });
   };
 
-  const sizeOptions = [3, 4, 5, 6];
-
   const onPressWithHaptic = (action: () => void) => () => {
     triggerTapHaptic();
     action();
@@ -462,9 +462,7 @@ export function HomeScreen({
   const showGuestOnlyHint = Boolean(user?.isAnonymous && showGuestPlayHint);
   const canResumeGame = hasInProgressGame && !isComplete;
   const showResumeButton = canResumeGame && !showGuestOnlyHint;
-  const pendingIncomingCount = relationships.filter(
-    (relationship) => relationship.status === "pending" && relationship.initiatorId !== user?.id,
-  ).length;
+  const openAccountAction = user?.isAnonymous ? onNavigateToLogin : onOpenAccount;
 
   return (
     <ScreenLayout palette={palette} contentContainerStyle={styles.content}>
@@ -514,40 +512,36 @@ export function HomeScreen({
               ) : null}
             </View>
 
-            <Pressable onPress={requireAccount(onOpenFriends)} style={styles.wordPressable}>
-              <View style={styles.badgedWordRow}>
+            <Animated.View
+              style={{
+                opacity: createFlashOpacity,
+                transform: [{ scale: createFlashScale }],
+              }}
+            >
+              <Pressable
+                onPress={onPressWithHaptic(openAccountAction)}
+                style={styles.wordPressable}
+              >
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   style={[styles.actionWord, { color: palette.textPrimary }]}
                 >
-                  Friends
+                  Account
                 </Text>
-                {pendingIncomingCount > 0 ? (
-                  <View
-                    style={[
-                      styles.pendingBadge,
-                      {
-                        backgroundColor: palette.accentQuaternary,
-                        borderColor: palette.background,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.pendingBadgeText, { color: palette.textOnAccent }]}>
-                      {pendingIncomingCount > 9 ? "9+" : pendingIncomingCount}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-            </Pressable>
+              </Pressable>
+            </Animated.View>
 
-            <Pressable onPress={requireAccount(onOpenLeaderboard)} style={styles.wordPressable}>
+            <Pressable
+              onPress={onPressWithHaptic(onOpenGlobalSettings)}
+              style={styles.wordPressable}
+            >
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 style={[styles.actionWord, { color: palette.textPrimary }]}
               >
-                Leaderboard
+                Settings
               </Text>
             </Pressable>
           </Animated.View>
@@ -573,14 +567,13 @@ export function HomeScreen({
               <Text style={[styles.stageLabel, { color: palette.textSecondary }]}>
                 Choose grid size
               </Text>
-              {sizeOptions.map((size) => (
+              {SIZE_OPTIONS.map((size) => (
                 <Pressable
                   key={size}
-                  onPress={() => {
-                    triggerTapHaptic();
+                  onPress={onPressWithHaptic(() => {
                     setSelectedSize(size);
                     enterDifficultyFlow();
-                  }}
+                  })}
                   style={styles.wordPressable}
                 >
                   <Text
@@ -601,36 +594,17 @@ export function HomeScreen({
               <Text style={[styles.stageLabel, { color: palette.textSecondary }]}>
                 Size {selectedSize}x{selectedSize}
               </Text>
-              <Pressable
-                onPress={onPressWithHaptic(() => startCustomGame("Easy"))}
-                style={styles.wordPressable}
-              >
-                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Easy</Text>
-              </Pressable>
-              <Pressable
-                onPress={onPressWithHaptic(() => startCustomGame("Medium"))}
-                style={styles.wordPressable}
-              >
-                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Medium</Text>
-              </Pressable>
-              <Pressable
-                onPress={onPressWithHaptic(() => startCustomGame("Hard"))}
-                style={styles.wordPressable}
-              >
-                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Hard</Text>
-              </Pressable>
-              <Pressable
-                onPress={onPressWithHaptic(() => startCustomGame("Expert"))}
-                style={styles.wordPressable}
-              >
-                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Expert</Text>
-              </Pressable>
-              <Pressable
-                onPress={onPressWithHaptic(() => startCustomGame("Insane"))}
-                style={styles.wordPressable}
-              >
-                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Insane</Text>
-              </Pressable>
+              {DIFFICULTY_OPTIONS.map((difficulty) => (
+                <Pressable
+                  key={difficulty}
+                  onPress={onPressWithHaptic(() => startCustomGame(difficulty))}
+                  style={styles.wordPressable}
+                >
+                  <Text style={[styles.actionWord, { color: palette.textPrimary }]}>
+                    {difficulty}
+                  </Text>
+                </Pressable>
+              ))}
             </Animated.View>
           </Animated.View>
         </View>
@@ -646,46 +620,6 @@ export function HomeScreen({
         ]}
       >
         <AppBackButton onPress={onPlayBack} palette={palette} style={styles.backButton} />
-      </Animated.View>
-      <Animated.View
-        pointerEvents={isPlayFlow ? "none" : "auto"}
-        style={[
-          styles.footer,
-          { opacity: homeOptionsOpacity, transform: [{ translateX: homeOptionsTranslateX }] },
-        ]}
-      >
-        <Pressable onPress={onPressWithHaptic(onOpenGlobalSettings)} style={styles.cornerWidget}>
-          <Text style={[styles.cornerWidgetText, { color: palette.textSecondary }]}>Settings</Text>
-        </Pressable>
-        <View style={styles.footerRight}>
-          {user?.isAnonymous ? (
-            <Animated.View
-              style={{
-                opacity: createFlashOpacity,
-                transform: [{ scale: createFlashScale }],
-              }}
-            >
-              <Pressable
-                onPress={onPressWithHaptic(onNavigateToLogin)}
-                style={[
-                  styles.cornerWidget,
-                  styles.createWidget,
-                  { backgroundColor: palette.accentSecondary },
-                ]}
-              >
-                <Text style={[styles.cornerWidgetText, { color: palette.textOnAccent }]}>
-                  Create Account
-                </Text>
-              </Pressable>
-            </Animated.View>
-          ) : (
-            <Pressable onPress={onPressWithHaptic(onOpenAccount)} style={styles.cornerWidget}>
-              <Text style={[styles.cornerWidgetText, { color: palette.textSecondary }]}>
-                Account
-              </Text>
-            </Pressable>
-          )}
-        </View>
       </Animated.View>
     </ScreenLayout>
   );
@@ -711,7 +645,7 @@ const styles = StyleSheet.create({
     position: "relative",
     minHeight: 300,
     justifyContent: "flex-end",
-    marginBottom: 120,
+    marginBottom: 72,
   },
   menuStack: {
     gap: 18,
@@ -722,11 +656,6 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     gap: 10,
     alignSelf: "flex-start",
-  },
-  badgedWordRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
   },
   playFlow: {
     position: "absolute",
@@ -739,6 +668,7 @@ const styles = StyleSheet.create({
   playStage: {
     gap: 14,
     justifyContent: "flex-end",
+    paddingBottom: 20,
   },
   playFlowFooter: {
     position: "absolute",
@@ -765,22 +695,6 @@ const styles = StyleSheet.create({
     lineHeight: 40,
     textTransform: "uppercase",
   },
-  pendingBadge: {
-    minWidth: 24,
-    height: 24,
-    marginTop: 2,
-    paddingHorizontal: 6,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-  },
-  pendingBadgeText: {
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
-  },
   divider: {
     width: 120,
     height: 1,
@@ -800,31 +714,6 @@ const styles = StyleSheet.create({
     marginLeft: 6,
     marginBottom: 8,
     flexShrink: 1,
-  },
-  footer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingBottom: 8,
-  },
-  footerRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  cornerWidget: {
-    paddingVertical: 6,
-    paddingHorizontal: 2,
-  },
-  cornerWidgetText: {
-    fontSize: 13,
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 1.2,
-  },
-  createWidget: {
-    paddingHorizontal: 10,
-    borderRadius: 2,
   },
   backButton: {
     marginTop: "auto",

@@ -20,6 +20,8 @@ interface PersistedUserSettings {
   animationsDisabled: boolean;
   isDeveloper?: boolean;
   lastSettingsSyncedAt: number | null;
+  lastSettingsChangedAt?: number;
+  hasPendingSettingsSync?: boolean;
 }
 
 export async function saveUserSettings(settings: PersistedUserSettings): Promise<void> {

@@ -54,6 +54,61 @@ describe("score calculator", () => {
     );
 
     expect(score.resetPenalty).toBe(40);
-    expect(score.total).toBe(289);
+    expect(score.cleanRunBonus).toBe(0);
+    expect(score.total).toBe(299);
+  });
+
+  it("rewards clean runs with a dedicated bonus", () => {
+    const clean = calculateScore(
+      {
+        elapsedSeconds: 540,
+        hintsUsed: 0,
+        aidsUsed: 0,
+        mistakes: 0,
+      },
+      "Hard",
+      5,
+    );
+
+    const messy = calculateScore(
+      {
+        elapsedSeconds: 540,
+        hintsUsed: 1,
+        aidsUsed: 0,
+        mistakes: 0,
+      },
+      "Hard",
+      5,
+    );
+
+    expect(clean.cleanRunBonus).toBeGreaterThan(0);
+    expect(clean.total).toBeGreaterThan(messy.total);
+  });
+
+  it("scales score ceilings with board size", () => {
+    const small = calculateScore(
+      {
+        elapsedSeconds: 420,
+        hintsUsed: 0,
+        aidsUsed: 0,
+        mistakes: 0,
+      },
+      "Medium",
+      3,
+    );
+
+    const large = calculateScore(
+      {
+        elapsedSeconds: 420,
+        hintsUsed: 0,
+        aidsUsed: 0,
+        mistakes: 0,
+      },
+      "Medium",
+      6,
+    );
+
+    expect(large.baseScore).toBeGreaterThan(small.baseScore);
+    expect(large.total).toBeGreaterThan(small.total);
   });
 });

@@ -17,14 +17,6 @@
       ]
     },
     {
-      "collectionGroup": "friendLeaderboards",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "userId", "order": "ASCENDING" },
-        { "fieldPath": "generatedAt", "order": "DESCENDING" }
-      ]
-    },
-    {
       "collectionGroup": "scores",
       "queryScope": "COLLECTION",
       "fields": [

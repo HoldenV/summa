@@ -29,6 +29,32 @@ async function persistStats(userId: string | null, stats: UserStats): Promise<vo
   await saveUserStats(userId, normalizeUserStats(stats));
 }
 
+function selectAuthoritativeStats(localStats: UserStats, cloudStats: UserStats): UserStats {
+  const normalizedLocal = normalizeUserStats(localStats);
+  const normalizedCloud = normalizeUserStats(cloudStats);
+
+  const localLastCompletedAt = normalizedLocal.lastCompletedAt ?? 0;
+  const cloudLastCompletedAt = normalizedCloud.lastCompletedAt ?? 0;
+
+  if (localLastCompletedAt !== cloudLastCompletedAt) {
+    return localLastCompletedAt > cloudLastCompletedAt ? normalizedLocal : normalizedCloud;
+  }
+
+  if (normalizedLocal.totalCompleted !== normalizedCloud.totalCompleted) {
+    return normalizedLocal.totalCompleted > normalizedCloud.totalCompleted
+      ? normalizedLocal
+      : normalizedCloud;
+  }
+
+  if (normalizedLocal.totalScore !== normalizedCloud.totalScore) {
+    return normalizedLocal.totalScore > normalizedCloud.totalScore
+      ? normalizedLocal
+      : normalizedCloud;
+  }
+
+  return normalizedCloud;
+}
+
 export const useUserStatsStore = create<UserStatsStoreState>((set, get) => ({
   activeUserId: null,
   stats: createEmptyUserStats(),
@@ -69,12 +95,18 @@ export const useUserStatsStore = create<UserStatsStoreState>((set, get) => ({
     set({ isRefreshing: true, activeUserId: userId });
 
     try {
+      const state = get();
+      const localStats =
+        state.activeUserId === userId
+          ? state.stats
+          : normalizeUserStats(await loadUserStats(userId));
       const cloudStats = (await loadUserStatsFromCloud(userId)) ?? createEmptyUserStats();
+      const authoritativeBase = selectAuthoritativeStats(localStats, cloudStats);
       const mergedStats = optimisticResults
         .sort((left, right) => left.completedAt - right.completedAt)
         .reduce(
           (currentStats, result) => mergeResultIntoUserStats(currentStats, result),
-          normalizeUserStats(cloudStats),
+          authoritativeBase,
         );
 
       set({

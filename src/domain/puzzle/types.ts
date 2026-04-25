@@ -57,6 +57,7 @@ export interface PuzzleAttemptMetrics {
 export interface ScoreBreakdown {
   baseScore: number;
   timeBonus: number;
+  cleanRunBonus: number;
   timePenalty: number;
   hintPenalty: number;
   aidPenalty: number;

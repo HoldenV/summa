@@ -1,24 +1,25 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
+import {
+  calculateAverageScore,
+  calculateAverageTimeSeconds,
+  calculateCurrentStreak,
+  formatPlayedDateLabel,
+} from "../../domain/account/stats";
 import { buildPuzzleCode } from "../../domain/puzzle/puzzleCode";
-import { useFriendStore } from "../../state/friendStore";
-import { buildLeaderboardScopeKey, useLeaderboardStore } from "../../state/leaderboardStore";
+import { getTargetSolveSeconds } from "../../domain/scoring/score";
 import { usePuzzleStore } from "../../state/puzzleStore";
-import { useUserStore } from "../../state/userStore";
+import { useUserStatsStore } from "../../state/userStatsStore";
 import {
   AppButton,
   AppChip,
   ScreenHeader,
   ScreenLayout,
   SectionCard,
+  StatBlock,
 } from "../components/AppPrimitives";
-import { useThemePalette, withAlphaFromHsl } from "../theme/themePalette";
-
-type BoardTab = "friends" | "global";
-
-const LEADERBOARD_RETRY_DELAY_MS = 1200;
-const LEADERBOARD_PENDING_POLL_MS = 2000;
+import { useThemePalette } from "../theme/themePalette";
 
 interface GameReceiptScreenProps {
   onPlayAgain: () => void;
@@ -26,195 +27,138 @@ interface GameReceiptScreenProps {
   isActive?: boolean;
 }
 
-export function GameReceiptScreen({
-  onPlayAgain,
-  onBackHome,
-  isActive = true,
-}: Readonly<GameReceiptScreenProps>) {
-  const [tab, setTab] = useState<BoardTab>("friends");
+function formatDuration(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60)
+    .toString()
+    .padStart(2, "0");
+  const seconds = Math.floor(totalSeconds % 60)
+    .toString()
+    .padStart(2, "0");
+
+  return `${minutes}:${seconds}`;
+}
+
+function formatSignedNumber(value: number): string {
+  if (value > 0) {
+    return `+${value}`;
+  }
+
+  if (value < 0) {
+    return `${value}`;
+  }
+
+  return "0";
+}
+
+function buildRunHeadline(
+  cleanRunBonus: number,
+  elapsedSeconds: number,
+  targetSeconds: number,
+  scoreDeltaFromAverage: number | null,
+): string {
+  if (cleanRunBonus > 0 && elapsedSeconds <= targetSeconds) {
+    return "Fast, clean, and fully under control.";
+  }
+
+  if (cleanRunBonus > 0) {
+    return "A sharp solve. Clean inputs kept the points intact.";
+  }
+
+  if (scoreDeltaFromAverage != null && scoreDeltaFromAverage > 0) {
+    return "You pushed past your usual level on this run.";
+  }
+
+  if (elapsedSeconds <= targetSeconds) {
+    return "Speed carried this board home.";
+  }
+
+  return "Finished strong. The next run has room to climb.";
+}
+
+function buildRecentResultLabel(dailyDate: string, mode: "daily" | "custom"): string {
+  return mode === "daily" ? formatPlayedDateLabel(dailyDate) : "Custom Board";
+}
+
+export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameReceiptScreenProps>) {
   const { height } = useWindowDimensions();
   const compactLayout = height < 780;
   const palette = useThemePalette();
 
   const receipt = usePuzzleStore((state) => state.lastReceipt);
   const puzzle = usePuzzleStore((state) => state.puzzle);
-  const pendingScores = usePuzzleStore((state) => state.pendingScores);
-  const lastSyncedAt = usePuzzleStore((state) => state.lastSyncedAt);
-  const syncPendingGameData = usePuzzleStore((state) => state.syncPendingGameData);
   const puzzleCode = useMemo(() => buildPuzzleCode(puzzle), [puzzle]);
+  const stats = useUserStatsStore((state) => state.stats);
 
-  const dailyGlobal = useLeaderboardStore((state) => state.dailyGlobal);
-  const dailyFriends = useLeaderboardStore((state) => state.dailyFriends);
-  const currentBoardKey = useLeaderboardStore((state) => state.currentBoardKey);
-  const refreshLeaderboards = useLeaderboardStore((state) => state.refreshLeaderboards);
+  if (!receipt) {
+    return (
+      <ScreenLayout palette={palette} contentContainerStyle={styles.content}>
+        <ScreenHeader
+          title="Receipt"
+          subtitle={`${puzzle.size}x${puzzle.size} ${puzzle.difficulty}`}
+          palette={palette}
+        />
 
-  const relationships = useFriendStore((state) => state.relationships);
-  const user = useUserStore((state) => state.user);
+        <SectionCard
+          title="No Score Yet"
+          subtitle="Complete a puzzle to fill this screen"
+          palette={palette}
+        >
+          <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
+            The receipt appears after a finished board, along with the points and momentum it
+            created.
+          </Text>
+        </SectionCard>
 
-  const friendIds = useMemo(
-    () =>
-      relationships
-        .filter((relationship) => relationship.status === "accepted")
-        .map((relationship) => relationship.id),
-    [relationships],
-  );
-  const boardScopeKey = useMemo(
-    () =>
-      user && !user.isAnonymous ? buildLeaderboardScopeKey(user.id, friendIds, puzzle.id) : null,
-    [friendIds, puzzle.id, user],
-  );
-  const hasPendingScoreForPuzzle = useMemo(() => {
-    if (!user || user.isAnonymous) {
-      return false;
-    }
-
-    return pendingScores.some(
-      (pendingScore) => pendingScore.userId === user.id && pendingScore.puzzleId === puzzle.id,
+        <View style={styles.buttonRow}>
+          <AppButton
+            label="Play Again"
+            onPress={onPlayAgain}
+            palette={palette}
+            kind="primary"
+            style={styles.button}
+          />
+          <AppButton label="Home" onPress={onBackHome} palette={palette} style={styles.button} />
+        </View>
+      </ScreenLayout>
     );
-  }, [pendingScores, puzzle.id, user]);
-  const hasCurrentBoardData = boardScopeKey != null && currentBoardKey === boardScopeKey;
-  const penaltyTotal =
-    (receipt?.breakdown.timePenalty ?? 0) +
-    (receipt?.breakdown.hintPenalty ?? 0) +
-    (receipt?.breakdown.aidPenalty ?? 0) +
-    (receipt?.breakdown.mistakePenalty ?? 0) +
-    (receipt?.breakdown.resetPenalty ?? 0);
-
-  useEffect(() => {
-    if (!isActive || !hasPendingScoreForPuzzle) {
-      return undefined;
-    }
-
-    const syncPending = () => {
-      syncPendingGameData().catch(() => undefined);
-    };
-
-    syncPending();
-    const syncInterval = setInterval(syncPending, LEADERBOARD_PENDING_POLL_MS);
-
-    return () => {
-      clearInterval(syncInterval);
-    };
-  }, [hasPendingScoreForPuzzle, isActive, syncPendingGameData]);
-
-  useEffect(() => {
-    if (isActive && user && !user.isAnonymous) {
-      const refreshBoard = () => {
-        refreshLeaderboards(
-          user.id,
-          friendIds,
-          puzzle.id,
-          puzzle.size,
-          puzzle.difficulty,
-          puzzle.dailyDate,
-        ).catch(() => undefined);
-      };
-
-      refreshBoard();
-
-      // Re-check after the current request settles so newly synced scores appear quickly.
-      const retryTimeout = setTimeout(refreshBoard, LEADERBOARD_RETRY_DELAY_MS);
-      const pendingPollInterval = hasPendingScoreForPuzzle
-        ? setInterval(refreshBoard, LEADERBOARD_PENDING_POLL_MS)
-        : null;
-
-      return () => {
-        clearTimeout(retryTimeout);
-        if (pendingPollInterval != null) {
-          clearInterval(pendingPollInterval);
-        }
-      };
-    }
-
-    return undefined;
-  }, [
-    user,
-    friendIds,
-    puzzle.id,
-    puzzle.size,
-    puzzle.difficulty,
-    puzzle.dailyDate,
-    refreshLeaderboards,
-    isActive,
-    hasPendingScoreForPuzzle,
-    lastSyncedAt,
-  ]);
-
-  const activeBoard = (() => {
-    if (!hasCurrentBoardData) {
-      return [];
-    }
-
-    if (tab === "friends") {
-      return dailyFriends;
-    }
-
-    return dailyGlobal;
-  })();
-  const visibleBoard = useMemo(() => {
-    const topRows = activeBoard.slice(0, 4);
-
-    if (!user) {
-      return topRows;
-    }
-
-    if (topRows.some((entry) => entry.userId === user.id)) {
-      return topRows;
-    }
-
-    const userRow = activeBoard.find((entry) => entry.userId === user.id);
-    return userRow ? [...topRows, userRow] : topRows;
-  }, [activeBoard, user]);
-  const currentUserHighlight = useMemo(
-    () => withAlphaFromHsl(palette.accentSoft, 0.38),
-    [palette.accentSoft],
-  );
-
-  let leaderboardContent;
-  if (user?.isAnonymous) {
-    leaderboardContent = (
-      <View style={styles.messageBlock}>
-        <Text style={[styles.messageTitle, { color: palette.accentStrong }]}>Guest Mode</Text>
-        <Text style={[styles.messageBody, { color: palette.textSecondary }]}>
-          Create an account to join the leaderboard.
-        </Text>
-      </View>
-    );
-  } else if (!hasCurrentBoardData) {
-    leaderboardContent = (
-      <View style={styles.messageBlock}>
-        <Text style={[styles.messageBody, { color: palette.textSecondary }]}>
-          Loading leaderboard...
-        </Text>
-      </View>
-    );
-  } else if (activeBoard.length === 0) {
-    leaderboardContent = (
-      <View style={styles.messageBlock}>
-        <Text style={[styles.messageBody, { color: palette.textSecondary }]}>
-          No scores yet. Be the first.
-        </Text>
-      </View>
-    );
-  } else {
-    leaderboardContent = visibleBoard.map((entry) => (
-      <View
-        key={entry.userId}
-        style={[
-          styles.leaderboardRow,
-          { borderBottomColor: palette.border },
-          entry.userId === user?.id && { backgroundColor: currentUserHighlight },
-        ]}
-      >
-        <Text numberOfLines={1} style={[styles.leaderboardName, { color: palette.textPrimary }]}>
-          #{entry.rank} {entry.displayName}
-        </Text>
-        <Text style={[styles.leaderboardScore, { color: palette.accentSecondaryStrong }]}>
-          {entry.score}
-        </Text>
-      </View>
-    ));
   }
+
+  const targetSeconds = getTargetSolveSeconds(puzzle.difficulty, puzzle.size);
+  const paceDeltaSeconds = Math.abs(targetSeconds - receipt.elapsedSeconds);
+  const helpActions =
+    receipt.hintsUsed +
+    receipt.aidsUsed +
+    (receipt.resetsUsed ?? 0) +
+    (receipt.recoveriesUsed ?? 0);
+  const supportCosts =
+    receipt.breakdown.hintPenalty +
+    receipt.breakdown.aidPenalty +
+    receipt.breakdown.mistakePenalty +
+    receipt.breakdown.resetPenalty +
+    receipt.breakdown.recoveryPenalty;
+  const priorCompleted = Math.max(0, stats.totalCompleted - 1);
+  const priorAverageScore =
+    priorCompleted > 0
+      ? Math.round((stats.totalScore - receipt.totalScore) / priorCompleted)
+      : null;
+  const priorAverageTimeSeconds =
+    priorCompleted > 0
+      ? Math.round((stats.totalPlaySeconds - receipt.elapsedSeconds) / priorCompleted)
+      : null;
+  const scoreDeltaFromAverage =
+    priorAverageScore == null ? null : receipt.totalScore - priorAverageScore;
+  const averageTimeDelta =
+    priorAverageTimeSeconds == null ? null : priorAverageTimeSeconds - receipt.elapsedSeconds;
+  const currentStreak = calculateCurrentStreak(stats.playedDates);
+  const recentResults = stats.recentResults.slice(0, 3);
+  const runHeadline = buildRunHeadline(
+    receipt.breakdown.cleanRunBonus,
+    receipt.elapsedSeconds,
+    targetSeconds,
+    scoreDeltaFromAverage,
+  );
+  const recentAverageScore = calculateAverageScore(stats);
+  const recentAverageTimeSeconds = calculateAverageTimeSeconds(stats);
 
   return (
     <ScreenLayout
@@ -228,100 +172,184 @@ export function GameReceiptScreen({
         titleStyle={compactLayout ? styles.titleCompact : undefined}
       />
 
-      <SectionCard
-        title="Score"
-        subtitle="Final board summary"
-        palette={palette}
-        style={compactLayout ? styles.scoreCardCompact : undefined}
-      >
-        {receipt ? (
-          <>
-            <View style={styles.receiptStrip}>
-              <View
-                style={[
-                  styles.summaryPill,
-                  { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
-                ]}
-              >
-                <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>Base</Text>
-                <Text style={[styles.summaryValue, { color: palette.textPrimary }]}>
-                  {receipt.breakdown.baseScore}
-                </Text>
-              </View>
-              <View
-                style={[
-                  styles.summaryPill,
-                  { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
-                ]}
-              >
-                <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>Bonus</Text>
-                <Text style={[styles.summaryValue, { color: palette.success }]}>
-                  +{receipt.breakdown.timeBonus}
-                </Text>
-              </View>
-              <View
-                style={[
-                  styles.summaryPill,
-                  { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
-                ]}
-              >
-                <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>Penalty</Text>
-                <Text style={[styles.summaryValue, { color: palette.danger }]}>
-                  -{penaltyTotal}
-                </Text>
-              </View>
-            </View>
+      <SectionCard title="Run Summary" subtitle="Points, pressure, and control" palette={palette}>
+        <View style={styles.chipRow}>
+          <AppChip
+            label={receipt.breakdown.cleanRunBonus > 0 ? "Clean Run" : "Finished"}
+            active
+            palette={palette}
+          />
+          <AppChip
+            label={receipt.elapsedSeconds <= targetSeconds ? "Ahead of Pace" : "Over Pace"}
+            active={receipt.elapsedSeconds <= targetSeconds}
+            palette={palette}
+          />
+          {scoreDeltaFromAverage == null ? null : (
+            <AppChip
+              label={`${formatSignedNumber(scoreDeltaFromAverage)} vs Avg`}
+              active={scoreDeltaFromAverage >= 0}
+              palette={palette}
+            />
+          )}
+        </View>
 
-            <View
+        <View
+          style={[
+            styles.heroBlock,
+            { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
+          ]}
+        >
+          <Text style={[styles.heroLabel, { color: palette.textSecondary }]}>Final Score</Text>
+          <Text style={[styles.heroValue, { color: palette.accentStrong }]}>
+            {receipt.totalScore}
+          </Text>
+          <Text style={[styles.heroCopy, { color: palette.textSecondary }]}>{runHeadline}</Text>
+        </View>
+
+        <View style={styles.gridRow}>
+          <StatBlock
+            label="Time"
+            value={formatDuration(receipt.elapsedSeconds)}
+            palette={palette}
+          />
+          <StatBlock
+            label="Pace"
+            value={formatDuration(paceDeltaSeconds)}
+            subValue={receipt.elapsedSeconds <= targetSeconds ? "ahead" : "behind"}
+            palette={palette}
+          />
+        </View>
+        <View style={styles.gridRow}>
+          <StatBlock label="Mistakes" value={receipt.mistakes} palette={palette} />
+          <StatBlock label="Help Used" value={helpActions} palette={palette} />
+        </View>
+
+        <View style={styles.flowList}>
+          <View style={styles.flowRow}>
+            <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Foundation</Text>
+            <Text style={[styles.flowValue, { color: palette.textPrimary }]}>
+              +{receipt.breakdown.baseScore}
+            </Text>
+          </View>
+          <View style={styles.flowRow}>
+            <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Pace</Text>
+            <Text
               style={[
-                styles.finalScoreBlock,
-                { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
+                styles.flowValue,
+                {
+                  color:
+                    receipt.breakdown.timeBonus > 0
+                      ? palette.success
+                      : receipt.breakdown.timePenalty > 0
+                        ? palette.danger
+                        : palette.textPrimary,
+                },
               ]}
             >
-              <Text style={[styles.finalScoreLabel, { color: palette.textSecondary }]}>
-                Final Score
-              </Text>
-              <Text style={[styles.finalScoreValue, { color: palette.accentStrong }]}>
-                {receipt.totalScore}
-              </Text>
-            </View>
+              {receipt.breakdown.timeBonus > 0
+                ? `+${receipt.breakdown.timeBonus}`
+                : `-${receipt.breakdown.timePenalty}`}
+            </Text>
+          </View>
+          <View style={styles.flowRow}>
+            <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Clean Run</Text>
+            <Text
+              style={[
+                styles.flowValue,
+                {
+                  color:
+                    receipt.breakdown.cleanRunBonus > 0 ? palette.success : palette.textSecondary,
+                },
+              ]}
+            >
+              {receipt.breakdown.cleanRunBonus > 0 ? `+${receipt.breakdown.cleanRunBonus}` : "0"}
+            </Text>
+          </View>
+          <View style={styles.flowRow}>
+            <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Pressure Costs</Text>
+            <Text style={[styles.flowValue, { color: palette.danger }]}>-{supportCosts}</Text>
+          </View>
+        </View>
 
-            <View style={[styles.codeRow, { borderTopColor: palette.border }]}>
-              <Text style={[styles.codeLabel, { color: palette.textSecondary }]}>Share Code</Text>
-              <Text selectable style={[styles.codeText, { color: palette.accentTertiary }]}>
-                {puzzleCode}
-              </Text>
-            </View>
-          </>
-        ) : (
-          <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
-            No receipt found yet. Complete a puzzle to populate this screen.
+        <View style={[styles.codeRow, { borderTopColor: palette.border }]}>
+          <Text style={[styles.codeLabel, { color: palette.textSecondary }]}>Share Code</Text>
+          <Text selectable style={[styles.codeText, { color: palette.accentTertiary }]}>
+            {puzzleCode}
           </Text>
-        )}
+        </View>
       </SectionCard>
 
       <SectionCard
-        title="Leaderboard"
-        subtitle={tab === "friends" ? "Friends" : "Global"}
+        title="Momentum"
+        subtitle={
+          priorCompleted > 0 ? "How this run moved your trend" : "Your score arc starts here"
+        }
         palette={palette}
-        style={styles.leaderboardCard}
-        bodyStyle={styles.leaderboardBody}
+        style={styles.momentumCard}
       >
-        <View style={styles.tabRow}>
-          <AppChip
-            label="Friends"
+        <View style={styles.gridRow}>
+          <StatBlock
+            label="Vs Avg"
+            value={
+              scoreDeltaFromAverage == null ? "New" : formatSignedNumber(scoreDeltaFromAverage)
+            }
+            subValue={scoreDeltaFromAverage == null ? "first run" : undefined}
             palette={palette}
-            active={tab === "friends"}
-            onPress={() => setTab("friends")}
+            color={
+              scoreDeltaFromAverage == null || scoreDeltaFromAverage >= 0
+                ? palette.accentStrong
+                : palette.danger
+            }
           />
-          <AppChip
-            label="Global"
+          <StatBlock
+            label="Vs Pace"
+            value={averageTimeDelta == null ? "--:--" : formatDuration(Math.abs(averageTimeDelta))}
+            subValue={
+              averageTimeDelta == null ? "first run" : averageTimeDelta >= 0 ? "faster" : "slower"
+            }
             palette={palette}
-            active={tab === "global"}
-            onPress={() => setTab("global")}
           />
         </View>
-        <View style={styles.leaderboardContent}>{leaderboardContent}</View>
+        <View style={styles.gridRow}>
+          <StatBlock label="Streak" value={currentStreak} palette={palette} />
+          <StatBlock label="Solves" value={stats.totalCompleted} palette={palette} />
+        </View>
+        <View style={styles.gridRow}>
+          <StatBlock label="Avg Score" value={recentAverageScore} palette={palette} />
+          <StatBlock
+            label="Avg Time"
+            value={formatDuration(recentAverageTimeSeconds)}
+            palette={palette}
+          />
+        </View>
+
+        {recentResults.length > 0 ? (
+          <View style={styles.recentList}>
+            {recentResults.map((result) => (
+              <View
+                key={`${result.puzzleId}-${result.completedAt}`}
+                style={[styles.recentRow, { borderBottomColor: palette.border }]}
+              >
+                <View style={styles.recentTextBlock}>
+                  <Text style={[styles.recentTitle, { color: palette.textPrimary }]}>
+                    {result.size}x{result.size} {result.difficulty}
+                  </Text>
+                  <Text style={[styles.recentMeta, { color: palette.textSecondary }]}>
+                    {buildRecentResultLabel(result.dailyDate, result.mode)}
+                  </Text>
+                </View>
+                <View style={styles.recentMetricBlock}>
+                  <Text style={[styles.recentScore, { color: palette.accentTertiary }]}>
+                    {result.score}
+                  </Text>
+                  <Text style={[styles.recentTime, { color: palette.textSecondary }]}>
+                    {formatDuration(result.elapsedSeconds)}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : null}
       </SectionCard>
 
       <View style={styles.buttonRow}>
@@ -355,50 +383,61 @@ const styles = StyleSheet.create({
     fontSize: 34,
     lineHeight: 34,
   },
-  scoreCardCompact: {
-    paddingVertical: 10,
-  },
-  receiptStrip: {
+  chipRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 8,
   },
-  summaryPill: {
-    flex: 1,
+  heroBlock: {
     borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    gap: 2,
-  },
-  summaryLabel: {
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 0.9,
-    textTransform: "uppercase",
-  },
-  summaryValue: {
-    fontSize: 20,
-    fontWeight: "900",
-    letterSpacing: -0.4,
-  },
-  finalScoreBlock: {
-    borderWidth: 1,
-    minHeight: 96,
+    minHeight: 108,
     alignItems: "center",
     justifyContent: "center",
     gap: 4,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
-  finalScoreLabel: {
+  heroLabel: {
     fontSize: 11,
     fontWeight: "800",
     letterSpacing: 1,
     textTransform: "uppercase",
   },
-  finalScoreValue: {
+  heroValue: {
     fontSize: 42,
     fontWeight: "900",
     letterSpacing: -1.1,
     lineHeight: 44,
+  },
+  heroCopy: {
+    fontSize: 13,
+    fontWeight: "700",
+    textAlign: "center",
+    lineHeight: 18,
+  },
+  gridRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  flowList: {
+    gap: 6,
+  },
+  flowRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
+  },
+  flowLabel: {
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+  },
+  flowValue: {
+    fontSize: 16,
+    fontWeight: "900",
+    letterSpacing: -0.2,
   },
   codeRow: {
     flexDirection: "row",
@@ -419,59 +458,49 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 1.8,
   },
-  leaderboardCard: {
+  momentumCard: {
     flex: 1,
     minHeight: 0,
   },
-  leaderboardBody: {
-    flex: 1,
-    minHeight: 0,
+  recentList: {
+    gap: 2,
   },
-  tabRow: {
-    flexDirection: "row",
-    gap: 8,
-    flexWrap: "wrap",
-  },
-  leaderboardContent: {
-    flex: 1,
-    justifyContent: "center",
-    gap: 6,
-  },
-  leaderboardRow: {
-    minHeight: 52,
+  recentRow: {
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
     borderBottomWidth: 1,
-    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
-  leaderboardName: {
+  recentTextBlock: {
     flex: 1,
-    fontSize: 14,
-    fontWeight: "700",
+    gap: 2,
   },
-  leaderboardScore: {
-    fontSize: 20,
-    fontWeight: "900",
-    letterSpacing: -0.3,
-  },
-  messageBlock: {
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 12,
-  },
-  messageTitle: {
-    fontSize: 12,
-    fontWeight: "800",
-    letterSpacing: 0.9,
-    textTransform: "uppercase",
-  },
-  messageBody: {
+  recentTitle: {
     fontSize: 13,
-    fontWeight: "600",
-    textAlign: "center",
+    fontWeight: "800",
+  },
+  recentMeta: {
+    fontSize: 10,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+  },
+  recentMetricBlock: {
+    alignItems: "flex-end",
+    gap: 2,
+  },
+  recentScore: {
+    fontSize: 16,
+    fontWeight: "900",
+  },
+  recentTime: {
+    fontSize: 10,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
   },
   buttonRow: {
     flexDirection: "row",
@@ -483,6 +512,6 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 13,
     fontWeight: "600",
-    paddingVertical: 6,
+    lineHeight: 18,
   },
 });

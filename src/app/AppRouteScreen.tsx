@@ -8,12 +8,10 @@ import { AppBrandHeader } from "../ui/components/AppPrimitives";
 import { useThemePalette } from "../ui/theme/themePalette";
 import { AccountScreen } from "../ui/screens/AccountScreen";
 import { AccountSetupScreen } from "../ui/screens/AccountSetupScreen";
-import { FriendsScreen } from "../ui/screens/FriendsScreen";
 import { GameScreen } from "../ui/screens/GameScreen";
 import { GameSettingsScreen } from "../ui/screens/GameSettingsScreen";
 import { GlobalSettingsScreen } from "../ui/screens/GlobalSettingsScreen";
 import { HomeScreen } from "../ui/screens/HomeScreen";
-import { LeaderboardScreen } from "../ui/screens/LeaderboardScreen";
 import { LoginScreen } from "../ui/screens/LoginScreen";
 import { GameReceiptScreen } from "../ui/screens/PostGameScreen";
 import { LoadingScreen } from "../ui/screens/LoadingScreen";
@@ -44,8 +42,6 @@ const ALL_LAYER_ROUTES: readonly LayerRouteName[] = [
   "game",
   "game-settings",
   "game-receipt",
-  "friends",
-  "leaderboard",
 ];
 
 function toLayerRoute(route: AppRouteName): LayerRouteName {
@@ -119,11 +115,12 @@ export function AppRouteScreen({
     Partial<Record<`${LayerRouteName}->${LayerRouteName}`, number>>
   >(
     () => ({
+      "home->global-settings": 1,
       "game-settings->game": -1,
       "home->loading": 1,
       "loading->game": 1,
       "loading->home": -1,
-      "global-settings->home": 1,
+      "global-settings->home": -1,
     }),
     [],
   );
@@ -138,10 +135,6 @@ export function AppRouteScreen({
       const overrideDirection = directionalOverrides[overrideKey];
       if (overrideDirection != null) {
         return overrideDirection;
-      }
-
-      if (to === "global-settings") {
-        return -1;
       }
 
       if (to === "home") {
@@ -416,8 +409,6 @@ export function AppRouteScreen({
           onResumeGame={resumeGame}
           onOpenGlobalSettings={() => setRoute("global-settings")}
           onOpenAccount={() => setRoute("account")}
-          onOpenFriends={() => setRoute("friends")}
-          onOpenLeaderboard={() => setRoute("leaderboard")}
           onNavigateToLogin={() => setRoute("login")}
           isActive={isActive}
           showBrandHeader={false}
@@ -440,16 +431,6 @@ export function AppRouteScreen({
             isActive={isActive}
           />
         );
-      case "friends":
-        return (
-          <FriendsScreen
-            onBack={() => setRoute("home")}
-            onStartPuzzleFromCode={(code) => startRequestedGame({ mode: "code", code })}
-            isActive={isActive}
-          />
-        );
-      case "leaderboard":
-        return <LeaderboardScreen onBack={() => setRoute("home")} isActive={isActive} />;
       case "game-settings":
         return (
           <GameSettingsScreen

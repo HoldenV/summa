@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { appSettingsDefaults, useAppSettingsStore } from "../../state/appSettingsStore";
 import { gameSettingsDefaults, useGameSettingsStore } from "../../state/gameSettingsStore";
+import { usePuzzleStore } from "../../state/puzzleStore";
 import { themeDefaults, type AccentName, useThemeStore } from "../../state/themeStore";
 import {
   AppCheckbox,
@@ -30,6 +31,22 @@ const DEV_TAP_THRESHOLD = 10;
 const DEV_TAP_WINDOW_MS = 5000;
 const DEV_TAP_HINT_START = 5;
 
+function formatLastSync(lastSyncedAt: number | null): string {
+  if (!lastSyncedAt) {
+    return "No successful sync yet";
+  }
+
+  const syncedAt = new Date(lastSyncedAt);
+  const isToday = syncedAt.toDateString() === new Date().toDateString();
+
+  return syncedAt.toLocaleString([], {
+    month: isToday ? undefined : "short",
+    day: isToday ? undefined : "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenProps>) {
   const palette = useThemePalette();
   const [showResetConfirmation, setShowResetConfirmation] = useState(false);
@@ -40,6 +57,8 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
   const setIsDark = useThemeStore((state) => state.setIsDark);
 
   const hapticsEnabled = useAppSettingsStore((state) => state.hapticsEnabled);
+  const hasPendingSettingsSync = useAppSettingsStore((state) => state.hasPendingSettingsSync);
+  const lastSettingsSyncedAt = useAppSettingsStore((state) => state.lastSettingsSyncedAt);
   const setHapticsEnabled = useAppSettingsStore((state) => state.setHapticsEnabled);
   const animationsDisabled = useAppSettingsStore((state) => state.animationsDisabled);
   const setAnimationsDisabled = useAppSettingsStore((state) => state.setAnimationsDisabled);
@@ -52,6 +71,9 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
   const autoSolveBehavior = useGameSettingsStore((state) => state.autoSolveBehavior);
   const disableHighlighting = useGameSettingsStore((state) => state.disableHighlighting);
   const zenMode = useGameSettingsStore((state) => state.zenMode);
+  const pendingAttemptsCount = usePuzzleStore((state) => state.pendingAttempts.length);
+  const pendingScoresCount = usePuzzleStore((state) => state.pendingScores.length);
+  const lastGameDataSyncedAt = usePuzzleStore((state) => state.lastSyncedAt);
 
   // Developer mode tap tracking
   const darkTapTimestamps = useRef<number[]>([]);
@@ -146,22 +168,32 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
   };
 
   const showDeveloperHint = typeof devHintRemaining === "number";
+  const latestSyncedAt =
+    Math.max(lastGameDataSyncedAt ?? 0, lastSettingsSyncedAt ?? 0) > 0
+      ? Math.max(lastGameDataSyncedAt ?? 0, lastSettingsSyncedAt ?? 0)
+      : null;
+  const hasPendingSyncWork =
+    hasPendingSettingsSync || pendingAttemptsCount > 0 || pendingScoresCount > 0;
 
   return (
     <ScreenLayout palette={palette} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <Pressable onPress={onTitlePress}>
-          <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>
-            Global Settings
-          </Text>
+          <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>Settings</Text>
         </Pressable>
         <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-          Tune your app profile{isDeveloper ? ", developer" : ""}
+          Tune the app, then get back to the board
         </Text>
         {showDeveloperHint ? (
           <Text style={[styles.devHint, { color: palette.textSecondary, marginTop: 8 }]}>
             {devHintRemaining} more {devHintRemaining === 1 ? "press" : "presses"} to become a
             developer
+          </Text>
+        ) : null}
+        {isDeveloper ? (
+          <Text style={[styles.syncHint, { color: palette.textSecondary }]}>
+            Last successful sync {formatLastSync(latestSyncedAt)}
+            {hasPendingSyncWork ? " • local changes still waiting" : ""}
           </Text>
         ) : null}
       </View>
@@ -265,6 +297,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   devHint: {
+    fontSize: 11,
+    fontWeight: "600",
+    letterSpacing: 0.3,
+  },
+  syncHint: {
     fontSize: 11,
     fontWeight: "600",
     letterSpacing: 0.3,

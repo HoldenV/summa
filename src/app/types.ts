@@ -15,8 +15,6 @@ export type AppRouteName =
   | "loading"
   | "game"
   | "game-settings"
-  | "game-receipt"
-  | "friends"
-  | "leaderboard";
+  | "game-receipt";
 
 export type GameSettingsReturnRoute = "home" | "game";

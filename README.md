@@ -1,6 +1,8 @@
 # Summa
 
-Summa is an Expo + React Native puzzle app with Firebase-backed auth, persistence, and leaderboards.
+Summa is an Expo + React Native puzzle app with Firebase-backed auth, local-first persistence, and score-driven puzzle play.
+
+For a quick snapshot of the current simplified product surface, see [docs/current-product.md](/Users/holdenvail/repos/summa/docs/current-product.md).
 
 ## Stack
 
@@ -30,13 +32,29 @@ The lint config codifies these boundaries with restricted-import rules.
 3. `useAppBootstrap` hydrates settings, user, puzzle state, and stats.
 4. `AppRouteScreen` drives animated route transitions between all screens.
 
+## Current Product Surface
+
+The app is intentionally narrower than earlier versions. The active screen set is:
+
+- `Login`: Google, email/password, or guest entry
+- `Account Setup`: one-time username selection for signed-in users
+- `Home`: start daily or custom boards, resume an in-progress game, open settings, open account
+- `Game`: puzzle board play with scoring-aware completion
+- `Game Settings`: in-session rules and assistance preferences
+- `Receipt`: post-game score breakdown and momentum summary
+- `Settings`: theme, haptics, animations, gameplay defaults, and developer sync diagnostics
+- `Account`: compact personal record plus sign-out
+
+Social surfaces are intentionally out of scope right now. The current app shell does not include friends or leaderboard routes.
+
 ## Repository Layout
 
 - `src/app`: app shell, bootstrap, routing, route types
 - `src/ui`: screens, reusable components, theme, and feedback primitives
-- `src/state`: Zustand stores for user, puzzle, settings, friends, leaderboard, and stats
+- `src/state`: Zustand stores for user, puzzle, settings, and stats
 - `src/data`: cache, Firebase access, repositories, sync services, observability
 - `src/domain`: pure puzzle/scoring/account logic and shared domain types
+- `docs`: living product notes and future ideas
 - `config/tooling`: static tooling config (`knip`)
 - `config/quality`: quality scan config (SonarQube)
 - `firebase`: Firestore rules and indexes
@@ -99,7 +117,8 @@ The lint config codifies these boundaries with restricted-import rules.
 
 - Puzzle generation is deterministic per date/seed and aims for unique, logically solvable puzzles.
 - Attempts and scores are stored with deterministic IDs (`userId__puzzleId`).
-- Friendship IDs are normalized (`sortedUserA__sortedUserB`) to avoid duplicate pair docs.
+- App settings are local-first, tracked with change/sync timestamps, and pushed to cloud only for signed-in users.
+- User stats hydrate from cache first, then reconcile against cloud state using the latest completed run as the authority.
 - Attempt sync uses exponential backoff (`750ms * 2^retry`, capped by retry index).
 - Backend acceptance rejects suspiciously fast solves (`< 5s`) before persistence.
 
@@ -112,7 +131,7 @@ The lint config codifies these boundaries with restricted-import rules.
 ## Testing
 
 - Tests run in `node` environment via Vitest.
-- Current suite includes 11 test files across `tests/domain`, `tests/data`, and `tests/firebase`.
+- Current suite includes 10 test files across `tests/domain`, `tests/data`, and `tests/firebase`.
 - Coverage is currently strongest in domain and data logic.
 
 ## Notes for Contributors

@@ -33,6 +33,7 @@ import { syncAttempt, waitForRetryWindow } from "../data/sync/attemptSyncService
 import { syncScore } from "../data/sync/scoreSyncService";
 import { attemptDocId, scoreDocId } from "../data/firebase/contracts";
 import { solveForHint } from "../domain/puzzle/hintEngine";
+import { reportError } from "../data/observability/errorReporter";
 import { useUserStore } from "./userStore";
 import { useUserStatsStore } from "./userStatsStore";
 
@@ -94,6 +95,7 @@ interface PuzzleStoreState {
   isNoteMode: boolean;
   isStrikeMode: boolean;
   syncStatus: SyncStatus;
+  isSyncingGameData: boolean;
   lastSyncedAt: number | null;
   lastSyncError: string | null;
   pendingAttempts: ClientAttempt[];
@@ -226,6 +228,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
   hasInProgressGame: false,
   isHydrating: false,
   syncStatus: "synced",
+  isSyncingGameData: false,
   lastSyncedAt: null,
   lastSyncError: null,
   pendingAttempts: [],
@@ -634,6 +637,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     const receipt = buildScoreReceipt(
       state.puzzle.id,
       state.puzzle.difficulty,
+      state.puzzle.size,
       buildMetrics(state),
     );
     const completedAt = Date.now();
@@ -653,7 +657,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       retryCount: 0,
     };
     const user = useUserStore.getState().user;
-    const leaderboardDisplayName =
+    const scoreDisplayName =
       user?.username?.trim() || user?.displayName?.trim() || "Anonymous Solver";
     const scoreEntry: PendingScoreEntry | null =
       user && !user.isAnonymous
@@ -661,7 +665,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
             id: nanoid(10),
             idempotencyKey: scoreDocId(user.id, state.puzzle.id),
             userId: user.id,
-            displayName: leaderboardDisplayName,
+            displayName: scoreDisplayName,
             puzzleId: state.puzzle.id,
             dailyDate: state.puzzle.dailyDate,
             size: state.puzzle.size,
@@ -734,76 +738,90 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
   },
 
   syncPendingGameData: async () => {
-    const { pendingAttempts, pendingScores } = get();
+    const { pendingAttempts, pendingScores, isSyncingGameData } = get();
 
-    if (pendingAttempts.length === 0 && pendingScores.length === 0) {
-      set({ syncStatus: "synced", lastSyncError: null });
+    if (isSyncingGameData) {
       return;
     }
 
-    set({ syncStatus: "pending", lastSyncError: null });
-
-    const nextPendingAttempts: ClientAttempt[] = [];
-    const nextPendingScores: PendingScoreEntry[] = [];
-    let syncedCount = 0;
-
-    for (const attempt of pendingAttempts) {
-      if (attempt.retryCount > 0) {
-        await waitForRetryWindow(attempt.retryCount);
-      }
-
-      const result = await syncAttempt(attempt);
-
-      if (result.success) {
-        syncedCount += 1;
-        continue;
-      }
-
-      nextPendingAttempts.push({
-        ...attempt,
-        retryCount: result.nextRetryCount,
-        syncStatus: "failed",
-      });
+    if (pendingAttempts.length === 0 && pendingScores.length === 0) {
+      set({ syncStatus: "synced", isSyncingGameData: false, lastSyncError: null });
+      return;
     }
 
-    for (const score of pendingScores) {
-      if (score.retryCount > 0) {
-        await waitForRetryWindow(score.retryCount);
+    set({ syncStatus: "pending", isSyncingGameData: true, lastSyncError: null });
+
+    try {
+      const nextPendingAttempts: ClientAttempt[] = [];
+      const nextPendingScores: PendingScoreEntry[] = [];
+      let syncedCount = 0;
+
+      for (const attempt of pendingAttempts) {
+        if (attempt.retryCount > 0) {
+          await waitForRetryWindow(attempt.retryCount);
+        }
+
+        const result = await syncAttempt(attempt);
+
+        if (result.success) {
+          syncedCount += 1;
+          continue;
+        }
+
+        nextPendingAttempts.push({
+          ...attempt,
+          retryCount: result.nextRetryCount,
+          syncStatus: "failed",
+        });
       }
 
-      const result = await syncScore(score);
+      for (const score of pendingScores) {
+        if (score.retryCount > 0) {
+          await waitForRetryWindow(score.retryCount);
+        }
 
-      if (result.success) {
-        syncedCount += 1;
-        continue;
+        const result = await syncScore(score);
+
+        if (result.success) {
+          syncedCount += 1;
+          continue;
+        }
+
+        nextPendingScores.push({
+          ...score,
+          retryCount: result.nextRetryCount,
+          syncStatus: "failed",
+        });
       }
 
-      nextPendingScores.push({
-        ...score,
-        retryCount: result.nextRetryCount,
+      const syncedAt = syncedCount > 0 ? Date.now() : get().lastSyncedAt;
+      const hasPendingFailures = nextPendingAttempts.length > 0 || nextPendingScores.length > 0;
+
+      set({
+        pendingAttempts: nextPendingAttempts,
+        pendingScores: nextPendingScores,
+        syncStatus: hasPendingFailures ? "failed" : "synced",
+        isSyncingGameData: false,
+        lastSyncedAt: syncedAt,
+        lastSyncError: hasPendingFailures
+          ? "Some scores or attempts could not be synced yet. Will retry."
+          : null,
+      });
+
+      await Promise.all([
+        savePendingAttempts(nextPendingAttempts),
+        savePendingScores(nextPendingScores),
+      ]);
+      const { saveSyncMeta: saveMeta } = await import("../data/cache/syncMetaCache");
+      await saveMeta({ lastSyncedAt: syncedAt });
+    } catch (error) {
+      reportError(error, { stage: "sync-pending-game-data" });
+      set({
+        isSyncingGameData: false,
         syncStatus: "failed",
+        lastSyncError: "Background sync paused for now. Local progress is still saved.",
       });
     }
-
-    const syncedAt = syncedCount > 0 ? Date.now() : get().lastSyncedAt;
-    const hasPendingFailures = nextPendingAttempts.length > 0 || nextPendingScores.length > 0;
-
-    set({
-      pendingAttempts: nextPendingAttempts,
-      pendingScores: nextPendingScores,
-      syncStatus: hasPendingFailures ? "failed" : "synced",
-      lastSyncedAt: syncedAt,
-      lastSyncError: hasPendingFailures
-        ? "Some scores or attempts could not be synced yet. Will retry."
-        : null,
-    });
-
-    await Promise.all([
-      savePendingAttempts(nextPendingAttempts),
-      savePendingScores(nextPendingScores),
-    ]);
-    const { saveSyncMeta: saveMeta } = await import("../data/cache/syncMetaCache");
-    await saveMeta({ lastSyncedAt: syncedAt });
   },
 
   syncPendingAttempts: async () => {

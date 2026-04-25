@@ -29,11 +29,23 @@ interface PersistedGameSettings {
 
 export const gameSettingsDefaults: PersistedGameSettings = {
   autoNoteBehavior: false,
-  autoSolveBehavior: true,
+  autoSolveBehavior: false,
   disableHighlighting: true,
   zenMode: true,
   isLeftHandedMode: false,
 };
+
+function normalizePersistedGameSettings(
+  value: Partial<PersistedGameSettings> | null | undefined,
+): PersistedGameSettings {
+  return {
+    autoNoteBehavior: value?.autoNoteBehavior ?? gameSettingsDefaults.autoNoteBehavior,
+    autoSolveBehavior: value?.autoSolveBehavior ?? gameSettingsDefaults.autoSolveBehavior,
+    disableHighlighting: value?.disableHighlighting ?? gameSettingsDefaults.disableHighlighting,
+    zenMode: value?.zenMode ?? gameSettingsDefaults.zenMode,
+    isLeftHandedMode: value?.isLeftHandedMode ?? gameSettingsDefaults.isLeftHandedMode,
+  };
+}
 
 async function persistGameSettings(settings: PersistedGameSettings): Promise<void> {
   try {
@@ -43,78 +55,43 @@ async function persistGameSettings(settings: PersistedGameSettings): Promise<voi
   }
 }
 
-export const useGameSettingsStore = create<GameSettingsStoreState>((set, get) => ({
-  ...gameSettingsDefaults,
-  setAutoNoteBehavior: (value) => {
-    set({ autoNoteBehavior: value });
-    void persistGameSettings({
-      autoNoteBehavior: value,
-      autoSolveBehavior: get().autoSolveBehavior,
-      disableHighlighting: get().disableHighlighting,
-      zenMode: get().zenMode,
-      isLeftHandedMode: get().isLeftHandedMode,
-    });
-  },
-  setAutoSolveBehavior: (value) => {
-    set({ autoSolveBehavior: value });
-    void persistGameSettings({
-      autoNoteBehavior: get().autoNoteBehavior,
-      autoSolveBehavior: value,
-      disableHighlighting: get().disableHighlighting,
-      zenMode: get().zenMode,
-      isLeftHandedMode: get().isLeftHandedMode,
-    });
-  },
-  setDisableHighlighting: (value) => {
-    set({ disableHighlighting: value });
-    void persistGameSettings({
-      autoNoteBehavior: get().autoNoteBehavior,
-      autoSolveBehavior: get().autoSolveBehavior,
-      disableHighlighting: value,
-      zenMode: get().zenMode,
-      isLeftHandedMode: get().isLeftHandedMode,
-    });
-  },
-  setZenMode: (value) => {
-    set({ zenMode: value });
-    void persistGameSettings({
-      autoNoteBehavior: get().autoNoteBehavior,
-      autoSolveBehavior: get().autoSolveBehavior,
-      disableHighlighting: get().disableHighlighting,
-      zenMode: value,
-      isLeftHandedMode: get().isLeftHandedMode,
-    });
-  },
-  setIsLeftHandedMode: (value) => {
-    set({ isLeftHandedMode: value });
-    void persistGameSettings({
-      autoNoteBehavior: get().autoNoteBehavior,
-      autoSolveBehavior: get().autoSolveBehavior,
-      disableHighlighting: get().disableHighlighting,
-      zenMode: get().zenMode,
-      isLeftHandedMode: value,
-    });
-  },
-  resetToDefaults: () => {
-    set(gameSettingsDefaults);
-    void persistGameSettings(gameSettingsDefaults);
-  },
-  hydrate: async () => {
-    try {
-      const raw = await AsyncStorage.getItem(storageKeys.gameSettings);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<PersistedGameSettings>;
-        set({
-          autoNoteBehavior: parsed.autoNoteBehavior ?? gameSettingsDefaults.autoNoteBehavior,
-          autoSolveBehavior: parsed.autoSolveBehavior ?? gameSettingsDefaults.autoSolveBehavior,
-          disableHighlighting:
-            parsed.disableHighlighting ?? gameSettingsDefaults.disableHighlighting,
-          zenMode: parsed.zenMode ?? gameSettingsDefaults.zenMode,
-          isLeftHandedMode: parsed.isLeftHandedMode ?? gameSettingsDefaults.isLeftHandedMode,
-        });
+export const useGameSettingsStore = create<GameSettingsStoreState>((set, get) => {
+  const updateSettings = (partial: Partial<PersistedGameSettings>) => {
+    set(partial);
+    void persistGameSettings(normalizePersistedGameSettings(get()));
+  };
+
+  return {
+    ...gameSettingsDefaults,
+    setAutoNoteBehavior: (value) => {
+      updateSettings({ autoNoteBehavior: value });
+    },
+    setAutoSolveBehavior: (value) => {
+      updateSettings({ autoSolveBehavior: value });
+    },
+    setDisableHighlighting: (value) => {
+      updateSettings({ disableHighlighting: value });
+    },
+    setZenMode: (value) => {
+      updateSettings({ zenMode: value });
+    },
+    setIsLeftHandedMode: (value) => {
+      updateSettings({ isLeftHandedMode: value });
+    },
+    resetToDefaults: () => {
+      set(gameSettingsDefaults);
+      void persistGameSettings(gameSettingsDefaults);
+    },
+    hydrate: async () => {
+      try {
+        const raw = await AsyncStorage.getItem(storageKeys.gameSettings);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<PersistedGameSettings>;
+          set(normalizePersistedGameSettings(parsed));
+        }
+      } catch (error) {
+        reportError(error, { stage: "hydrate-game-settings" });
       }
-    } catch (error) {
-      reportError(error, { stage: "hydrate-game-settings" });
-    }
-  },
-}));
+    },
+  };
+});

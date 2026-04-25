@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { isGoogleSignInConfigured } from "../../data/firebase/authRepository";
-import { useFriendStore } from "../../state/friendStore";
+import { useAppSettingsStore } from "../../state/appSettingsStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
 import { useUserStatsStore } from "../../state/userStatsStore";
@@ -103,10 +103,10 @@ export function LoginScreen({
   const signIn = useUserStore((state) => state.signIn);
   const signInWithEmail = useUserStore((state) => state.signInWithEmail);
   const createAccountWithEmail = useUserStore((state) => state.createAccountWithEmail);
+  const refreshSettingsFromCloud = useAppSettingsStore((state) => state.refreshFromCloud);
   const setCurrentUserId = usePuzzleStore((state) => state.setCurrentUserId);
   const syncPendingGameData = usePuzzleStore((state) => state.syncPendingGameData);
   const pendingScores = usePuzzleStore((state) => state.pendingScores);
-  const syncFriends = useFriendStore((state) => state.syncFriends);
   const hydrateUserStats = useUserStatsStore((state) => state.hydrate);
   const refreshUserStatsFromCloud = useUserStatsStore((state) => state.refreshFromCloud);
 
@@ -134,7 +134,7 @@ export function LoginScreen({
     setCurrentUserId(user.id);
     await hydrateUserStats(user.id);
     if (!user.isAnonymous) {
-      syncFriends(user.id).catch(() => undefined);
+      refreshSettingsFromCloud(user.id).catch(() => undefined);
       refreshUserStatsFromCloud(
         user.id,
         pendingScores.filter((score) => score.userId === user.id),

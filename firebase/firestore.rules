@@ -29,13 +29,26 @@ service cloud.firestore {
       return value is number && value >= 0 && value % 1 == 0;
     }
 
-    function maxScoreForDifficulty(difficulty) {
-      return difficulty == 'Easy' ? 140
-        : difficulty == 'Medium' ? 350
-        : difficulty == 'Hard' ? 700
-        : difficulty == 'Expert' ? 1400
-        : difficulty == 'Insane' ? 2240
+    function baseScoreForDifficulty(difficulty) {
+      return difficulty == 'Easy' ? 100
+        : difficulty == 'Medium' ? 250
+        : difficulty == 'Hard' ? 500
+        : difficulty == 'Expert' ? 1000
+        : difficulty == 'Insane' ? 1600
         : 0;
+    }
+
+    function scoreSizeMultiplier(size) {
+      return size == 3 ? 84
+        : size == 4 ? 100
+        : size == 5 ? 118
+        : size == 6 ? 138
+        : size < 4 ? 84
+        : 138 + ((size - 6) * 20);
+    }
+
+    function maxScoreForShape(difficulty, size) {
+      return (baseScoreForDifficulty(difficulty) * scoreSizeMultiplier(size) * 160) / 10000;
     }
 
     function hasValidScoreShape(data) {
@@ -51,7 +64,7 @@ service cloud.firestore {
         && data.difficulty in ['Easy', 'Medium', 'Hard', 'Expert', 'Insane']
         && data.mode in ['daily', 'custom']
         && isNonNegativeWholeNumber(data.score)
-        && data.score <= maxScoreForDifficulty(data.difficulty)
+        && data.score <= maxScoreForShape(data.difficulty, data.size)
         && isNonNegativeWholeNumber(data.elapsedSeconds)
         && data.elapsedSeconds >= 1
         && isNonNegativeWholeNumber(data.mistakes)
@@ -94,25 +107,6 @@ service cloud.firestore {
           && nextData.mistakes == currentData.mistakes
           && nextData.completedAt < currentData.completedAt
         );
-    }
-
-    function hasValidFriendshipParticipants(data) {
-      return data.participants is list
-        && data.participants.size() == 2
-        && data.participants[0] is string
-        && data.participants[1] is string
-        && data.participants[0] != data.participants[1]
-        && request.auth.uid in data.participants;
-    }
-
-    function canonicalFriendshipId(data) {
-      return data.participants[0] < data.participants[1]
-        ? data.participants[0] + '__' + data.participants[1]
-        : data.participants[1] + '__' + data.participants[0];
-    }
-
-    function isCanonicalFriendshipId(friendshipId, data) {
-      return friendshipId == canonicalFriendshipId(data);
     }
 
     match /users/{userId} {
@@ -162,37 +156,6 @@ service cloud.firestore {
         && isScoreIdentityUnchanged(request.resource.data, resource.data)
         && isBetterScore(request.resource.data, resource.data);
       allow delete: if false;
-    }
-
-    match /friendships/{friendshipId} {
-      allow read: if isSignedIn() && request.auth.uid in resource.data.participants;
-      allow create: if isSignedIn()
-        && hasValidFriendshipParticipants(request.resource.data)
-        && isCanonicalFriendshipId(friendshipId, request.resource.data)
-        && request.resource.data.status == "pending"
-        && request.resource.data.initiatorId == request.auth.uid
-        && request.resource.data.createdAt is number;
-      allow update: if isSignedIn()
-        && request.auth.uid in resource.data.participants
-        && hasValidFriendshipParticipants(request.resource.data)
-        && isCanonicalFriendshipId(friendshipId, request.resource.data)
-        && request.resource.data.participants == resource.data.participants
-        && request.resource.data.initiatorId == resource.data.initiatorId
-        && request.resource.data.createdAt == resource.data.createdAt
-        && resource.data.status == "pending"
-        && request.resource.data.status == "accepted"
-        && request.auth.uid != resource.data.initiatorId;
-      allow delete: if isSignedIn() && request.auth.uid in resource.data.participants;
-    }
-
-    match /leaderboards/{dailyDate}/{entryId} {
-      allow read: if true;
-      allow write: if false;
-    }
-
-    match /friendLeaderboards/{docId} {
-      allow read: if isSignedIn() && docId.matches(request.auth.uid + '.*');
-      allow write: if false;
     }
   }
 }
