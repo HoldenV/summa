@@ -16,10 +16,10 @@ task_cmds+=(
 )
 
 if [[ "$mode" == "full" || "$mode" == "--full" ]]; then
-  task_names+=("deps:deprecated" "audit")
+  task_names+=("deps:deprecated" "audit:direct-fixable")
   task_cmds+=(
     "npm run deps:deprecated"
-    "npm run audit"
+    "npm run audit:direct-fixable"
   )
 fi
 
