@@ -1,11 +1,5 @@
 import type { HintExplanation, PuzzleCage, PuzzleCellPosition, PuzzleDefinition } from "./types";
-import {
-  getCageForCell,
-  isCageSatisfied,
-  isColumnUnique,
-  isMoveValid,
-  isRowUnique,
-} from "./validator";
+import { isCageSatisfied, isColumnUnique, isMoveValid, isRowUnique } from "./validator";
 
 type CandidateMap = Record<string, number[]>;
 
@@ -17,14 +11,22 @@ interface CageCellOptions {
 
 interface LogicalAnalysis {
   emptyCells: PuzzleCellPosition[];
-  baseCandidates: CandidateMap;
-  reducedCandidates: CandidateMap;
+  directCandidates: CandidateMap;
+  logicalCandidates: CandidateMap;
   cageAssignments: Record<string, number[][]>;
   invalid: boolean;
 }
 
 function createEmptyNotes(size: number): number[][][] {
   return Array.from({ length: size }, () => Array.from({ length: size }, () => [] as number[]));
+}
+
+function cloneGrid(grid: number[][]): number[][] {
+  return grid.map((row) => [...row]);
+}
+
+function createEmptyGrid(size: number): number[][] {
+  return Array.from({ length: size }, () => Array(size).fill(0));
 }
 
 function toCellKey(row: number, col: number): string {
@@ -35,7 +37,7 @@ function getCellCandidatesFromMap(candidateMap: CandidateMap, row: number, col: 
   return candidateMap[toCellKey(row, col)] ?? [];
 }
 
-function getCandidates(
+function getDirectCandidates(
   puzzle: PuzzleDefinition,
   grid: number[][],
   row: number,
@@ -54,6 +56,11 @@ function getCandidates(
 
 function uniqueSorted(values: number[]): number[] {
   return [...new Set(values)].sort((left, right) => left - right);
+}
+
+function intersectCandidates(left: number[], right: number[]): number[] {
+  const rightSet = new Set(right);
+  return left.filter((value) => rightSet.has(value));
 }
 
 function canPartialAssignmentSatisfyCage(cage: PuzzleCage, partialAssignment: number[]): boolean {
@@ -143,7 +150,7 @@ function removeUsage(usageMap: Map<number, Set<number>>, lineIndex: number, valu
 function enumerateValidCageAssignments(
   grid: number[][],
   cage: PuzzleCage,
-  baseCandidates: CandidateMap,
+  directCandidates: CandidateMap,
 ): number[][] {
   const orderedCells = cage.cells
     .map((position, index) => {
@@ -151,7 +158,7 @@ function enumerateValidCageAssignments(
       const options =
         currentValue > 0
           ? [currentValue]
-          : getCellCandidatesFromMap(baseCandidates, position.row, position.col);
+          : getCellCandidatesFromMap(directCandidates, position.row, position.col);
 
       return {
         index,
@@ -205,10 +212,9 @@ function enumerateValidCageAssignments(
 
 function analyzeGrid(puzzle: PuzzleDefinition, grid: number[][]): LogicalAnalysis {
   const emptyCells: PuzzleCellPosition[] = [];
-  const baseCandidates: CandidateMap = {};
-  const reducedCandidates: CandidateMap = {};
+  const directCandidates: CandidateMap = {};
+  const logicalCandidates: CandidateMap = {};
   const cageAssignments: Record<string, number[][]> = {};
-  let baseInvalid = false;
 
   for (let row = 0; row < puzzle.size; row += 1) {
     for (let col = 0; col < puzzle.size; col += 1) {
@@ -216,48 +222,50 @@ function analyzeGrid(puzzle: PuzzleDefinition, grid: number[][]): LogicalAnalysi
         continue;
       }
 
+      const candidates = getDirectCandidates(puzzle, grid, row, col);
       emptyCells.push({ row, col });
-      const candidates = getCandidates(puzzle, grid, row, col);
-      if (candidates.length === 0) {
-        baseInvalid = true;
-      }
-
-      baseCandidates[toCellKey(row, col)] = candidates;
+      directCandidates[toCellKey(row, col)] = candidates;
+      logicalCandidates[toCellKey(row, col)] = candidates;
     }
   }
 
-  if (baseInvalid) {
+  if (
+    emptyCells.some(
+      (cell) => getCellCandidatesFromMap(directCandidates, cell.row, cell.col).length === 0,
+    )
+  ) {
     return {
       emptyCells,
-      baseCandidates,
-      reducedCandidates,
+      directCandidates,
+      logicalCandidates,
       cageAssignments,
       invalid: true,
     };
   }
 
   for (const cage of puzzle.cages) {
-    const assignments = enumerateValidCageAssignments(grid, cage, baseCandidates);
     const cageEmpties = cage.cells.filter((cell) => grid[cell.row][cell.col] === 0);
 
     if (cageEmpties.length === 0) {
       if (!isCageSatisfied(cage, grid, false)) {
         return {
           emptyCells,
-          baseCandidates,
-          reducedCandidates,
+          directCandidates,
+          logicalCandidates,
           cageAssignments,
           invalid: true,
         };
       }
+
       continue;
     }
 
+    const assignments = enumerateValidCageAssignments(grid, cage, directCandidates);
     if (assignments.length === 0) {
       return {
         emptyCells,
-        baseCandidates,
-        reducedCandidates,
+        directCandidates,
+        logicalCandidates,
         cageAssignments,
         invalid: true,
       };
@@ -270,19 +278,35 @@ function analyzeGrid(puzzle: PuzzleDefinition, grid: number[][]): LogicalAnalysi
         return;
       }
 
-      const candidates = uniqueSorted(assignments.map((assignment) => assignment[index]));
-      if (candidates.length === 0) {
-        return;
-      }
+      const key = toCellKey(cell.row, cell.col);
+      const assignmentCandidates = uniqueSorted(assignments.map((assignment) => assignment[index]));
+      const nextCandidates = intersectCandidates(
+        getCellCandidatesFromMap(logicalCandidates, cell.row, cell.col),
+        assignmentCandidates,
+      );
 
-      reducedCandidates[toCellKey(cell.row, cell.col)] = candidates;
+      logicalCandidates[key] = nextCandidates;
     });
+  }
+
+  if (
+    emptyCells.some(
+      (cell) => getCellCandidatesFromMap(logicalCandidates, cell.row, cell.col).length === 0,
+    )
+  ) {
+    return {
+      emptyCells,
+      directCandidates,
+      logicalCandidates,
+      cageAssignments,
+      invalid: true,
+    };
   }
 
   return {
     emptyCells,
-    baseCandidates,
-    reducedCandidates,
+    directCandidates,
+    logicalCandidates,
     cageAssignments,
     invalid: false,
   };
@@ -308,16 +332,6 @@ function buildNotesFromCandidateMap(
   return notes;
 }
 
-export function buildLogicalNotes(puzzle: PuzzleDefinition, grid: number[][]): number[][][] {
-  const analysis = analyzeGrid(puzzle, grid);
-
-  if (analysis.invalid) {
-    return buildNotesFromCandidateMap(puzzle.size, grid, analysis.baseCandidates);
-  }
-
-  return buildNotesFromCandidateMap(puzzle.size, grid, analysis.reducedCandidates);
-}
-
 function buildPlacementHint(
   technique: HintExplanation["technique"],
   description: string,
@@ -338,20 +352,36 @@ function formatCartesian(cell: PuzzleCellPosition, size: number): string {
   return `(${cell.col + 1}, ${size - cell.row})`;
 }
 
+function formatOperator(operator: string): string {
+  if (operator === "=") {
+    return "";
+  }
+
+  if (operator === "/") {
+    return "÷";
+  }
+
+  return operator;
+}
+
 function findNakedSingleHint(
   analysis: LogicalAnalysis,
   puzzle: PuzzleDefinition,
 ): HintExplanation | null {
   for (const cell of analysis.emptyCells) {
-    const baseCandidates = getCellCandidatesFromMap(analysis.baseCandidates, cell.row, cell.col);
-    if (baseCandidates.length !== 1) {
+    const directCandidates = getCellCandidatesFromMap(
+      analysis.directCandidates,
+      cell.row,
+      cell.col,
+    );
+    if (directCandidates.length !== 1) {
       continue;
     }
 
-    const value = baseCandidates[0];
+    const value = directCandidates[0];
     return buildPlacementHint(
       "NakedSingle",
-      `Cell ${formatCartesian(cell, puzzle.size)} only has one legal value left. ${value} is the only number that fits the row, column, and cage rules together.`,
+      `Cell ${formatCartesian(cell, puzzle.size)} only has one direct candidate left. ${value} is the only value that fits the current row, column, and cage state.`,
       cell,
       [cell],
       value,
@@ -378,21 +408,25 @@ function findCageConstraintHint(
         continue;
       }
 
-      const reducedCandidates = getCellCandidatesFromMap(
-        analysis.reducedCandidates,
+      const directCandidates = getCellCandidatesFromMap(
+        analysis.directCandidates,
         cell.row,
         cell.col,
       );
-      const baseCandidates = getCellCandidatesFromMap(analysis.baseCandidates, cell.row, cell.col);
+      const logicalCandidates = getCellCandidatesFromMap(
+        analysis.logicalCandidates,
+        cell.row,
+        cell.col,
+      );
 
-      if (reducedCandidates.length !== 1 || baseCandidates.length <= 1) {
+      if (logicalCandidates.length !== 1 || directCandidates.length <= 1) {
         continue;
       }
 
-      const value = reducedCandidates[0];
+      const value = logicalCandidates[0];
       return buildPlacementHint(
         "CageConstraint",
-        `In the cage with target ${cage.target}${formatOperator(cage.operator)}, every valid combination puts ${value} in cell ${formatCartesian(cell, puzzle.size)}.`,
+        `In the cage with target ${cage.target}${formatOperator(cage.operator)}, every legal combination places ${value} in cell ${formatCartesian(cell, puzzle.size)}.`,
         cell,
         cage.cells,
         value,
@@ -410,18 +444,15 @@ function findHiddenSingleHint(
   for (let value = 1; value <= puzzle.size; value += 1) {
     for (let row = 0; row < puzzle.size; row += 1) {
       const relevantCells = analysis.emptyCells.filter((cell) => cell.row === row);
-      const candidates = analysis.emptyCells.filter(
-        (cell) =>
-          getCellCandidatesFromMap(analysis.reducedCandidates, cell.row, cell.col).includes(
-            value,
-          ) && cell.row === row,
+      const candidates = relevantCells.filter((cell) =>
+        getCellCandidatesFromMap(analysis.logicalCandidates, cell.row, cell.col).includes(value),
       );
 
       if (candidates.length === 1) {
         const targetCell = candidates[0];
         return buildPlacementHint(
           "HiddenSingle",
-          `In row ${puzzle.size - row}, the value ${value} only fits in cell ${formatCartesian(targetCell, puzzle.size)}.`,
+          `In row ${puzzle.size - row}, the value ${value} only fits in cell ${formatCartesian(targetCell, puzzle.size)} once the current cage constraints are respected.`,
           targetCell,
           relevantCells,
           value,
@@ -431,18 +462,15 @@ function findHiddenSingleHint(
 
     for (let col = 0; col < puzzle.size; col += 1) {
       const relevantCells = analysis.emptyCells.filter((cell) => cell.col === col);
-      const candidates = analysis.emptyCells.filter(
-        (cell) =>
-          getCellCandidatesFromMap(analysis.reducedCandidates, cell.row, cell.col).includes(
-            value,
-          ) && cell.col === col,
+      const candidates = relevantCells.filter((cell) =>
+        getCellCandidatesFromMap(analysis.logicalCandidates, cell.row, cell.col).includes(value),
       );
 
       if (candidates.length === 1) {
         const targetCell = candidates[0];
         return buildPlacementHint(
           "HiddenSingle",
-          `In column ${col + 1}, the value ${value} only fits in cell ${formatCartesian(targetCell, puzzle.size)}.`,
+          `In column ${col + 1}, the value ${value} only fits in cell ${formatCartesian(targetCell, puzzle.size)} once the current cage constraints are respected.`,
           targetCell,
           relevantCells,
           value,
@@ -454,69 +482,70 @@ function findHiddenSingleHint(
   return null;
 }
 
-function findAdvancedEliminationHint(
+function findCageHiddenSingleHint(
   analysis: LogicalAnalysis,
   puzzle: PuzzleDefinition,
-  grid: number[][],
 ): HintExplanation | null {
-  for (const cell of analysis.emptyCells) {
-    const candidates = getCellCandidatesFromMap(analysis.reducedCandidates, cell.row, cell.col);
-    if (candidates.length <= 1) continue;
-
-    const validCandidates: number[] = [];
-    for (const val of candidates) {
-      const nextGrid = cloneGrid(grid);
-      nextGrid[cell.row][cell.col] = val;
-      const nextAnalysis = analyzeGrid(puzzle, nextGrid);
-      if (!nextAnalysis.invalid) {
-        validCandidates.push(val);
-      }
+  for (const cage of puzzle.cages) {
+    const emptyCells = cage.cells.filter(
+      (cell) => getCellCandidatesFromMap(analysis.logicalCandidates, cell.row, cell.col).length > 0,
+    );
+    if (emptyCells.length <= 1) {
+      continue;
     }
 
-    if (validCandidates.length === 1) {
-      const value = validCandidates[0];
+    for (let value = 1; value <= puzzle.size; value += 1) {
+      const matchingCells = emptyCells.filter((cell) =>
+        getCellCandidatesFromMap(analysis.logicalCandidates, cell.row, cell.col).includes(value),
+      );
+
+      if (matchingCells.length !== 1) {
+        continue;
+      }
+
+      const targetCell = matchingCells[0];
+      const cellCandidates = getCellCandidatesFromMap(
+        analysis.logicalCandidates,
+        targetCell.row,
+        targetCell.col,
+      );
+
+      if (cellCandidates.length === 1) {
+        continue;
+      }
+
       return buildPlacementHint(
-        "AdvancedElimination",
-        `By forcing the board state with advanced candidate reduction, all possibilities for cell ${formatCartesian(cell, puzzle.size)} except ${value} mathematically contradict the existing constraints.`,
-        cell,
-        [cell], // We don't have the explicit interacting chain trace, just the single cell
+        "CageHiddenSingle",
+        `Inside the cage with target ${cage.target}${formatOperator(cage.operator)}, the value ${value} can only go in cell ${formatCartesian(targetCell, puzzle.size)}.`,
+        targetCell,
+        cage.cells,
         value,
       );
     }
   }
+
   return null;
 }
 
-function findComplexEliminationHint(
-  analysis: LogicalAnalysis,
-  puzzle: PuzzleDefinition,
-): HintExplanation | null {
-  if (analysis.emptyCells.length === 0) return null;
-
-  // Let's find the cell with the fewest reduced candidates to provide the most believable logical step.
-  let bestCell = analysis.emptyCells[0];
-  let minLength = getCellCandidatesFromMap(
-    analysis.reducedCandidates,
-    bestCell.row,
-    bestCell.col,
-  ).length;
-
-  for (const cell of analysis.emptyCells) {
-    const len = getCellCandidatesFromMap(analysis.reducedCandidates, cell.row, cell.col).length;
-    if (len < minLength) {
-      minLength = len;
-      bestCell = cell;
+function isGridSolvedByRules(puzzle: PuzzleDefinition, grid: number[][]): boolean {
+  for (let row = 0; row < puzzle.size; row += 1) {
+    if (!isRowUnique(grid, row)) {
+      return false;
     }
   }
 
-  const value = puzzle.solution[bestCell.row][bestCell.col];
-  return buildPlacementHint(
-    "ComplexElimination",
-    `By executing complex cross-board deductions across intersecting sub-sections, cell ${formatCartesian(bestCell, puzzle.size)} is logically forced to be ${value}.`,
-    bestCell,
-    [bestCell],
-    value,
-  );
+  for (let col = 0; col < puzzle.size; col += 1) {
+    if (!isColumnUnique(grid, col)) {
+      return false;
+    }
+  }
+
+  return puzzle.cages.every((cage) => isCageSatisfied(cage, grid, false));
+}
+
+export function buildAutoNotes(puzzle: PuzzleDefinition, grid: number[][]): number[][][] {
+  const analysis = analyzeGrid(puzzle, grid);
+  return buildNotesFromCandidateMap(puzzle.size, grid, analysis.directCandidates);
 }
 
 export function findValidNakedSingles(
@@ -527,17 +556,18 @@ export function findValidNakedSingles(
   const results: Array<{ row: number; col: number; value: number }> = [];
 
   for (const cell of analysis.emptyCells) {
-    // We use reducedCandidates so that cells with complex cage logic that boils down to only 1 possible choice are correctly captured as singles!
-    const reducedCandidates = getCellCandidatesFromMap(
-      analysis.reducedCandidates,
+    const directCandidates = getCellCandidatesFromMap(
+      analysis.directCandidates,
       cell.row,
       cell.col,
     );
-    if (reducedCandidates.length === 1) {
-      const value = reducedCandidates[0];
-      if (value === puzzle.solution[cell.row][cell.col]) {
-        results.push({ row: cell.row, col: cell.col, value });
-      }
+    if (directCandidates.length !== 1) {
+      continue;
+    }
+
+    const value = directCandidates[0];
+    if (value === puzzle.solution[cell.row][cell.col]) {
+      results.push({ row: cell.row, col: cell.col, value });
     }
   }
 
@@ -557,37 +587,27 @@ export function findNextLogicalPlacementHint(
     findNakedSingleHint(analysis, puzzle) ??
     findCageConstraintHint(analysis, puzzle) ??
     findHiddenSingleHint(analysis, puzzle) ??
-    findAdvancedEliminationHint(analysis, puzzle, grid) ??
-    findComplexEliminationHint(analysis, puzzle)
+    findCageHiddenSingleHint(analysis, puzzle)
   );
 }
 
-function isGridSolvedByRules(puzzle: PuzzleDefinition, grid: number[][]): boolean {
-  for (let row = 0; row < puzzle.size; row += 1) {
-    if (!isRowUnique(grid, row)) {
-      return false;
-    }
-  }
-
-  for (let col = 0; col < puzzle.size; col += 1) {
-    if (!isColumnUnique(grid, col)) {
-      return false;
-    }
-  }
-
-  return puzzle.cages.every((cage) => isCageSatisfied(cage, grid, false));
-}
-
-function cloneGrid(grid: number[][]): number[][] {
-  return grid.map((row) => [...row]);
-}
-
-function createEmptyGrid(size: number): number[][] {
-  return Array.from({ length: size }, () => Array(size).fill(0));
-}
-
 export function canSolveLogically(puzzle: PuzzleDefinition): boolean {
-  return countPuzzleSolutions(puzzle, 2) === 1;
+  const grid = createEmptyGrid(puzzle.size);
+
+  for (let step = 0; step < puzzle.size * puzzle.size; step += 1) {
+    if (isGridSolvedByRules(puzzle, grid)) {
+      return true;
+    }
+
+    const hint = findNextLogicalPlacementHint(puzzle, grid);
+    if (!hint?.targetCell || hint.value == null) {
+      return false;
+    }
+
+    grid[hint.targetCell.row][hint.targetCell.col] = hint.value;
+  }
+
+  return isGridSolvedByRules(puzzle, grid);
 }
 
 export function countPuzzleSolutions(
@@ -613,13 +633,13 @@ export function countPuzzleSolutions(
 
     let bestCell = analysis.emptyCells[0];
     let bestCandidates = getCellCandidatesFromMap(
-      analysis.reducedCandidates,
+      analysis.logicalCandidates,
       bestCell.row,
       bestCell.col,
     );
 
-    for (const cell of analysis.emptyCells) {
-      const candidates = getCellCandidatesFromMap(analysis.reducedCandidates, cell.row, cell.col);
+    for (const cell of analysis.emptyCells.slice(1)) {
+      const candidates = getCellCandidatesFromMap(analysis.logicalCandidates, cell.row, cell.col);
       if (candidates.length < bestCandidates.length) {
         bestCell = cell;
         bestCandidates = candidates;
@@ -641,36 +661,4 @@ export function countPuzzleSolutions(
   };
 
   return search(grid, 0);
-}
-
-function formatOperator(operator: string): string {
-  if (operator === "=") return "";
-  if (operator === "/") return "÷";
-  return operator;
-}
-
-export function buildLogicalReviewHint(
-  puzzle: PuzzleDefinition,
-  grid: number[][],
-): HintExplanation {
-  const analysis = analyzeGrid(puzzle, grid);
-  const anchorCell = analysis.emptyCells[0] ?? { row: 0, col: 0 };
-  const anchorCage = getCageForCell(puzzle, anchorCell.row, anchorCell.col);
-
-  if (anchorCage) {
-    return {
-      technique: "LogicReview",
-      description:
-        `No immediate fill is available right now. Review the cage with target ${anchorCage.target}${formatOperator(anchorCage.operator)}` +
-        ` and tighten the notes in those cells.`,
-      relevantCells: anchorCage.cells,
-    };
-  }
-
-  return {
-    technique: "LogicReview",
-    description:
-      "No immediate fill is available right now. Review the remaining rows, columns, and cages to narrow the notes before asking for another hint.",
-    relevantCells: analysis.emptyCells.slice(0, 1),
-  };
 }

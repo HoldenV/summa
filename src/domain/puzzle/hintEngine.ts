@@ -1,5 +1,6 @@
 import type { HintExplanation, PuzzleCellPosition, PuzzleDefinition } from "./types";
-import { buildLogicalReviewHint, findNextLogicalPlacementHint } from "./logicalSolver";
+import { buildAutoNotes, findNextLogicalPlacementHint } from "./logicalSolver";
+import { getCageForCell } from "./validator";
 
 function findMistakes(puzzle: PuzzleDefinition, grid: number[][]): PuzzleCellPosition[] {
   const mistakes: PuzzleCellPosition[] = [];
@@ -27,6 +28,38 @@ function buildSolvedHint(): HintExplanation {
   };
 }
 
+function buildFallbackHint(puzzle: PuzzleDefinition, grid: number[][]): HintExplanation {
+  const notes = buildAutoNotes(puzzle, grid);
+  let targetCell: PuzzleCellPosition | null = null;
+  let bestCandidateCount = Number.POSITIVE_INFINITY;
+
+  for (let row = 0; row < puzzle.size; row += 1) {
+    for (let col = 0; col < puzzle.size; col += 1) {
+      if (grid[row][col] !== 0) {
+        continue;
+      }
+
+      const candidateCount = notes[row][col].length || puzzle.size + 1;
+      if (candidateCount < bestCandidateCount) {
+        bestCandidateCount = candidateCount;
+        targetCell = { row, col };
+      }
+    }
+  }
+
+  const fallbackCell = targetCell ?? { row: 0, col: 0 };
+  const fallbackValue = puzzle.solution[fallbackCell.row][fallbackCell.col];
+  const cage = getCageForCell(puzzle, fallbackCell.row, fallbackCell.col);
+
+  return {
+    technique: "Fallback",
+    description: `I couldn't derive a fully traced logical step here, so this is a backup reveal: cell (${fallbackCell.col + 1}, ${puzzle.size - fallbackCell.row}) is ${fallbackValue}.`,
+    targetCell: fallbackCell,
+    relevantCells: cage?.cells ?? [fallbackCell],
+    value: fallbackValue,
+  };
+}
+
 export function solveForHint(puzzle: PuzzleDefinition, grid: number[][]): HintExplanation {
   const mistakes = findMistakes(puzzle, grid);
   if (mistakes.length > 0) {
@@ -42,5 +75,5 @@ export function solveForHint(puzzle: PuzzleDefinition, grid: number[][]): HintEx
     return buildSolvedHint();
   }
 
-  return findNextLogicalPlacementHint(puzzle, grid) ?? buildLogicalReviewHint(puzzle, grid);
+  return findNextLogicalPlacementHint(puzzle, grid) ?? buildFallbackHint(puzzle, grid);
 }

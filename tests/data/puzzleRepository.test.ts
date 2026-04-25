@@ -28,10 +28,16 @@ describe("puzzle repository", () => {
   });
 
   it("builds daily puzzles with a unique solution that the logical solver can finish", () => {
-    const puzzle = generatePuzzle(4, "Medium", "2026-03-28");
+    const puzzles = [
+      generatePuzzle(4, "Medium", "2026-03-28"),
+      generatePuzzle(4, "Hard", "2026-04-01"),
+      generatePuzzle(4, "Expert", "2026-04-09"),
+    ];
 
-    expect(countPuzzleSolutions(puzzle, 2)).toBe(1);
-    expect(canSolveLogically(puzzle)).toBe(true);
+    for (const puzzle of puzzles) {
+      expect(countPuzzleSolutions(puzzle, 2)).toBe(1);
+      expect(canSolveLogically(puzzle)).toBe(true);
+    }
   });
 
   it("creates compact ids for new custom puzzles", () => {

@@ -8,7 +8,7 @@ import { loadDailyPuzzle, saveDailyPuzzle } from "../cache/puzzleCache";
 
 type RandomSource = () => number;
 const SHORT_CUSTOM_SEED_PATTERN = /^[A-Z0-9]{4}$/;
-const MAX_GENERATION_ATTEMPTS = 36;
+const MAX_GENERATION_ATTEMPTS = 96;
 
 function utcDateKey(date = new Date()): string {
   return date.toISOString().slice(0, 10);

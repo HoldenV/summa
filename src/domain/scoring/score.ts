@@ -90,7 +90,7 @@ function getTimeAdjustment(
   return { timeBonus: 0, timePenalty };
 }
 
-export function calculateScore(
+function calculateScore(
   metrics: PuzzleAttemptMetrics,
   difficulty: PuzzleDifficulty,
   size = 4,

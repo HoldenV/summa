@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { generatePuzzle } from "../../src/data/repositories/puzzleRepository";
 import { solveForHint } from "../../src/domain/puzzle/hintEngine";
-import { buildLogicalNotes } from "../../src/domain/puzzle/logicalSolver";
+import { buildAutoNotes } from "../../src/domain/puzzle/logicalSolver";
 import { samplePuzzle } from "../../src/domain/puzzle/samplePuzzle";
 import type { HintExplanation, PuzzleDefinition } from "../../src/domain/puzzle/types";
 import { isMoveValid, validateCompletedBoard } from "../../src/domain/puzzle/validator";
@@ -11,7 +11,7 @@ function createEmptyGrid(size: number): number[][] {
   return Array.from({ length: size }, () => new Array(size).fill(0));
 }
 
-function expectDirectHintMatchesDisplayedLogic(
+function expectHintMatchesDisplayedState(
   puzzle: PuzzleDefinition,
   grid: number[][],
   hint: HintExplanation,
@@ -21,14 +21,14 @@ function expectDirectHintMatchesDisplayedLogic(
 
   const targetCell = hint.targetCell!;
   const value = hint.value!;
-  const notes = buildLogicalNotes(puzzle, grid);
+  const notes = buildAutoNotes(puzzle, grid);
   const displayedCandidates = notes[targetCell.row][targetCell.col];
 
   expect(displayedCandidates).toContain(value);
   expect(isMoveValid(puzzle, grid, targetCell.row, targetCell.col, value)).toBe(true);
   expect(hint.relevantCells).toEqual(expect.arrayContaining([targetCell]));
 
-  if (hint.technique === "NakedSingle" || hint.technique === "CageConstraint") {
+  if (hint.technique === "NakedSingle") {
     expect(displayedCandidates).toEqual([value]);
   }
 }
@@ -42,8 +42,9 @@ function solveWithHints(puzzle: PuzzleDefinition): HintExplanation["technique"][
     seenTechniques.push(hint.technique);
     expect(hint.technique).not.toBe("RecoverBoard");
     expect(hint.technique).not.toBe("LogicReview");
+    expect(hint.technique).not.toBe("Fallback");
 
-    expectDirectHintMatchesDisplayedLogic(puzzle, grid, hint);
+    expectHintMatchesDisplayedState(puzzle, grid, hint);
 
     const targetCell = hint.targetCell!;
     grid[targetCell.row][targetCell.col] = hint.value!;
@@ -54,7 +55,7 @@ function solveWithHints(puzzle: PuzzleDefinition): HintExplanation["technique"][
 }
 
 describe("logical solver", () => {
-  it("keeps displayed logical notes aligned with every direct hint", () => {
+  it("keeps auto notes compatible with every direct logical hint", () => {
     const puzzles = [
       samplePuzzle,
       generatePuzzle(4, "Medium", "2026-03-28"),
@@ -68,7 +69,7 @@ describe("logical solver", () => {
     }
   });
 
-  it("surfaces at least one cage-constraint hint that matches a single displayed candidate", () => {
+  it("surfaces at least one cage-constraint hint without collapsing auto notes to a single option", () => {
     const candidatePuzzles = [
       samplePuzzle,
       ...["2026-03-28", "2026-04-01", "2026-04-09", "2026-04-15"].flatMap((dailyDate) => [
@@ -90,9 +91,13 @@ describe("logical solver", () => {
         const hint = solveForHint(puzzle, grid);
         expect(hint.technique).not.toBe("RecoverBoard");
         expect(hint.technique).not.toBe("LogicReview");
-        expectDirectHintMatchesDisplayedLogic(puzzle, grid, hint);
+        expect(hint.technique).not.toBe("Fallback");
+        expectHintMatchesDisplayedState(puzzle, grid, hint);
 
         if (hint.technique === "CageConstraint") {
+          const targetCell = hint.targetCell!;
+          const notes = buildAutoNotes(puzzle, grid);
+          expect(notes[targetCell.row][targetCell.col].length).toBeGreaterThan(1);
           foundCageConstraint = true;
           break;
         }

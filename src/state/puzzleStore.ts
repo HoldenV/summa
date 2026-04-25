@@ -4,7 +4,10 @@ import { nanoid } from "nanoid/non-secure";
 import { inferPuzzleModeFromId } from "../domain/account/stats";
 import type { PendingScoreEntry } from "../domain/account/types";
 import type { ClientAttempt } from "../domain/attempt/types";
-import { buildLogicalNotes, findValidNakedSingles } from "../domain/puzzle/logicalSolver";
+import {
+  buildAutoNotes as buildSystemAutoNotes,
+  findValidNakedSingles,
+} from "../domain/puzzle/logicalSolver";
 import { parsePuzzleCode } from "../domain/puzzle/puzzleCode";
 import { samplePuzzle } from "../domain/puzzle/samplePuzzle";
 import type {
@@ -71,7 +74,7 @@ function toUniqueSorted(values: number[]): number[] {
 }
 
 function buildAutoNotes(puzzle: PuzzleDefinition, grid: number[][]): number[][][] {
-  return buildLogicalNotes(puzzle, grid);
+  return buildSystemAutoNotes(puzzle, grid);
 }
 
 interface PuzzleStoreState {

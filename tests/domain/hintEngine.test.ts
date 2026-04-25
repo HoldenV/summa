@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { solveForHint } from "../../src/domain/puzzle/hintEngine";
+import { canSolveLogically } from "../../src/domain/puzzle/logicalSolver";
 import { samplePuzzle } from "../../src/domain/puzzle/samplePuzzle";
 import type { PuzzleDefinition } from "../../src/domain/puzzle/types";
 
@@ -81,14 +82,16 @@ describe("hint engine", () => {
     expect(hint.value).toBe(4);
   });
 
-  it("falls back to a review hint instead of leaking a solution value", () => {
+  it("uses an explicit fallback reveal when the logical engine cannot trace a real step", () => {
     const emptyGrid = Array.from({ length: ambiguousPuzzle.size }, () =>
       new Array(ambiguousPuzzle.size).fill(0),
     );
 
+    expect(canSolveLogically(ambiguousPuzzle)).toBe(false);
+
     const hint = solveForHint(ambiguousPuzzle, emptyGrid);
 
-    expect(hint.technique).toBe("ComplexElimination");
+    expect(hint.technique).toBe("Fallback");
     expect(hint.targetCell).toBeDefined();
     expect(hint.value).toBeDefined();
   });

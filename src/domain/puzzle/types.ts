@@ -19,13 +19,8 @@ export type HintTechnique =
   | "NakedSingle"
   | "HiddenSingle"
   | "CageConstraint"
+  | "CageHiddenSingle"
   | "LogicReview"
-  | "PointingPair"
-  | "NakedPair"
-  | "NakedTriple"
-  | "XWing"
-  | "AdvancedElimination"
-  | "ComplexElimination"
   | "Fallback";
 
 export interface HintExplanation {

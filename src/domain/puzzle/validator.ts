@@ -24,6 +24,90 @@ function isValueInRange(value: number, size: number): boolean {
   return Number.isInteger(value) && value >= 1 && value <= size;
 }
 
+function canReachAddition(remainingCells: number, remainingTarget: number, size: number): boolean {
+  const memo = new Map<string, boolean>();
+
+  const search = (cellsLeft: number, targetLeft: number): boolean => {
+    if (cellsLeft === 0) {
+      return targetLeft === 0;
+    }
+
+    if (targetLeft < cellsLeft || targetLeft > cellsLeft * size) {
+      return false;
+    }
+
+    const key = `${cellsLeft}:${targetLeft}`;
+    const memoized = memo.get(key);
+    if (memoized != null) {
+      return memoized;
+    }
+
+    for (let value = 1; value <= size; value += 1) {
+      if (value > targetLeft) {
+        break;
+      }
+
+      if (search(cellsLeft - 1, targetLeft - value)) {
+        memo.set(key, true);
+        return true;
+      }
+    }
+
+    memo.set(key, false);
+    return false;
+  };
+
+  return search(remainingCells, remainingTarget);
+}
+
+function canReachMultiplication(
+  remainingCells: number,
+  remainingTarget: number,
+  size: number,
+): boolean {
+  const memo = new Map<string, boolean>();
+
+  const search = (cellsLeft: number, targetLeft: number): boolean => {
+    if (cellsLeft === 0) {
+      return targetLeft === 1;
+    }
+
+    if (targetLeft < 1 || targetLeft > size ** cellsLeft) {
+      return false;
+    }
+
+    const key = `${cellsLeft}:${targetLeft}`;
+    const memoized = memo.get(key);
+    if (memoized != null) {
+      return memoized;
+    }
+
+    for (let value = 1; value <= size; value += 1) {
+      if (targetLeft % value !== 0) {
+        continue;
+      }
+
+      if (search(cellsLeft - 1, targetLeft / value)) {
+        memo.set(key, true);
+        return true;
+      }
+    }
+
+    memo.set(key, false);
+    return false;
+  };
+
+  return search(remainingCells, remainingTarget);
+}
+
+function hasDifferencePartner(value: number, target: number, size: number): boolean {
+  return value + target <= size || value - target >= 1;
+}
+
+function hasDivisionPartner(value: number, target: number, size: number): boolean {
+  return value * target <= size || (value % target === 0 && value / target >= 1);
+}
+
 export function isRowUnique(grid: number[][], row: number): boolean {
   const seen = new Set<number>();
 
@@ -72,11 +156,17 @@ function isAddCageSatisfied(
   totalCells: number,
   target: number,
   partial: boolean,
+  size?: number,
 ): boolean {
   const sum = filledValues.reduce((acc, value) => acc + value, 0);
 
   if (partial && filledValues.length < totalCells) {
-    return sum <= target;
+    const remainingCells = totalCells - filledValues.length;
+    if (sum > target || size == null) {
+      return false;
+    }
+
+    return canReachAddition(remainingCells, target - sum, size);
   }
 
   return sum === target;
@@ -87,11 +177,17 @@ function isMultiplyCageSatisfied(
   totalCells: number,
   target: number,
   partial: boolean,
+  size?: number,
 ): boolean {
   const currentProduct = product(filledValues);
 
   if (partial && filledValues.length < totalCells) {
-    return currentProduct <= target && target % currentProduct === 0;
+    const remainingCells = totalCells - filledValues.length;
+    if (currentProduct > target || target % currentProduct !== 0 || size == null) {
+      return false;
+    }
+
+    return canReachMultiplication(remainingCells, target / currentProduct, size);
   }
 
   return currentProduct === target;
@@ -102,13 +198,17 @@ function isDifferenceCageSatisfied(
   filledValues: number[],
   target: number,
   partial: boolean,
+  size?: number,
 ): boolean {
   if (values.length !== 2) {
     return false;
   }
 
   if (partial && filledValues.length < values.length) {
-    return true;
+    return (
+      filledValues.length === 0 ||
+      (size != null && hasDifferencePartner(filledValues[0], target, size))
+    );
   }
 
   const [first, second] = values;
@@ -120,13 +220,17 @@ function isDivisionCageSatisfied(
   filledValues: number[],
   target: number,
   partial: boolean,
+  size?: number,
 ): boolean {
   if (values.length !== 2) {
     return false;
   }
 
   if (partial && filledValues.length < values.length) {
-    return true;
+    return (
+      filledValues.length === 0 ||
+      (size != null && hasDivisionPartner(filledValues[0], target, size))
+    );
   }
 
   const [first, second] = values;
@@ -146,7 +250,12 @@ export function getCageForCell(
   );
 }
 
-export function isCageSatisfied(cage: PuzzleCage, grid: number[][], partial: boolean): boolean {
+export function isCageSatisfied(
+  cage: PuzzleCage,
+  grid: number[][],
+  partial: boolean,
+  size?: number,
+): boolean {
   const values = getCageValues(cage, grid);
   const filledValues = values.filter((value) => value > 0);
 
@@ -163,16 +272,16 @@ export function isCageSatisfied(cage: PuzzleCage, grid: number[][], partial: boo
       return isEqualCageSatisfied(filledValues, cage.target);
 
     case "+":
-      return isAddCageSatisfied(filledValues, values.length, cage.target, partial);
+      return isAddCageSatisfied(filledValues, values.length, cage.target, partial, size);
 
     case "*":
-      return isMultiplyCageSatisfied(filledValues, values.length, cage.target, partial);
+      return isMultiplyCageSatisfied(filledValues, values.length, cage.target, partial, size);
 
     case "-":
-      return isDifferenceCageSatisfied(values, filledValues, cage.target, partial);
+      return isDifferenceCageSatisfied(values, filledValues, cage.target, partial, size);
 
     case "/":
-      return isDivisionCageSatisfied(values, filledValues, cage.target, partial);
+      return isDivisionCageSatisfied(values, filledValues, cage.target, partial, size);
 
     default:
       return false;
@@ -207,7 +316,7 @@ export function isMoveValid(
     return false;
   }
 
-  return isCageSatisfied(cage, grid, true);
+  return isCageSatisfied(cage, grid, true, puzzle.size);
 }
 
 function isGridFilled(grid: number[][]): boolean {
