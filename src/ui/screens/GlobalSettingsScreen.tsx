@@ -11,7 +11,6 @@ import {
   AppButton,
   AppChip,
   ScreenLayout,
-  SectionCard,
 } from "../components/AppPrimitives";
 import { useThemePalette } from "../theme/themePalette";
 
@@ -181,9 +180,6 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
         <Pressable onPress={onTitlePress}>
           <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>Settings</Text>
         </Pressable>
-        <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-          Tune the app, then get back to the board
-        </Text>
         {showDeveloperHint ? (
           <Text style={[styles.devHint, { color: palette.textSecondary, marginTop: 8 }]}>
             {devHintRemaining} more {devHintRemaining === 1 ? "press" : "presses"} to become a
@@ -198,7 +194,8 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
         ) : null}
       </View>
 
-      <SectionCard title="Accent Theme" subtitle="Choose your color style" palette={palette}>
+      <View style={styles.section}>
+        <Text style={[styles.sectionLabel, { color: palette.textSecondary }]}>Theme</Text>
         <View style={styles.optionRow}>
           {accentOptions.map((option) => (
             <AppChip
@@ -210,13 +207,10 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
             />
           ))}
         </View>
-      </SectionCard>
+      </View>
 
-      <SectionCard
-        title="App Behavior"
-        subtitle="Visual and interaction preferences"
-        palette={palette}
-      >
+      <View style={styles.section}>
+        <Text style={[styles.sectionLabel, { color: palette.textSecondary }]}>Behavior</Text>
         <View style={styles.settingRow}>
           <AppCheckbox
             label="Enable Night Mode"
@@ -249,7 +243,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
             palette={palette}
           />
         </View>
-      </SectionCard>
+      </View>
 
       {hasNonDefaultSettings ? (
         <View style={styles.actionRow}>
@@ -273,7 +267,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingTop: 20,
     paddingBottom: 14,
-    gap: 12,
+    gap: 16,
   },
   header: {
     gap: 6,
@@ -283,10 +277,14 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0.8,
   },
-  subtitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    letterSpacing: 0.7,
+  section: {
+    gap: 10,
+  },
+  sectionLabel: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
   },
   optionRow: {
     flexDirection: "row",

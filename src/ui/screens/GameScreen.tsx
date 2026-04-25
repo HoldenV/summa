@@ -47,7 +47,7 @@ function buildHelperText(
     return "Note mode active";
   }
 
-  return "Tapping a number on the board highlights it.";
+  return "";
 }
 
 export function GameScreen({

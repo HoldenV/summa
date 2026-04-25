@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { buildPuzzleCode } from "../../domain/puzzle/puzzleCode";
 import { useGameSettingsStore } from "../../state/gameSettingsStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
-import { AppBackButton, AppButton, AppCheckbox, SectionCard } from "../components/AppPrimitives";
+import { AppBackButton, AppButton, AppCheckbox } from "../components/AppPrimitives";
 import { useThemePalette } from "../theme/themePalette";
 
 interface GameSettingsScreenProps {
@@ -53,12 +53,10 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
           <Text style={[styles.title, { color: palette.accentSecondaryStrong }]}>
             Game Settings
           </Text>
-          <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-            Tune board behavior for your play style
-          </Text>
         </View>
 
-        <SectionCard title="Board Behavior" subtitle="Input and visibility" palette={palette}>
+        <View style={styles.section}>
+          <Text style={[styles.sectionLabel, { color: palette.textSecondary }]}>Board</Text>
           <View style={styles.settingRow}>
             <AppCheckbox
               label="Auto-note"
@@ -103,30 +101,24 @@ export function GameSettingsScreen({ onBack, onLeaveGame }: Readonly<GameSetting
               palette={palette}
             />
           </View>
-        </SectionCard>
+        </View>
 
-        <SectionCard
-          title="Puzzle Code"
-          subtitle="Share or reopen this exact puzzle"
-          palette={palette}
-        >
+        <View style={styles.section}>
+          <Text style={[styles.sectionLabel, { color: palette.textSecondary }]}>Puzzle Code</Text>
           <Text selectable style={[styles.codeText, { color: palette.accentTertiary }]}>
             {puzzleCode}
           </Text>
-        </SectionCard>
-
-        <SectionCard title="Actions" subtitle="Reset behavior or puzzle progress" palette={palette}>
-          <View style={styles.buttonRow}>
-            <AppButton label="Reset Puzzle" onPress={handleResetPuzzle} palette={palette} />
-            <AppButton label="Recover Board" onPress={handleRecoverBoard} palette={palette} />
-          </View>
-        </SectionCard>
-
-        <View style={styles.leaveButtonRow}>
-          <AppButton label="Leave Game" onPress={onLeaveGame} palette={palette} kind="danger" />
         </View>
 
-        <AppBackButton onPress={onBack} palette={palette} />
+        <View style={styles.buttonRow}>
+          <AppButton label="Reset Puzzle" onPress={handleResetPuzzle} palette={palette} />
+          <AppButton label="Recover Board" onPress={handleRecoverBoard} palette={palette} />
+        </View>
+
+        <View style={styles.footer}>
+          <AppButton label="Leave Game" onPress={onLeaveGame} palette={palette} kind="danger" />
+          <AppBackButton onPress={onBack} palette={palette} />
+        </View>
       </View>
     </View>
   );
@@ -141,7 +133,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingTop: 20,
     paddingBottom: 14,
-    gap: 12,
+    gap: 16,
   },
   header: {
     gap: 6,
@@ -151,10 +143,14 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0.8,
   },
-  subtitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    letterSpacing: 0.7,
+  section: {
+    gap: 10,
+  },
+  sectionLabel: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
   },
   settingRow: {
     gap: 8,
@@ -169,8 +165,8 @@ const styles = StyleSheet.create({
     letterSpacing: 1.7,
     paddingVertical: 4,
   },
-  leaveButtonRow: {
+  footer: {
     marginTop: "auto",
-    minHeight: 56,
+    gap: 12,
   },
 });

@@ -12,7 +12,6 @@ import {
   AppButton,
   ScreenHeader,
   ScreenLayout,
-  SectionCard,
   StatBlock,
 } from "../components/AppPrimitives";
 import { useThemePalette } from "../theme/themePalette";
@@ -38,13 +37,6 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
   const lastPlayedLabel = hasCompletedBoards
     ? formatPlayedDateLabel(stats.playedDates[stats.playedDates.length - 1])
     : "Never";
-  const recordSubtitle = hasCompletedBoards
-    ? currentStreak > 0
-      ? `${currentStreak}-day streak in motion`
-      : "Your best runs at a glance"
-    : user?.isAnonymous
-      ? "Guest record"
-      : "Your record starts here";
 
   return (
     <ScreenLayout
@@ -58,78 +50,57 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
         titleStyle={compactLayout ? styles.titleCompact : undefined}
       />
 
-      <SectionCard
-        title="Record"
-        subtitle={recordSubtitle}
-        palette={palette}
-        bodyStyle={compactLayout ? styles.cardBodyCompact : undefined}
-      >
-        {hasCompletedBoards ? (
-          <>
-            <View
-              style={[
-                styles.heroBlock,
-                compactLayout ? styles.heroBlockCompact : null,
-                { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
-              ]}
-            >
-              <Text style={[styles.heroLabel, { color: palette.textSecondary }]}>Total Points</Text>
-              <Text
-                style={[
-                  styles.heroValue,
-                  compactLayout ? styles.heroValueCompact : null,
-                  { color: palette.accentStrong },
-                ]}
-              >
-                {stats.totalScore}
-              </Text>
-              <Text style={[styles.heroCopy, { color: palette.textSecondary }]}>
-                Your running total from finished boards.
-              </Text>
-            </View>
-
-            <View style={styles.gridRow}>
-              <StatBlock label="Solves" value={stats.totalCompleted} palette={palette} />
-              <StatBlock
-                label="Best Score"
-                value={stats.highestScore}
-                palette={palette}
-                color={palette.accentStrong}
-              />
-            </View>
-            <View style={styles.gridRow}>
-              <StatBlock label="Streak" value={currentStreak} palette={palette} />
-              <StatBlock
-                label="Best Streak"
-                value={bestStreak}
-                palette={palette}
-                color={palette.accentQuaternary}
-              />
-            </View>
-            <View style={[styles.metaRow, { borderTopColor: palette.border }]}>
-              <Text style={[styles.metaLabel, { color: palette.textSecondary }]}>Last Played</Text>
-              <Text style={[styles.metaValue, { color: palette.textPrimary }]}>
-                {lastPlayedLabel}
-              </Text>
-            </View>
-          </>
-        ) : (
+      {hasCompletedBoards ? (
+        <>
           <View
             style={[
-              styles.emptyState,
+              styles.heroBlock,
+              compactLayout ? styles.heroBlockCompact : null,
               { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
             ]}
           >
-            <Text style={[styles.emptyTitle, { color: palette.textPrimary }]}>
-              No finished boards yet
-            </Text>
-            <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
-              Finish your first board and this screen will track your points, best score, and
-              streaks.
+            <Text style={[styles.heroLabel, { color: palette.textSecondary }]}>Total Points</Text>
+            <Text
+              style={[
+                styles.heroValue,
+                compactLayout ? styles.heroValueCompact : null,
+                { color: palette.accentStrong },
+              ]}
+            >
+              {stats.totalScore}
             </Text>
           </View>
-        )}
-      </SectionCard>
+
+          <View style={styles.gridRow}>
+            <StatBlock label="Solves" value={stats.totalCompleted} palette={palette} />
+            <StatBlock
+              label="Best Score"
+              value={stats.highestScore}
+              palette={palette}
+              color={palette.accentStrong}
+            />
+          </View>
+          <View style={styles.gridRow}>
+            <StatBlock label="Streak" value={currentStreak} palette={palette} />
+            <StatBlock
+              label="Best Streak"
+              value={bestStreak}
+              palette={palette}
+              color={palette.accentQuaternary}
+            />
+          </View>
+          <View style={[styles.metaRow, { borderTopColor: palette.border }]}>
+            <Text style={[styles.metaLabel, { color: palette.textSecondary }]}>Last Played</Text>
+            <Text style={[styles.metaValue, { color: palette.textPrimary }]}>
+              {lastPlayedLabel}
+            </Text>
+          </View>
+        </>
+      ) : (
+        <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
+          No finished boards yet.
+        </Text>
+      )}
 
       <View style={styles.footer}>
         <AppButton
@@ -167,12 +138,9 @@ const styles = StyleSheet.create({
     fontSize: 30,
     lineHeight: 32,
   },
-  cardBodyCompact: {
-    gap: 8,
-  },
   heroBlock: {
     borderWidth: 1,
-    minHeight: 112,
+    minHeight: 96,
     alignItems: "center",
     justifyContent: "center",
     gap: 4,
@@ -180,7 +148,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   heroBlockCompact: {
-    minHeight: 96,
+    minHeight: 80,
     paddingVertical: 10,
   },
   heroLabel: {
@@ -198,12 +166,6 @@ const styles = StyleSheet.create({
   heroValueCompact: {
     fontSize: 34,
     lineHeight: 36,
-  },
-  heroCopy: {
-    fontSize: 13,
-    fontWeight: "700",
-    textAlign: "center",
-    lineHeight: 18,
   },
   gridRow: {
     flexDirection: "row",
@@ -231,22 +193,10 @@ const styles = StyleSheet.create({
     marginTop: "auto",
     gap: 12,
   },
-  emptyState: {
-    borderWidth: 1,
-    minHeight: 132,
-    justifyContent: "center",
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-  },
   emptyText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: "600",
-    lineHeight: 18,
+    lineHeight: 20,
   },
   backButton: {
     marginTop: "auto",

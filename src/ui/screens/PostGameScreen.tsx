@@ -4,13 +4,7 @@ import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { buildPuzzleCode } from "../../domain/puzzle/puzzleCode";
 import { getTargetSolveSeconds } from "../../domain/scoring/score";
 import { usePuzzleStore } from "../../state/puzzleStore";
-import {
-  AppButton,
-  ScreenHeader,
-  ScreenLayout,
-  SectionCard,
-  StatBlock,
-} from "../components/AppPrimitives";
+import { AppButton, ScreenHeader, ScreenLayout, StatBlock } from "../components/AppPrimitives";
 import { useThemePalette } from "../theme/themePalette";
 
 interface GameReceiptScreenProps {
@@ -28,26 +22,6 @@ function formatDuration(totalSeconds: number): string {
     .padStart(2, "0");
 
   return `${minutes}:${seconds}`;
-}
-
-function buildRunHeadline(
-  cleanRunBonus: number,
-  elapsedSeconds: number,
-  targetSeconds: number,
-): string {
-  if (cleanRunBonus > 0 && elapsedSeconds <= targetSeconds) {
-    return "Fast, clean, and fully under control.";
-  }
-
-  if (cleanRunBonus > 0) {
-    return "A sharp solve. Clean inputs kept the points intact.";
-  }
-
-  if (elapsedSeconds <= targetSeconds) {
-    return "Speed carried this board home.";
-  }
-
-  return "Finished strong. The next run has room to climb.";
 }
 
 export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameReceiptScreenProps>) {
@@ -68,16 +42,9 @@ export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameRece
           palette={palette}
         />
 
-        <SectionCard
-          title="No Score Yet"
-          subtitle="Complete a puzzle to fill this screen"
-          palette={palette}
-        >
-          <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
-            The receipt appears after a finished board, along with the points and momentum it
-            created.
-          </Text>
-        </SectionCard>
+        <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
+          No finished boards yet.
+        </Text>
 
         <View style={styles.buttonRow}>
           <AppButton
@@ -106,11 +73,6 @@ export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameRece
     receipt.breakdown.mistakePenalty +
     receipt.breakdown.resetPenalty +
     receipt.breakdown.recoveryPenalty;
-  const runHeadline = buildRunHeadline(
-    receipt.breakdown.cleanRunBonus,
-    receipt.elapsedSeconds,
-    targetSeconds,
-  );
 
   return (
     <ScreenLayout
@@ -124,92 +86,85 @@ export function GameReceiptScreen({ onPlayAgain, onBackHome }: Readonly<GameRece
         titleStyle={compactLayout ? styles.titleCompact : undefined}
       />
 
-      <SectionCard title="Run Summary" subtitle="Points, pressure, and control" palette={palette}>
-        <View
-          style={[
-            styles.heroBlock,
-            { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
-          ]}
-        >
-          <Text style={[styles.heroLabel, { color: palette.textSecondary }]}>Final Score</Text>
-          <Text style={[styles.heroValue, { color: palette.accentStrong }]}>
-            {receipt.totalScore}
-          </Text>
-          <Text style={[styles.heroCopy, { color: palette.textSecondary }]}>{runHeadline}</Text>
-        </View>
+      <View
+        style={[
+          styles.heroBlock,
+          { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
+        ]}
+      >
+        <Text style={[styles.heroLabel, { color: palette.textSecondary }]}>Final Score</Text>
+        <Text style={[styles.heroValue, { color: palette.accentStrong }]}>
+          {receipt.totalScore}
+        </Text>
+      </View>
 
-        <View style={styles.gridRow}>
-          <StatBlock
-            label="Time"
-            value={formatDuration(receipt.elapsedSeconds)}
-            palette={palette}
-          />
-          <StatBlock
-            label="Pace"
-            value={formatDuration(paceDeltaSeconds)}
-            subValue={receipt.elapsedSeconds <= targetSeconds ? "ahead" : "behind"}
-            palette={palette}
-          />
-        </View>
-        <View style={styles.gridRow}>
-          <StatBlock label="Mistakes" value={receipt.mistakes} palette={palette} />
-          <StatBlock label="Help Used" value={helpActions} palette={palette} />
-        </View>
+      <View style={styles.gridRow}>
+        <StatBlock label="Time" value={formatDuration(receipt.elapsedSeconds)} palette={palette} />
+        <StatBlock
+          label="Pace"
+          value={formatDuration(paceDeltaSeconds)}
+          subValue={receipt.elapsedSeconds <= targetSeconds ? "ahead" : "behind"}
+          palette={palette}
+        />
+      </View>
+      <View style={styles.gridRow}>
+        <StatBlock label="Mistakes" value={receipt.mistakes} palette={palette} />
+        <StatBlock label="Help Used" value={helpActions} palette={palette} />
+      </View>
 
-        <View style={styles.flowList}>
-          <View style={styles.flowRow}>
-            <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Base Points</Text>
-            <Text style={[styles.flowValue, { color: palette.textPrimary }]}>
-              +{receipt.breakdown.baseScore}
-            </Text>
-          </View>
-          <View style={styles.flowRow}>
-            <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Time Bonus</Text>
-            <Text
-              style={[
-                styles.flowValue,
-                {
-                  color:
-                    receipt.breakdown.timeBonus > 0
-                      ? palette.success
-                      : receipt.breakdown.timePenalty > 0
-                        ? palette.danger
-                        : palette.textPrimary,
-                },
-              ]}
-            >
-              {receipt.breakdown.timeBonus > 0
-                ? `+${receipt.breakdown.timeBonus}`
-                : `-${receipt.breakdown.timePenalty}`}
-            </Text>
-          </View>
-          <View style={styles.flowRow}>
-            <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Clean Bonus</Text>
-            <Text
-              style={[
-                styles.flowValue,
-                {
-                  color:
-                    receipt.breakdown.cleanRunBonus > 0 ? palette.success : palette.textSecondary,
-                },
-              ]}
-            >
-              {receipt.breakdown.cleanRunBonus > 0 ? `+${receipt.breakdown.cleanRunBonus}` : "0"}
-            </Text>
-          </View>
-          <View style={styles.flowRow}>
-            <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Penalties</Text>
-            <Text style={[styles.flowValue, { color: palette.danger }]}>-{supportCosts}</Text>
-          </View>
-        </View>
-
-        <View style={[styles.codeRow, { borderTopColor: palette.border }]}>
-          <Text style={[styles.codeLabel, { color: palette.textSecondary }]}>Share Code</Text>
-          <Text selectable style={[styles.codeText, { color: palette.accentTertiary }]}>
-            {puzzleCode}
+      <View style={styles.flowList}>
+        <View style={styles.flowRow}>
+          <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Base Points</Text>
+          <Text style={[styles.flowValue, { color: palette.textPrimary }]}>
+            +{receipt.breakdown.baseScore}
           </Text>
         </View>
-      </SectionCard>
+        <View style={styles.flowRow}>
+          <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Time Bonus</Text>
+          <Text
+            style={[
+              styles.flowValue,
+              {
+                color:
+                  receipt.breakdown.timeBonus > 0
+                    ? palette.success
+                    : receipt.breakdown.timePenalty > 0
+                      ? palette.danger
+                      : palette.textPrimary,
+              },
+            ]}
+          >
+            {receipt.breakdown.timeBonus > 0
+              ? `+${receipt.breakdown.timeBonus}`
+              : `-${receipt.breakdown.timePenalty}`}
+          </Text>
+        </View>
+        <View style={styles.flowRow}>
+          <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Clean Bonus</Text>
+          <Text
+            style={[
+              styles.flowValue,
+              {
+                color:
+                  receipt.breakdown.cleanRunBonus > 0 ? palette.success : palette.textSecondary,
+              },
+            ]}
+          >
+            {receipt.breakdown.cleanRunBonus > 0 ? `+${receipt.breakdown.cleanRunBonus}` : "0"}
+          </Text>
+        </View>
+        <View style={styles.flowRow}>
+          <Text style={[styles.flowLabel, { color: palette.textSecondary }]}>Penalties</Text>
+          <Text style={[styles.flowValue, { color: palette.danger }]}>-{supportCosts}</Text>
+        </View>
+      </View>
+
+      <View style={[styles.codeRow, { borderTopColor: palette.border }]}>
+        <Text style={[styles.codeLabel, { color: palette.textSecondary }]}>Share Code</Text>
+        <Text selectable style={[styles.codeText, { color: palette.accentTertiary }]}>
+          {puzzleCode}
+        </Text>
+      </View>
 
       <View style={styles.buttonRow}>
         <AppButton
@@ -245,7 +200,7 @@ const styles = StyleSheet.create({
 
   heroBlock: {
     borderWidth: 1,
-    minHeight: 108,
+    minHeight: 88,
     alignItems: "center",
     justifyContent: "center",
     gap: 4,
@@ -263,12 +218,6 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: -1.1,
     lineHeight: 44,
-  },
-  heroCopy: {
-    fontSize: 13,
-    fontWeight: "700",
-    textAlign: "center",
-    lineHeight: 18,
   },
   gridRow: {
     flexDirection: "row",
@@ -323,8 +272,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   emptyText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: "600",
-    lineHeight: 18,
+    lineHeight: 20,
   },
 });
