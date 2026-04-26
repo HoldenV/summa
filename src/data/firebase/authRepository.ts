@@ -220,6 +220,12 @@ export async function signInWithProvider(provider: AuthProvider): Promise<UserPr
     throw new Error("Apple Sign-In is not yet configured.");
   }
 
+  const existingProfile = await loadUserProfile();
+  if (provider === "guest" && existingProfile?.isAnonymous) {
+    await saveUserProfile(existingProfile);
+    return existingProfile;
+  }
+
   // Guest / Anonymous
   if (firebaseAuth) {
     try {

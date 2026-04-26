@@ -13,7 +13,7 @@ import { GameSettingsScreen } from "../ui/screens/GameSettingsScreen";
 import { GlobalSettingsScreen } from "../ui/screens/GlobalSettingsScreen";
 import { HomeScreen } from "../ui/screens/HomeScreen";
 import { LoginScreen } from "../ui/screens/LoginScreen";
-import { GameReceiptScreen } from "../ui/screens/PostGameScreen";
+
 import { LoadingScreen } from "../ui/screens/LoadingScreen";
 import { SplashScreen } from "../ui/screens/SplashScreen";
 import type { AppRouteName, GameSettingsReturnRoute, StartGameRequest } from "./types";
@@ -41,7 +41,6 @@ const ALL_LAYER_ROUTES: readonly LayerRouteName[] = [
   "loading",
   "game",
   "game-settings",
-  "game-receipt",
 ];
 
 function toLayerRoute(route: AppRouteName): LayerRouteName {
@@ -66,7 +65,6 @@ export function AppRouteScreen({
   gameSettingsReturnRoute,
   setRoute,
   setGameSettingsReturnRoute,
-  resetPuzzle,
   startRequestedGame,
   resumeGame,
 }: Readonly<AppRouteScreenProps>) {
@@ -107,7 +105,7 @@ export function AppRouteScreen({
   const currentLandingViewRef = useRef<LandingView>(initialLandingView);
 
   const homeForwardRoutes = useMemo<LayerRouteName[]>(
-    () => ["game-receipt", "game-settings", "splash", "account-setup"],
+    () => ["game-settings", "splash", "account-setup"],
     [],
   );
 
@@ -447,17 +445,6 @@ export function AppRouteScreen({
             onOpenGameSettings={() => {
               setGameSettingsReturnRoute("game");
               setRoute("game-settings");
-            }}
-            onCompleted={() => setRoute("game-receipt")}
-            isActive={isActive}
-          />
-        );
-      case "game-receipt":
-        return (
-          <GameReceiptScreen
-            onPlayAgain={() => {
-              resetPuzzle();
-              setRoute("game");
             }}
             onBackHome={() => setRoute("home")}
             isActive={isActive}

@@ -40,7 +40,9 @@ interface PuzzleBoardProps {
   errorMap?: Record<string, boolean>;
   recoveringCell?: { row: number; col: number } | null;
   highlightedCells?: Record<string, string>;
+  hintValueHighlights?: Record<string, number[]>;
   isEditable?: boolean;
+  isComplete?: boolean;
 }
 
 function buildRowKeys(size: number): string[] {
@@ -104,7 +106,9 @@ export function PuzzleBoard({
   errorMap = {},
   recoveringCell = null,
   highlightedCells = {},
+  hintValueHighlights = {},
   isEditable = true,
+  isComplete = false,
 }: Readonly<PuzzleBoardProps>) {
   const cageLabels = useMemo(() => buildCageLabelMap(puzzle), [puzzle]);
   const rowKeys = useMemo(() => buildRowKeys(puzzle.size), [puzzle.size]);
@@ -360,8 +364,10 @@ export function PuzzleBoard({
                         recoveringCell?.row === rowIndex && recoveringCell?.col === colIndex
                       }
                       highlightColor={highlightedCells[`${rowIndex}:${colIndex}`]}
+                      hintValues={hintValueHighlights[`${rowIndex}:${colIndex}`] ?? []}
                       isEditMode={isEditMode}
                       selectedBorderColor={isStrikeMode ? palette.danger : palette.accentDark}
+                      isComplete={isComplete}
                     />
                   );
                 })}
@@ -422,8 +428,10 @@ interface PuzzleCellProps {
   isError: boolean;
   isRecovering: boolean;
   highlightColor?: string;
+  hintValues: number[];
   isEditMode: boolean;
   selectedBorderColor: string;
+  isComplete: boolean;
 }
 
 const PuzzleCell = memo(function PuzzleCell({
@@ -445,8 +453,10 @@ const PuzzleCell = memo(function PuzzleCell({
   isError,
   isRecovering,
   highlightColor,
+  hintValues,
   isEditMode,
   selectedBorderColor,
+  isComplete,
 }: PuzzleCellProps) {
   const cageLabelSize = Math.max(8, Math.floor(cellSize * 0.15));
   const noteSize = Math.max(7, Math.floor(cellSize * 0.18));
@@ -456,6 +466,7 @@ const PuzzleCell = memo(function PuzzleCell({
   const systemNoteSet = useMemo(() => new Set(systemNoteValues), [systemNoteValues]);
   const excludedNoteSet = useMemo(() => new Set(excludedNoteValues), [excludedNoteValues]);
   const struckSet = useMemo(() => new Set(struckNoteValues), [struckNoteValues]);
+  const hintSet = useMemo(() => new Set(hintValues), [hintValues]);
 
   const scale = useRef(new Animated.Value(0)).current;
 
@@ -479,6 +490,29 @@ const PuzzleCell = memo(function PuzzleCell({
       scale.setValue(0);
     }
   }, [isRecovering, scale]);
+
+  const celebrationOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!isComplete) {
+      celebrationOpacity.setValue(0);
+      return;
+    }
+
+    const startDelay = Math.random() * 2000;
+    const duration = 1000 + Math.random() * 2000;
+
+    const timeout = setTimeout(() => {
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(celebrationOpacity, { toValue: 1, duration, useNativeDriver: true }),
+          Animated.timing(celebrationOpacity, { toValue: 0, duration, useNativeDriver: true }),
+        ]),
+      ).start();
+    }, startDelay);
+
+    return () => clearTimeout(timeout);
+  }, [isComplete, celebrationOpacity]);
 
   return (
     <View
@@ -514,9 +548,21 @@ const PuzzleCell = memo(function PuzzleCell({
         />
       )}
 
-      {highlightColor && (
+      {isComplete ? (
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: withAlphaFromHsl(palette.accent, 0.4),
+              opacity: celebrationOpacity,
+              zIndex: 15,
+            },
+          ]}
+          pointerEvents="none"
+        />
+      ) : highlightColor ? (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: highlightColor, zIndex: 15 }]} />
-      )}
+      ) : null}
 
       {isRecovering && (
         <Animated.View
@@ -572,7 +618,7 @@ const PuzzleCell = memo(function PuzzleCell({
             style={[
               styles.value,
               {
-                color: palette.textOnSurface,
+                color: hintSet.has(value) ? palette.accentStrong : palette.textOnSurface,
                 fontSize: valueSize,
                 lineHeight: valueSize * 1.2,
               },
@@ -603,7 +649,9 @@ const PuzzleCell = memo(function PuzzleCell({
               : hasManual;
 
             const isStruck = struckSet.has(noteValue);
-            const isHighlighted = activeNumpadValue === noteValue && (isPresent || isStruck);
+            const isNumpadHighlighted = activeNumpadValue === noteValue && (isPresent || isStruck);
+            const isHintHighlighted = hintSet.has(noteValue) && (isPresent || isStruck);
+            const isHighlighted = isNumpadHighlighted || isHintHighlighted;
 
             let noteColor = withAlphaFromHsl(palette.textOnSurface, 0.6);
             if (isOutOfRange || (!isPresent && !isStruck)) {

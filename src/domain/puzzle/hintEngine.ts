@@ -53,7 +53,7 @@ function buildFallbackHint(puzzle: PuzzleDefinition, grid: number[][]): HintExpl
 
   return {
     technique: "Fallback",
-    description: `I couldn't derive a fully traced logical step here, so this is a backup reveal: cell (${fallbackCell.col + 1}, ${puzzle.size - fallbackCell.row}) is ${fallbackValue}.`,
+    description: `There was a problem providing a fully explainable logical hint right now, so this is a fallback reveal: cell (${fallbackCell.col + 1}, ${puzzle.size - fallbackCell.row}) is ${fallbackValue}.`,
     targetCell: fallbackCell,
     relevantCells: cage?.cells ?? [fallbackCell],
     value: fallbackValue,

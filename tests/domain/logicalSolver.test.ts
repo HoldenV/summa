@@ -33,6 +33,30 @@ function expectHintMatchesDisplayedState(
   }
 }
 
+function hasVisibleLineBlockerForHintValue(grid: number[][], hint: HintExplanation): boolean {
+  if (hint.value === undefined) {
+    return false;
+  }
+
+  const value = hint.value;
+
+  for (const cell of hint.relevantCells) {
+    if (grid[cell.row][cell.col] !== 0) {
+      continue;
+    }
+
+    if (grid[cell.row].includes(value)) {
+      return true;
+    }
+
+    if (grid.some((rowValues) => rowValues[cell.col] === value)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function solveWithHints(puzzle: PuzzleDefinition): HintExplanation["technique"][] {
   const grid = createEmptyGrid(puzzle.size);
   const seenTechniques: HintExplanation["technique"][] = [];
@@ -69,7 +93,7 @@ describe("logical solver", () => {
     }
   });
 
-  it("surfaces at least one cage-constraint hint without collapsing auto notes to a single option", () => {
+  it("only emits cage-constraint hints when visible board blockers support the value", () => {
     const candidatePuzzles = [
       samplePuzzle,
       ...["2026-03-28", "2026-04-01", "2026-04-09", "2026-04-15"].flatMap((dailyDate) => [
@@ -98,6 +122,7 @@ describe("logical solver", () => {
           const targetCell = hint.targetCell!;
           const notes = buildAutoNotes(puzzle, grid);
           expect(notes[targetCell.row][targetCell.col].length).toBeGreaterThan(1);
+          expect(hasVisibleLineBlockerForHintValue(grid, hint)).toBe(true);
           foundCageConstraint = true;
           break;
         }

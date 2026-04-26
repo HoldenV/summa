@@ -1,4 +1,4 @@
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Dimensions, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { isMoveValid } from "../../domain/puzzle/validator";
 import { useGameSettingsStore } from "../../state/gameSettingsStore";
@@ -10,19 +10,117 @@ import { PuzzleBoard } from "../components/PuzzleBoard";
 import { triggerSuccessHaptic, triggerTapHaptic, triggerWarningHaptic } from "../feedback/haptics";
 import { useThemePalette, withAlphaFromHsl } from "../theme/themePalette";
 import { HintExplanationView } from "../components/HintExplanationView";
+import { GameReceiptPanel } from "../components/GameReceiptPanel";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { PuzzleCellPosition, PuzzleCage } from "../../domain/puzzle/types";
+import type { HintExplanation, PuzzleCellPosition, PuzzleCage } from "../../domain/puzzle/types";
 
 interface GameScreenProps {
   onOpenGameSettings: () => void;
-  onCompleted: () => void;
+  onBackHome: () => void;
   isActive?: boolean;
 }
 
 interface SelectedCell {
   row: number;
   col: number;
+}
+
+function toCellKey(row: number, col: number): string {
+  return `${row}:${col}`;
+}
+
+function addHintHighlight(
+  highlightedValuesByCell: Map<string, Set<number>>,
+  row: number,
+  col: number,
+  value: number,
+): void {
+  const key = toCellKey(row, col);
+  const current = highlightedValuesByCell.get(key) ?? new Set<number>();
+  current.add(value);
+  highlightedValuesByCell.set(key, current);
+}
+
+function addRelevantCellHintHighlights(
+  explanation: HintExplanation,
+  grid: number[][],
+  addHighlight: (row: number, col: number) => void,
+): void {
+  for (const cell of explanation.relevantCells) {
+    if (grid[cell.row]?.[cell.col] === 0) {
+      addHighlight(cell.row, cell.col);
+    }
+  }
+
+  if (explanation.targetCell) {
+    addHighlight(explanation.targetCell.row, explanation.targetCell.col);
+  }
+}
+
+function isCageTechnique(technique: HintExplanation["technique"]): boolean {
+  return technique === "CageConstraint" || technique === "CageHiddenSingle";
+}
+
+function addCageBlockerHintHighlights(
+  explanation: HintExplanation,
+  grid: number[][],
+  puzzleSize: number,
+  value: number,
+  addHighlight: (row: number, col: number) => void,
+): void {
+  if (!isCageTechnique(explanation.technique)) {
+    return;
+  }
+
+  for (const cell of explanation.relevantCells) {
+    if (grid[cell.row]?.[cell.col] !== 0) {
+      continue;
+    }
+
+    for (let col = 0; col < puzzleSize; col += 1) {
+      if (grid[cell.row]?.[col] === value) {
+        addHighlight(cell.row, col);
+      }
+    }
+
+    for (let row = 0; row < puzzleSize; row += 1) {
+      if (grid[row]?.[cell.col] === value) {
+        addHighlight(row, cell.col);
+      }
+    }
+  }
+}
+
+function serializeHintHighlights(
+  highlightedValuesByCell: Map<string, Set<number>>,
+): Record<string, number[]> {
+  const serialized: Record<string, number[]> = {};
+  for (const [key, values] of highlightedValuesByCell.entries()) {
+    serialized[key] = [...values];
+  }
+  return serialized;
+}
+
+function buildHintValueHighlights(
+  explanation: HintExplanation | null,
+  grid: number[][],
+  puzzleSize: number,
+): Record<string, number[]> {
+  if (explanation?.value === undefined) {
+    return {};
+  }
+
+  const hintValue = explanation.value;
+  const highlightedValuesByCell = new Map<string, Set<number>>();
+  const addHighlight = (row: number, col: number) => {
+    addHintHighlight(highlightedValuesByCell, row, col, hintValue);
+  };
+
+  addRelevantCellHintHighlights(explanation, grid, addHighlight);
+  addCageBlockerHintHighlights(explanation, grid, puzzleSize, hintValue, addHighlight);
+
+  return serializeHintHighlights(highlightedValuesByCell);
 }
 
 function buildHelperText(
@@ -52,7 +150,7 @@ function buildHelperText(
 
 export function GameScreen({
   onOpenGameSettings,
-  onCompleted,
+  onBackHome,
   isActive = true,
 }: Readonly<GameScreenProps>) {
   const palette = useThemePalette();
@@ -88,14 +186,30 @@ export function GameScreen({
   const dismissExplanation = usePuzzleStore((state) => state.dismissExplanation);
   const flashCells = usePuzzleStore((state) => state.flashCells);
   const hapticPulse = usePuzzleStore((state) => state.hapticPulse);
+  const isComplete = usePuzzleStore((state) => state.isComplete);
+  const lastReceipt = usePuzzleStore((state) => state.lastReceipt);
 
   const softHighlightColor = useMemo(
     () => withAlphaFromHsl(palette.accent, 0.25),
     [palette.accent],
   );
 
+  const screenWidth = Dimensions.get("window").width;
   const transitionAnim = useRef(new Animated.Value(0)).current;
+  const completionAnim = useRef(new Animated.Value(0)).current;
   const lastHapticPulseRef = useRef(hapticPulse);
+
+  useEffect(() => {
+    if (isComplete) {
+      Animated.timing(completionAnim, {
+        toValue: 1,
+        duration: 400,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      completionAnim.setValue(0);
+    }
+  }, [isComplete, completionAnim]);
 
   useEffect(() => {
     if (hapticPulse === lastHapticPulseRef.current) {
@@ -155,6 +269,11 @@ export function GameScreen({
   const [selectedCells, setSelectedCells] = useState<SelectedCell[]>([]);
   const [activeNumpadValue, setActiveNumpadValue] = useState<number>(0);
   const [errorMap, setErrorMap] = useState<Record<string, boolean>>({});
+
+  const hintValueHighlights = useMemo(
+    () => buildHintValueHighlights(activeExplanation, grid, puzzle.size),
+    [activeExplanation, grid, puzzle.size],
+  );
 
   useEffect(() => {
     setSelectedCells([]);
@@ -232,7 +351,6 @@ export function GameScreen({
       if (solved) {
         triggerSuccessHaptic();
         setSelectedCells([]);
-        onCompleted();
       } else {
         triggerWarningHaptic();
       }
@@ -413,13 +531,12 @@ export function GameScreen({
               showCageLabels={true}
               disableHighlighting={disableHighlighting}
               palette={palette}
-              activeNumpadValue={
-                disableHighlighting ? 0 : (activeExplanation?.value ?? activeNumpadValue)
-              }
+              activeNumpadValue={disableHighlighting || activeExplanation ? 0 : activeNumpadValue}
               errorMap={errorMap}
               recoveringCell={recoveringCell ?? autoSolvingCell}
               highlightedCells={highlightedCells}
-              isEditable={!activeExplanation}
+              hintValueHighlights={hintValueHighlights}
+              isComplete={isComplete}
             />
           </View>
         </View>
@@ -429,12 +546,22 @@ export function GameScreen({
             style={[
               styles.inputStack,
               {
+                position: isComplete ? "absolute" : "relative",
+                top: 0,
+                left: 0,
+                right: 0,
                 opacity: transitionAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
                 transform: [
                   {
                     translateY: transitionAnim.interpolate({
                       inputRange: [0, 1],
                       outputRange: [0, 30],
+                    }),
+                  },
+                  {
+                    translateX: completionAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0, -screenWidth],
                     }),
                   },
                 ],
@@ -479,7 +606,11 @@ export function GameScreen({
                 />
                 <AppButton
                   label="Hint"
-                  onPress={recordHint}
+                  onPress={() => {
+                    setSelectedCells([]);
+                    setActiveNumpadValue(0);
+                    recordHint();
+                  }}
                   palette={palette}
                   iconName="lightbulb-variant-outline"
                   iconLibrary="MaterialCommunityIcons"
@@ -502,6 +633,37 @@ export function GameScreen({
               </View>
             </View>
           </Animated.View>
+
+          {isComplete && lastReceipt && (
+            <Animated.View
+              style={[
+                styles.inputStack,
+                {
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  opacity: completionAnim,
+                  transform: [
+                    {
+                      translateX: completionAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [screenWidth, 0],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <GameReceiptPanel
+                puzzle={puzzle}
+                receipt={lastReceipt}
+                onHome={onBackHome}
+                palette={palette}
+              />
+            </Animated.View>
+          )}
 
           {activeExplanation && (
             <Animated.View

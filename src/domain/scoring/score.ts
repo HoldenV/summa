@@ -6,38 +6,21 @@ import type {
 } from "../puzzle/types";
 
 const BASE_SCORE_BY_DIFFICULTY: Record<PuzzleDifficulty, number> = {
-  Easy: 100,
-  Medium: 250,
-  Hard: 500,
-  Expert: 1000,
-  Insane: 1600,
-};
-
-const TARGET_SECONDS_BY_DIFFICULTY: Record<PuzzleDifficulty, number> = {
-  Easy: 5 * 60,
-  Medium: 12 * 60,
-  Hard: 25 * 60,
-  Expert: 45 * 60,
-  Insane: 65 * 60,
+  Easy: 500,
+  Medium: 1500,
+  Hard: 3000,
+  Expert: 5000,
+  Insane: 7500,
 };
 
 const SCORE_SIZE_MULTIPLIER_BY_SIZE: Record<number, number> = {
-  3: 0.84,
+  3: 0.8,
   4: 1,
-  5: 1.18,
-  6: 1.38,
+  5: 1.25,
+  6: 1.5,
 };
-
-const TIME_SIZE_MULTIPLIER_BY_SIZE: Record<number, number> = {
-  3: 0.82,
-  4: 1,
-  5: 1.24,
-  6: 1.52,
-};
-
-const MAX_TIME_BONUS_RATIO = 0.45;
-const MAX_TIME_PENALTY_RATIO = 0.38;
-const CLEAN_RUN_BONUS_RATIO = 0.12;
+const THROUGHPUT_BONUS_CURVE = 0.24;
+const MAX_THROUGHPUT_BONUS_RATIO = 0.8;
 
 function getScoreSizeMultiplier(size: number): number {
   if (size in SCORE_SIZE_MULTIPLIER_BY_SIZE) {
@@ -45,49 +28,22 @@ function getScoreSizeMultiplier(size: number): number {
   }
 
   if (size < 4) {
-    return 0.84;
+    return 0.8;
   }
 
-  return 1 + (size - 4) * 0.2;
+  return 1 + (size - 4) * 0.25;
 }
 
-function getTimeSizeMultiplier(size: number): number {
-  if (size in TIME_SIZE_MULTIPLIER_BY_SIZE) {
-    return TIME_SIZE_MULTIPLIER_BY_SIZE[size];
-  }
-
-  if (size < 4) {
-    return 0.82;
-  }
-
-  return 1 + (size - 4) * 0.28;
-}
-
-export function getTargetSolveSeconds(difficulty: PuzzleDifficulty, size = 4): number {
-  return Math.round(TARGET_SECONDS_BY_DIFFICULTY[difficulty] * getTimeSizeMultiplier(size));
-}
-
-function getTimeAdjustment(
-  elapsedSeconds: number,
-  baseScore: number,
-  targetSeconds: number,
-): { timeBonus: number; timePenalty: number } {
-  if (elapsedSeconds <= targetSeconds) {
-    const speedFactor = (targetSeconds - elapsedSeconds) / targetSeconds;
-    const timeBonus = Math.round(speedFactor * (baseScore * MAX_TIME_BONUS_RATIO));
-
-    return { timeBonus, timePenalty: 0 };
-  }
-
-  const overtimeFactor = (elapsedSeconds - targetSeconds) / targetSeconds;
-  const timePenalty = Math.round(
-    Math.min(
-      baseScore * MAX_TIME_PENALTY_RATIO,
-      overtimeFactor * (baseScore * MAX_TIME_PENALTY_RATIO),
-    ),
+function getThroughputTimeBonus(elapsedSeconds: number, baseScore: number, size: number): number {
+  const solvedCells = size * size;
+  const safeElapsedSeconds = Math.max(elapsedSeconds, 1);
+  const cellsPerSecond = solvedCells / safeElapsedSeconds;
+  const throughputBonusRatio = Math.min(
+    MAX_THROUGHPUT_BONUS_RATIO,
+    Math.sqrt(cellsPerSecond) * THROUGHPUT_BONUS_CURVE,
   );
 
-  return { timeBonus: 0, timePenalty };
+  return Math.round(baseScore * throughputBonusRatio);
 }
 
 function calculateScore(
@@ -97,27 +53,15 @@ function calculateScore(
 ): ScoreBreakdown {
   const scoreSizeMultiplier = getScoreSizeMultiplier(size);
   const baseScore = Math.round(BASE_SCORE_BY_DIFFICULTY[difficulty] * scoreSizeMultiplier);
-  const targetSeconds = getTargetSolveSeconds(difficulty, size);
-  const { timeBonus, timePenalty } = getTimeAdjustment(
-    Math.max(metrics.elapsedSeconds, 1),
-    baseScore,
-    targetSeconds,
-  );
+  const timeBonus = getThroughputTimeBonus(metrics.elapsedSeconds, baseScore, size);
+  const timePenalty = 0;
 
-  const hintPenalty = Math.round(metrics.hintsUsed * 25 * scoreSizeMultiplier);
-  const aidPenalty = Math.round(metrics.aidsUsed * 15 * scoreSizeMultiplier);
-  const mistakePenalty = Math.round(metrics.mistakes * 40 * scoreSizeMultiplier);
-  const resetPenalty = Math.round((metrics.resetsUsed ?? 0) * 20 * scoreSizeMultiplier);
-  const recoveryPenalty = Math.round((metrics.recoveriesUsed ?? 0) * 50 * scoreSizeMultiplier);
-  const cleanRunBonus =
-    metrics.hintsUsed +
-      metrics.aidsUsed +
-      metrics.mistakes +
-      (metrics.resetsUsed ?? 0) +
-      (metrics.recoveriesUsed ?? 0) ===
-    0
-      ? Math.round(baseScore * CLEAN_RUN_BONUS_RATIO)
-      : 0;
+  const hintPenalty = Math.round(baseScore * 0.1 * metrics.hintsUsed);
+  const aidPenalty = 0;
+  const mistakePenalty = 0;
+  const resetPenalty = 0;
+  const recoveryPenalty = Math.round(baseScore * 0.3 * (metrics.recoveriesUsed ?? 0));
+  const cleanRunBonus = 0;
 
   const total = Math.max(
     0,

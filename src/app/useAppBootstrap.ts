@@ -18,6 +18,21 @@ const MIN_SPLASH_DURATION_MS = 500;
 const DEV_SPLASH_DURATION_MS = 1000;
 const BACKGROUND_SYNC_INTERVAL_MS = 30_000;
 
+export function resolvePostBootstrapRoute(
+  currentUser: { isAnonymous: boolean } | null,
+  needsUsername: boolean,
+): AppRouteName {
+  if (!currentUser || currentUser.isAnonymous) {
+    return "login";
+  }
+
+  if (needsUsername) {
+    return "account-setup";
+  }
+
+  return "home";
+}
+
 export function useAppBootstrap(): AppBootstrapState {
   const [route, setRoute] = useState<AppRouteName>("splash");
   const [isBootstrapping, setIsBootstrapping] = useState(true);
@@ -94,13 +109,7 @@ export function useAppBootstrap(): AppBootstrapState {
       const currentUser = useUserStore.getState().user;
       const needsUsername = useUserStore.getState().needsUsername;
 
-      if (!currentUser) {
-        setRoute("login");
-      } else if (needsUsername) {
-        setRoute("account-setup");
-      } else {
-        setRoute("home");
-      }
+      setRoute(resolvePostBootstrapRoute(currentUser, needsUsername));
     };
 
     void bootstrap();
