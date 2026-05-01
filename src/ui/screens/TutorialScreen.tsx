@@ -163,9 +163,13 @@ export function TutorialScreen({
     }
 
     completionHandledRef.current = true;
-    markTutorialComplete()
-      .catch(() => undefined)
-      .finally(() => onComplete());
+
+    const handleCompletion = () => {
+      const noop = () => {};
+      markTutorialComplete().catch(noop).finally(noop);
+    };
+
+    handleCompletion();
   }, [isActive, isComplete, onComplete]);
 
   const isInputLocked = stepIndex < steps.length ? steps[stepIndex].lockInput : false;

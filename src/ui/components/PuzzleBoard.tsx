@@ -557,9 +557,13 @@ const PuzzleCell = memo(function PuzzleCell({
           ]}
           pointerEvents="none"
         />
-      ) : highlightColor ? (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: highlightColor, zIndex: 15 }]} />
-      ) : null}
+      ) : (
+        highlightColor && (
+          <View
+            style={[StyleSheet.absoluteFill, { backgroundColor: highlightColor, zIndex: 15 }]}
+          />
+        )
+      )}
 
       {isRecovering && (
         <Animated.View
