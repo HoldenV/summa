@@ -102,8 +102,8 @@ export const useUserStatsStore = create<UserStatsStoreState>((set, get) => ({
           : normalizeUserStats(await loadUserStats(userId));
       const cloudStats = (await loadUserStatsFromCloud(userId)) ?? createEmptyUserStats();
       const authoritativeBase = selectAuthoritativeStats(localStats, cloudStats);
-      const mergedStats = optimisticResults
-        .toSorted((left, right) => left.completedAt - right.completedAt)
+      const mergedStats = [...optimisticResults]
+        .sort((left, right) => left.completedAt - right.completedAt)
         .reduce(
           (currentStats, result) => mergeResultIntoUserStats(currentStats, result),
           authoritativeBase,
