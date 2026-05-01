@@ -5,6 +5,7 @@ export const storageKeys = {
   pendingAttempts: "summa:sync:pendingAttempts",
   pendingScores: "summa:sync:pendingScores",
   syncMeta: "summa:sync:meta",
+  tutorialStatus: "summa:tutorial:status",
   userProfile: "summa:user:profile",
   userSettings: "summa:user:settings",
   userStats: (userId: string) => `summa:user:stats:${userId}`,

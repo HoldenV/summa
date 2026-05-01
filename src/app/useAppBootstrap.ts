@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { loadTutorialStatus, type TutorialStatus } from "../data/cache/tutorialGate";
 import { reportError } from "../data/observability/errorReporter";
 import { useAppSettingsStore } from "../state/appSettingsStore";
 import { useGameSettingsStore } from "../state/gameSettingsStore";
@@ -20,14 +21,14 @@ const BACKGROUND_SYNC_INTERVAL_MS = 30_000;
 
 export function resolvePostBootstrapRoute(
   currentUser: { isAnonymous: boolean } | null,
-  needsUsername: boolean,
+  tutorialStatus: TutorialStatus,
 ): AppRouteName {
-  if (!currentUser || currentUser.isAnonymous) {
-    return "login";
+  if (tutorialStatus === "pending" && currentUser) {
+    return "tutorial";
   }
 
-  if (needsUsername) {
-    return "account-setup";
+  if (!currentUser || currentUser.isAnonymous) {
+    return "login";
   }
 
   return "home";
@@ -107,9 +108,9 @@ export function useAppBootstrap(): AppBootstrapState {
       setIsBootstrapping(false);
 
       const currentUser = useUserStore.getState().user;
-      const needsUsername = useUserStore.getState().needsUsername;
+      const tutorialStatus = await loadTutorialStatus();
 
-      setRoute(resolvePostBootstrapRoute(currentUser, needsUsername));
+      setRoute(resolvePostBootstrapRoute(currentUser, tutorialStatus));
     };
 
     void bootstrap();

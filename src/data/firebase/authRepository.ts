@@ -3,6 +3,7 @@ import { GoogleSignin } from "@react-native-google-signin/google-signin";
 import { Platform } from "react-native";
 import {
   createUserWithEmailAndPassword,
+  getAdditionalUserInfo,
   GoogleAuthProvider,
   signInWithEmailAndPassword,
   signInAnonymously,
@@ -25,6 +26,11 @@ export interface UserProfile {
   displayName: string;
   provider: AuthProvider;
   username?: string;
+}
+
+export interface AuthOutcome {
+  profile: UserProfile;
+  isNewUser: boolean;
 }
 
 const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || "";
@@ -134,7 +140,7 @@ function defaultDisplayNameFromEmail(email: string): string {
     .join(" ");
 }
 
-async function signInWithGoogle(): Promise<UserProfile> {
+async function signInWithGoogle(): Promise<AuthOutcome> {
   if (!firebaseAuth) {
     throw new Error("Firebase Auth is not configured.");
   }
@@ -154,9 +160,14 @@ async function signInWithGoogle(): Promise<UserProfile> {
   const credential = GoogleAuthProvider.credential(idToken);
   const userCredential = await signInWithCredential(firebaseAuth, credential);
   const user = userCredential.user;
+  const isFirebaseNew = getAdditionalUserInfo(userCredential)?.isNewUser ?? false;
+
+  const cachedProfile = await loadUserProfile();
+  const matchingCachedProfile = cachedProfile?.id === user.uid ? cachedProfile : null;
 
   let profile = await loadProfileFromFirestore(user.uid);
-  profile ??= {
+  const hasProfile = Boolean(profile || matchingCachedProfile);
+  profile ??= matchingCachedProfile ?? {
     id: user.uid,
     isAnonymous: false,
     displayName: user.displayName ?? "Google Solver",
@@ -165,7 +176,7 @@ async function signInWithGoogle(): Promise<UserProfile> {
 
   await saveUserProfile(profile);
   await syncProfileToFirestore(profile);
-  return profile;
+  return { profile, isNewUser: isFirebaseNew || !hasProfile };
 }
 
 async function buildEmailUserProfile(userId: string, email: string): Promise<UserProfile> {
@@ -186,7 +197,7 @@ async function buildEmailUserProfile(userId: string, email: string): Promise<Use
 export async function signInWithEmailPassword(
   email: string,
   password: string,
-): Promise<UserProfile> {
+): Promise<AuthOutcome> {
   if (!firebaseAuth) {
     throw new Error("Firebase Auth is not configured.");
   }
@@ -194,13 +205,14 @@ export async function signInWithEmailPassword(
   const normalizedEmail = email.trim().toLowerCase();
   const credential = await signInWithEmailAndPassword(firebaseAuth, normalizedEmail, password);
 
-  return buildEmailUserProfile(credential.user.uid, normalizedEmail);
+  const profile = await buildEmailUserProfile(credential.user.uid, normalizedEmail);
+  return { profile, isNewUser: false };
 }
 
 export async function createAccountWithEmailPassword(
   email: string,
   password: string,
-): Promise<UserProfile> {
+): Promise<AuthOutcome> {
   if (!firebaseAuth) {
     throw new Error("Firebase Auth is not configured.");
   }
@@ -208,10 +220,11 @@ export async function createAccountWithEmailPassword(
   const normalizedEmail = email.trim().toLowerCase();
   const credential = await createUserWithEmailAndPassword(firebaseAuth, normalizedEmail, password);
 
-  return buildEmailUserProfile(credential.user.uid, normalizedEmail);
+  const profile = await buildEmailUserProfile(credential.user.uid, normalizedEmail);
+  return { profile, isNewUser: true };
 }
 
-export async function signInWithProvider(provider: AuthProvider): Promise<UserProfile> {
+export async function signInWithProvider(provider: AuthProvider): Promise<AuthOutcome> {
   if (provider === "google") {
     return signInWithGoogle();
   }
@@ -223,13 +236,14 @@ export async function signInWithProvider(provider: AuthProvider): Promise<UserPr
   const existingProfile = await loadUserProfile();
   if (provider === "guest" && existingProfile?.isAnonymous) {
     await saveUserProfile(existingProfile);
-    return existingProfile;
+    return { profile: existingProfile, isNewUser: false };
   }
 
   // Guest / Anonymous
   if (firebaseAuth) {
     try {
       const userCredential = await signInAnonymously(firebaseAuth);
+      const isFirebaseNew = getAdditionalUserInfo(userCredential)?.isNewUser ?? true;
       const profile: UserProfile = {
         id: userCredential.user.uid,
         isAnonymous: true,
@@ -238,7 +252,7 @@ export async function signInWithProvider(provider: AuthProvider): Promise<UserPr
       };
       await saveUserProfile(profile);
       await syncProfileToFirestore(profile);
-      return profile;
+      return { profile, isNewUser: isFirebaseNew };
     } catch (error) {
       reportError(error, { stage: "sign-in-anonymous" });
     }
@@ -251,7 +265,7 @@ export async function signInWithProvider(provider: AuthProvider): Promise<UserPr
     provider,
   };
   await saveUserProfile(localProfile);
-  return localProfile;
+  return { profile: localProfile, isNewUser: true };
 }
 
 export async function signOutUser(): Promise<void> {

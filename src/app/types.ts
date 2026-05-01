@@ -3,17 +3,18 @@ import type { PuzzleDifficulty } from "../domain/puzzle/types";
 export type StartGameRequest =
   | { mode: "daily" }
   | { mode: "custom"; size: number; difficulty: PuzzleDifficulty }
-  | { mode: "code"; code: string };
+  | { mode: "code"; code: string }
+  | { mode: "tutorial" };
 
 export type AppRouteName =
   | "splash"
   | "home"
   | "login"
-  | "account-setup"
   | "global-settings"
   | "account"
   | "loading"
   | "game"
-  | "game-settings";
+  | "game-settings"
+  | "tutorial";
 
-export type GameSettingsReturnRoute = "home" | "game";
+export type GameSettingsReturnRoute = "home" | "game" | "tutorial";

@@ -19,6 +19,7 @@ interface GameScreenProps {
   onOpenGameSettings: () => void;
   onBackHome: () => void;
   isActive?: boolean;
+  interactionLocked?: boolean;
 }
 
 interface SelectedCell {
@@ -107,18 +108,27 @@ function buildHintValueHighlights(
   grid: number[][],
   puzzleSize: number,
 ): Record<string, number[]> {
-  if (explanation?.value === undefined) {
+  if (!explanation) {
     return {};
   }
 
-  const hintValue = explanation.value;
   const highlightedValuesByCell = new Map<string, Set<number>>();
-  const addHighlight = (row: number, col: number) => {
-    addHintHighlight(highlightedValuesByCell, row, col, hintValue);
-  };
 
-  addRelevantCellHintHighlights(explanation, grid, addHighlight);
-  addCageBlockerHintHighlights(explanation, grid, puzzleSize, hintValue, addHighlight);
+  if (explanation.value !== undefined) {
+    const hintValue = explanation.value;
+    const addHighlight = (row: number, col: number) => {
+      addHintHighlight(highlightedValuesByCell, row, col, hintValue);
+    };
+
+    addRelevantCellHintHighlights(explanation, grid, addHighlight);
+    addCageBlockerHintHighlights(explanation, grid, puzzleSize, hintValue, addHighlight);
+  }
+
+  if (explanation.targets) {
+    for (const t of explanation.targets) {
+      addHintHighlight(highlightedValuesByCell, t.row, t.col, t.value);
+    }
+  }
 
   return serializeHintHighlights(highlightedValuesByCell);
 }
@@ -152,6 +162,7 @@ export function GameScreen({
   onOpenGameSettings,
   onBackHome,
   isActive = true,
+  interactionLocked = false,
 }: Readonly<GameScreenProps>) {
   const palette = useThemePalette();
 
@@ -244,6 +255,9 @@ export function GameScreen({
   }, [activeExplanation, setHighlightedCells, softHighlightColor, transitionAnim]);
 
   const toggleNoteMode = () => {
+    if (interactionLocked) {
+      return;
+    }
     const nextValue = !isNoteMode;
     setNoteMode(nextValue);
     setSelectedCells([]);
@@ -253,6 +267,9 @@ export function GameScreen({
   };
 
   const toggleStrikeMode = () => {
+    if (interactionLocked) {
+      return;
+    }
     const nextValue = !isStrikeMode;
     setStrikeMode(nextValue);
     setSelectedCells([]);
@@ -270,6 +287,18 @@ export function GameScreen({
   const [activeNumpadValue, setActiveNumpadValue] = useState<number>(0);
   const [errorMap, setErrorMap] = useState<Record<string, boolean>>({});
 
+  const effectiveSelectedCells = useMemo(() => {
+    if (activeExplanation) {
+      if (activeExplanation.targets) {
+        return activeExplanation.targets.map((t) => ({ row: t.row, col: t.col }));
+      }
+      if (activeExplanation.targetCell) {
+        return [activeExplanation.targetCell];
+      }
+    }
+    return selectedCells;
+  }, [selectedCells, activeExplanation]);
+
   const hintValueHighlights = useMemo(
     () => buildHintValueHighlights(activeExplanation, grid, puzzle.size),
     [activeExplanation, grid, puzzle.size],
@@ -282,7 +311,7 @@ export function GameScreen({
   }, [puzzle.id]);
 
   const helperText = buildHelperText(isHydrating, isNoteMode, isStrikeMode, isRecovering);
-  const isInteractionLocked = isRecovering || isAutoSolving;
+  const isInteractionLocked = isRecovering || isAutoSolving || interactionLocked;
 
   useEffect(() => {
     if (!isActive) {
@@ -366,6 +395,9 @@ export function GameScreen({
   const padNumbers = useMemo(() => Array.from({ length: 9 }, (_, index) => index + 1), []);
 
   const handleSelectCell = (row: number, col: number) => {
+    if (interactionLocked) {
+      return;
+    }
     const isAlreadySelected = selectedCells.some((c) => c.row === row && c.col === col);
 
     if (isAlreadySelected) {
@@ -391,6 +423,9 @@ export function GameScreen({
   };
 
   const handleDragSelectCell = (row: number, col: number) => {
+    if (interactionLocked) {
+      return;
+    }
     setSelectedCells((prev) => {
       const exists = prev.some((c) => c.row === row && c.col === col);
       if (!exists) {
@@ -402,11 +437,17 @@ export function GameScreen({
   };
 
   const handleBackgroundPress = () => {
+    if (interactionLocked) {
+      return;
+    }
     setSelectedCells([]);
     setActiveNumpadValue(0);
   };
 
   const handleLongPressCell = (row: number, col: number) => {
+    if (interactionLocked) {
+      return;
+    }
     setSelectedCells([{ row, col }]);
     setStrikeMode(false);
     setNoteMode(true);
@@ -414,6 +455,9 @@ export function GameScreen({
   };
 
   const applyValue = (value: number) => {
+    if (interactionLocked) {
+      return;
+    }
     if (value > puzzle.size) {
       return;
     }
@@ -487,9 +531,13 @@ export function GameScreen({
 
           <Pressable
             onPress={() => {
+              if (interactionLocked) {
+                return;
+              }
               triggerTapHaptic();
               onOpenGameSettings();
             }}
+            disabled={interactionLocked}
             style={[
               styles.menuButton,
               { borderColor: palette.border, backgroundColor: palette.background },
@@ -521,7 +569,7 @@ export function GameScreen({
               excludedNotes={excludedNotes}
               struckNotes={struckNotes}
               autoNoteBehavior={autoNoteBehavior}
-              selectedCells={selectedCells}
+              selectedCells={effectiveSelectedCells}
               onSelectCell={handleSelectCell}
               onDragSelectCell={handleDragSelectCell}
               onDeselectCell={handleBackgroundPress}
@@ -536,6 +584,7 @@ export function GameScreen({
               recoveringCell={recoveringCell ?? autoSolvingCell}
               highlightedCells={highlightedCells}
               hintValueHighlights={hintValueHighlights}
+              isEditable={!isInteractionLocked}
               isComplete={isComplete}
             />
           </View>
@@ -582,12 +631,17 @@ export function GameScreen({
                 padNumbers={padNumbers}
                 puzzleSize={puzzle.size}
                 activeNumpadValue={activeNumpadValue}
-                selectedCellsLength={selectedCells.length}
+                selectedCellsLength={effectiveSelectedCells.length}
                 isMoveValidForSelected={(val) =>
-                  selectedCells.every((cell) => isMoveValid(puzzle, grid, cell.row, cell.col, val))
+                  effectiveSelectedCells.every((cell) =>
+                    isMoveValid(puzzle, grid, cell.row, cell.col, val),
+                  )
                 }
                 onApplyValue={applyValue}
                 onLongPressValue={(value) => {
+                  if (interactionLocked) {
+                    return;
+                  }
                   triggerTapHaptic();
                   const nextValue = value === activeNumpadValue ? 0 : value;
                   setActiveNumpadValue(nextValue);
@@ -603,10 +657,14 @@ export function GameScreen({
                   palette={palette}
                   iconName="arrow-undo-outline"
                   iconLibrary="Ionicons"
+                  disabled={interactionLocked}
                 />
                 <AppButton
                   label="Hint"
                   onPress={() => {
+                    if (interactionLocked) {
+                      return;
+                    }
                     setSelectedCells([]);
                     setActiveNumpadValue(0);
                     recordHint();
@@ -614,6 +672,7 @@ export function GameScreen({
                   palette={palette}
                   iconName="lightbulb-variant-outline"
                   iconLibrary="MaterialCommunityIcons"
+                  disabled={interactionLocked}
                 />
                 <AppButton
                   label="Note"
@@ -622,6 +681,7 @@ export function GameScreen({
                   kind={isNoteMode ? "primary" : "secondary"}
                   iconName="pencil-outline"
                   iconLibrary="MaterialCommunityIcons"
+                  disabled={interactionLocked}
                 />
                 <AppButton
                   label="/"
@@ -629,6 +689,7 @@ export function GameScreen({
                   palette={palette}
                   kind={isStrikeMode ? "primary" : "secondary"}
                   labelStyle={{ color: palette.danger, fontSize: 18 }}
+                  disabled={interactionLocked}
                 />
               </View>
             </View>
@@ -692,6 +753,10 @@ export function GameScreen({
                       activeExplanation.targetCell.col,
                       activeExplanation.value,
                     );
+                    triggerSuccessHaptic();
+                  }
+                  if (activeExplanation.targets) {
+                    activeExplanation.targets.forEach((t) => setCellValue(t.row, t.col, t.value));
                     triggerSuccessHaptic();
                   }
                   dismissExplanation();

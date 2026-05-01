@@ -7,6 +7,12 @@ export interface PuzzleCellPosition {
   col: number;
 }
 
+export interface PuzzleCellTarget {
+  row: number;
+  col: number;
+  value: number;
+}
+
 export interface PuzzleCage {
   id: string;
   target: number;
@@ -25,10 +31,12 @@ export type HintTechnique =
 
 export interface HintExplanation {
   technique: HintTechnique;
+  title?: string;
   description: string;
   targetCell?: PuzzleCellPosition;
   relevantCells: PuzzleCellPosition[];
   value?: number;
+  targets?: PuzzleCellTarget[];
 }
 
 export interface PuzzleDefinition {

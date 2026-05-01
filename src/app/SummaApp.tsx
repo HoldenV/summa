@@ -33,7 +33,7 @@ export default function SummaApp() {
         if (elapsed < minLoadingMs) {
           await new Promise((resolve) => setTimeout(resolve, minLoadingMs - elapsed));
         }
-        setRoute("game");
+        setRoute(request.mode === "tutorial" ? "tutorial" : "game");
       })
       .catch((error) => {
         reportError(error, { stage: "start-requested-game", mode: request.mode });
@@ -42,7 +42,8 @@ export default function SummaApp() {
   };
 
   const resumeGame = () => {
-    setRoute("game");
+    const isTutorial = usePuzzleStore.getState().isTutorial;
+    setRoute(isTutorial ? "tutorial" : "game");
   };
 
   const activeRoute = route === "splash" || isBootstrapping ? "splash" : route;

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { isGoogleSignInConfigured } from "../../data/firebase/authRepository";
+import { isGoogleSignInConfigured, type AuthOutcome } from "../../data/firebase/authRepository";
 import { useAppSettingsStore } from "../../state/appSettingsStore";
 import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
@@ -10,7 +10,7 @@ import { AppBrandHeader, AppButton, ScreenLayout } from "../components/AppPrimit
 import { type ThemePalette, useThemePalette } from "../theme/themePalette";
 
 interface LoginScreenProps {
-  onLoginSuccess: () => void;
+  onLoginSuccess: (result: AuthOutcome) => Promise<void> | void;
   showBrandHeader?: boolean;
 }
 
@@ -53,6 +53,9 @@ export function LoginScreen({
       throw new Error("Authentication failed");
     }
 
+    const isNewUser = useUserStore.getState().lastAuthIsNew;
+    const authOutcome: AuthOutcome = { profile: user, isNewUser };
+
     setCurrentUserId(user.id);
     await hydrateUserStats(user.id);
     if (!user.isAnonymous) {
@@ -63,7 +66,7 @@ export function LoginScreen({
       ).catch(() => undefined);
     }
     syncPendingGameData().catch(() => undefined);
-    onLoginSuccess();
+    await onLoginSuccess(authOutcome);
   };
 
   const handleProviderSignIn = async (action: AuthAction) => {
@@ -128,11 +131,11 @@ export function LoginScreen({
           </View>
         </View>
 
-        {!googleConfigured ? (
+        {googleConfigured ? null : (
           <Text style={[styles.helperText, { color: palette.textSecondary }]}>
             Add `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` to enable Google sign-in.
           </Text>
-        ) : null}
+        )}
       </View>
     </ScreenLayout>
   );

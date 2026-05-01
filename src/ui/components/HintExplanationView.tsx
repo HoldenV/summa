@@ -21,6 +21,8 @@ export function HintExplanationView({
   onFlashCells,
 }: Readonly<HintExplanationViewProps>) {
   const puzzleSize = usePuzzleStore((s) => s.puzzle.size);
+  const headerTitle =
+    explanation.title ?? explanation.technique.replaceAll(/([A-Z])/g, " $1").trim();
 
   /**
    * Parses the description text to find (X, Y) patterns and make them clickable.
@@ -87,9 +89,7 @@ export function HintExplanationView({
       <View style={[styles.header, { borderBottomColor: palette.border }]}>
         <View style={styles.titleRow}>
           <Ionicons name="bulb" size={18} color={palette.accentQuaternary} />
-          <Text style={[styles.technique, { color: palette.accentStrong }]}>
-            {explanation.technique.replaceAll(/([A-Z])/g, " $1").trim()}
-          </Text>
+          <Text style={[styles.technique, { color: palette.accentStrong }]}>{headerTitle}</Text>
         </View>
       </View>
 

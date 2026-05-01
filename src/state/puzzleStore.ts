@@ -10,6 +10,7 @@ import {
 } from "../domain/puzzle/logicalSolver";
 import { parsePuzzleCode } from "../domain/puzzle/puzzleCode";
 import { samplePuzzle } from "../domain/puzzle/samplePuzzle";
+import { tutorialPrefillGrid, tutorialPuzzle } from "../domain/puzzle/tutorialPuzzle";
 import type {
   PuzzleDifficulty,
   PuzzleDefinition,
@@ -45,7 +46,8 @@ type SyncStatus = "synced" | "pending" | "failed";
 type StartGameConfig =
   | { mode: "daily" }
   | { mode: "custom"; size: number; difficulty: PuzzleDifficulty }
-  | { mode: "code"; code: string };
+  | { mode: "code"; code: string }
+  | { mode: "tutorial" };
 
 const AUTO_SOLVE_START_DELAY_MS = 90;
 const AUTO_SOLVE_HIGHLIGHT_DELAY_MS = 280;
@@ -91,9 +93,11 @@ interface PuzzleStoreState {
   mistakes: number;
   resetsUsed: number;
   recoveriesUsed: number;
+  isTutorial: boolean;
   isRunning: boolean;
   isComplete: boolean;
   hasInProgressGame: boolean;
+  gameSessionId: string;
   isHydrating: boolean;
   isNoteMode: boolean;
   isStrikeMode: boolean;
@@ -129,6 +133,7 @@ interface PuzzleStoreState {
   undo: () => void;
   tick: () => void;
   recordHint: () => void;
+  showExplanation: (explanation: HintExplanation) => void;
   recordAid: () => void;
   submit: () => boolean;
   syncPendingGameData: () => Promise<void>;
@@ -212,6 +217,67 @@ function pushUndoSnapshot(state: PuzzleStoreState): UndoSnapshot[] {
   return nextStack;
 }
 
+interface SyncQueueResult<T> {
+  nextPending: T[];
+  syncedCount: number;
+}
+
+async function syncAttemptQueue(
+  attempts: ClientAttempt[],
+): Promise<SyncQueueResult<ClientAttempt>> {
+  const nextPending: ClientAttempt[] = [];
+  let syncedCount = 0;
+
+  for (const attempt of attempts) {
+    if (attempt.retryCount > 0) {
+      await waitForRetryWindow(attempt.retryCount);
+    }
+
+    const result = await syncAttempt(attempt);
+
+    if (result.success) {
+      syncedCount += 1;
+      continue;
+    }
+
+    nextPending.push({
+      ...attempt,
+      retryCount: result.nextRetryCount,
+      syncStatus: "failed",
+    });
+  }
+
+  return { nextPending, syncedCount };
+}
+
+async function syncScoreQueue(
+  scores: PendingScoreEntry[],
+): Promise<SyncQueueResult<PendingScoreEntry>> {
+  const nextPending: PendingScoreEntry[] = [];
+  let syncedCount = 0;
+
+  for (const score of scores) {
+    if (score.retryCount > 0) {
+      await waitForRetryWindow(score.retryCount);
+    }
+
+    const result = await syncScore(score);
+
+    if (result.success) {
+      syncedCount += 1;
+      continue;
+    }
+
+    nextPending.push({
+      ...score,
+      retryCount: result.nextRetryCount,
+      syncStatus: "failed",
+    });
+  }
+
+  return { nextPending, syncedCount };
+}
+
 export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
   currentUserId: "local-anonymous",
   puzzle: samplePuzzle,
@@ -226,9 +292,11 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
   mistakes: 0,
   resetsUsed: 0,
   recoveriesUsed: 0,
+  isTutorial: false,
   isRunning: true,
   isComplete: false,
   hasInProgressGame: false,
+  gameSessionId: nanoid(10),
   isHydrating: false,
   syncStatus: "synced",
   isSyncingGameData: false,
@@ -271,6 +339,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     ]);
 
     const restoredPuzzle = savedSession?.puzzle ?? puzzle;
+    const isTutorial = restoredPuzzle.id === tutorialPuzzle.id;
     const hydratedGrid = isSquareGrid(savedSession?.grid, restoredPuzzle.size)
       ? savedSession.grid
       : createEmptyGrid(restoredPuzzle.size);
@@ -301,9 +370,11 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       mistakes: savedSession?.mistakes ?? 0,
       resetsUsed: savedSession?.resetsUsed ?? 0,
       recoveriesUsed: savedSession?.recoveriesUsed ?? 0,
+      isTutorial,
       isNoteMode: false,
       isStrikeMode: false,
       hasInProgressGame: savedSession != null,
+      gameSessionId: nanoid(10),
       pendingAttempts,
       pendingScores,
       syncStatus: pendingAttempts.length > 0 || pendingScores.length > 0 ? "pending" : "synced",
@@ -320,7 +391,9 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
   startGame: async (config) => {
     let nextPuzzle: PuzzleDefinition;
 
-    if (config.mode === "daily") {
+    if (config.mode === "tutorial") {
+      nextPuzzle = tutorialPuzzle;
+    } else if (config.mode === "daily") {
       nextPuzzle = await getDailyPuzzle();
     } else if (config.mode === "custom") {
       nextPuzzle = generatePuzzle(config.size, config.difficulty);
@@ -341,12 +414,16 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
             );
     }
 
+    const isTutorial = config.mode === "tutorial";
+    const baseGrid = isTutorial ? cloneGrid(tutorialPrefillGrid) : createEmptyGrid(nextPuzzle.size);
+    const nextSystemNotes = buildAutoNotes(nextPuzzle, baseGrid);
+
     set({
       puzzle: nextPuzzle,
-      grid: createEmptyGrid(nextPuzzle.size),
+      grid: baseGrid,
       notes: createEmptyNotes(nextPuzzle.size),
       excludedNotes: createEmptyNotes(nextPuzzle.size),
-      systemNotes: buildAutoNotes(nextPuzzle, createEmptyGrid(nextPuzzle.size)),
+      systemNotes: nextSystemNotes,
       struckNotes: createEmptyNotes(nextPuzzle.size),
       elapsedSeconds: 0,
       hintsUsed: 0,
@@ -354,9 +431,11 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       mistakes: 0,
       resetsUsed: 0,
       recoveriesUsed: 0,
+      isTutorial,
       isRunning: true,
       isComplete: false,
       hasInProgressGame: true,
+      gameSessionId: nanoid(10),
       isNoteMode: false,
       isStrikeMode: false,
       lastReceipt: null,
@@ -610,6 +689,14 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     }
   },
 
+  showExplanation: (explanation) => {
+    const state = get();
+    if (state.isComplete || state.isRecovering) {
+      return;
+    }
+    set({ activeExplanation: explanation });
+  },
+
   recordAid: () => {
     const state = get();
 
@@ -635,6 +722,17 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       set({ mistakes: state.mistakes + 1 });
       persistSessionState(get());
       return false;
+    }
+
+    if (state.isTutorial) {
+      set({
+        isComplete: true,
+        isRunning: false,
+        hasInProgressGame: false,
+        lastReceipt: null,
+      });
+      void clearSession();
+      return true;
     }
 
     const receipt = buildScoreReceipt(
@@ -755,47 +853,11 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     set({ syncStatus: "pending", isSyncingGameData: true, lastSyncError: null });
 
     try {
-      const nextPendingAttempts: ClientAttempt[] = [];
-      const nextPendingScores: PendingScoreEntry[] = [];
-      let syncedCount = 0;
-
-      for (const attempt of pendingAttempts) {
-        if (attempt.retryCount > 0) {
-          await waitForRetryWindow(attempt.retryCount);
-        }
-
-        const result = await syncAttempt(attempt);
-
-        if (result.success) {
-          syncedCount += 1;
-          continue;
-        }
-
-        nextPendingAttempts.push({
-          ...attempt,
-          retryCount: result.nextRetryCount,
-          syncStatus: "failed",
-        });
-      }
-
-      for (const score of pendingScores) {
-        if (score.retryCount > 0) {
-          await waitForRetryWindow(score.retryCount);
-        }
-
-        const result = await syncScore(score);
-
-        if (result.success) {
-          syncedCount += 1;
-          continue;
-        }
-
-        nextPendingScores.push({
-          ...score,
-          retryCount: result.nextRetryCount,
-          syncStatus: "failed",
-        });
-      }
+      const attemptResult = await syncAttemptQueue(pendingAttempts);
+      const scoreResult = await syncScoreQueue(pendingScores);
+      const nextPendingAttempts = attemptResult.nextPending;
+      const nextPendingScores = scoreResult.nextPending;
+      const syncedCount = attemptResult.syncedCount + scoreResult.syncedCount;
 
       const syncedAt = syncedCount > 0 ? Date.now() : get().lastSyncedAt;
       const hasPendingFailures = nextPendingAttempts.length > 0 || nextPendingScores.length > 0;
@@ -835,7 +897,7 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     const state = get();
     const puzzle = state.puzzle;
     const undoStack = pushUndoSnapshot(state);
-    const grid = createEmptyGrid(puzzle.size);
+    const grid = state.isTutorial ? cloneGrid(tutorialPrefillGrid) : createEmptyGrid(puzzle.size);
     const systemNotes = buildAutoNotes(puzzle, grid);
 
     set({
@@ -850,6 +912,8 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       mistakes: 0,
       resetsUsed: state.resetsUsed + 1,
       recoveriesUsed: 0,
+      activeExplanation: null,
+      highlightedCells: {},
       isRunning: true,
       isComplete: false,
       hasInProgressGame: true,

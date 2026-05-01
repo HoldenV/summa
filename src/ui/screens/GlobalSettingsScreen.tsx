@@ -16,6 +16,7 @@ import { useThemePalette } from "../theme/themePalette";
 
 interface GlobalSettingsScreenProps {
   onBack: () => void;
+  onRestartTutorial: () => void;
   isActive?: boolean;
 }
 
@@ -46,9 +47,13 @@ function formatLastSync(lastSyncedAt: number | null): string {
   });
 }
 
-export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenProps>) {
+export function GlobalSettingsScreen({
+  onBack,
+  onRestartTutorial,
+}: Readonly<GlobalSettingsScreenProps>) {
   const palette = useThemePalette();
   const [showResetConfirmation, setShowResetConfirmation] = useState(false);
+  const [showRestartConfirmation, setShowRestartConfirmation] = useState(false);
 
   const accent = useThemeStore((state) => state.accent);
   const setAccent = useThemeStore((state) => state.setAccent);
@@ -109,6 +114,8 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
     isDeveloper;
 
   const onTitlePress = () => {
+    if (isDeveloper) return;
+
     const now = Date.now();
     const cutoff = now - DEV_TAP_WINDOW_MS;
     // Keep only taps within the window
@@ -137,12 +144,14 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
 
   const onAccentChange = (nextAccent: AccentName) => {
     setShowResetConfirmation(false);
+    setShowRestartConfirmation(false);
     setAccent(nextAccent);
     persistCurrentSettings().catch(() => undefined);
   };
 
   const onDarkModeChange = (dark: boolean) => {
     setShowResetConfirmation(false);
+    setShowRestartConfirmation(false);
     setIsDark(dark);
     persistCurrentSettings().catch(() => undefined);
   };
@@ -150,6 +159,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
   const handleResetPress = () => {
     if (!showResetConfirmation) {
       setShowResetConfirmation(true);
+      setShowRestartConfirmation(false);
       return;
     }
 
@@ -159,6 +169,17 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
       // `resetGameSettingsToDefaults` is synchronous; do not await a non-Promise
       resetGameSettingsToDefaults();
     })().catch(() => undefined);
+  };
+
+  const handleRestartPress = () => {
+    if (!showRestartConfirmation) {
+      setShowRestartConfirmation(true);
+      setShowResetConfirmation(false);
+      return;
+    }
+
+    setShowRestartConfirmation(false);
+    onRestartTutorial();
   };
 
   const handleBack = () => {
@@ -226,6 +247,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
             checked={hapticsEnabled}
             onToggle={() => {
               setShowResetConfirmation(false);
+              setShowRestartConfirmation(false);
               setHapticsEnabled(!hapticsEnabled).catch(() => undefined);
             }}
             palette={palette}
@@ -238,6 +260,7 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
             checked={!animationsDisabled}
             onToggle={() => {
               setShowResetConfirmation(false);
+              setShowRestartConfirmation(false);
               setAnimationsDisabled(!animationsDisabled).catch(() => undefined);
             }}
             palette={palette}
@@ -245,14 +268,24 @@ export function GlobalSettingsScreen({ onBack }: Readonly<GlobalSettingsScreenPr
         </View>
       </View>
 
-      {hasNonDefaultSettings ? (
+      {hasNonDefaultSettings || isDeveloper ? (
         <View style={styles.actionRow}>
-          <AppButton
-            label={showResetConfirmation ? "Confirm" : "Reset All Settings"}
-            onPress={handleResetPress}
-            palette={palette}
-            kind={showResetConfirmation ? "danger" : "secondary"}
-          />
+          {hasNonDefaultSettings ? (
+            <AppButton
+              label={showResetConfirmation ? "Confirm" : "Reset All Settings"}
+              onPress={handleResetPress}
+              palette={palette}
+              kind={showResetConfirmation ? "danger" : "secondary"}
+            />
+          ) : null}
+          {isDeveloper ? (
+            <AppButton
+              label={showRestartConfirmation ? "Confirm" : "Restart Tutorial"}
+              onPress={handleRestartPress}
+              palette={palette}
+              kind={showRestartConfirmation ? "danger" : "secondary"}
+            />
+          ) : null}
         </View>
       ) : null}
 
@@ -306,6 +339,7 @@ const styles = StyleSheet.create({
   },
   actionRow: {
     minHeight: 56,
+    gap: 12,
   },
   backButton: {
     marginTop: "auto",

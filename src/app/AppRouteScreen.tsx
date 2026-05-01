@@ -2,17 +2,18 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { loadTutorialStatus, markTutorialPending } from "../data/cache/tutorialGate";
 import { useAppSettingsStore } from "../state/appSettingsStore";
-import { useUserStore } from "../state/userStore";
+import type { AuthOutcome } from "../data/firebase/authRepository";
 import { AppBrandHeader } from "../ui/components/AppPrimitives";
 import { useThemePalette } from "../ui/theme/themePalette";
 import { AccountScreen } from "../ui/screens/AccountScreen";
-import { AccountSetupScreen } from "../ui/screens/AccountSetupScreen";
 import { GameScreen } from "../ui/screens/GameScreen";
 import { GameSettingsScreen } from "../ui/screens/GameSettingsScreen";
 import { GlobalSettingsScreen } from "../ui/screens/GlobalSettingsScreen";
 import { HomeScreen } from "../ui/screens/HomeScreen";
 import { LoginScreen } from "../ui/screens/LoginScreen";
+import { TutorialScreen } from "../ui/screens/TutorialScreen";
 
 import { LoadingScreen } from "../ui/screens/LoadingScreen";
 import { SplashScreen } from "../ui/screens/SplashScreen";
@@ -35,10 +36,10 @@ const ALL_LANDING_VIEWS: readonly LandingView[] = ["home", "login"];
 const ALL_LAYER_ROUTES: readonly LayerRouteName[] = [
   "splash",
   "home",
-  "account-setup",
   "global-settings",
   "account",
   "loading",
+  "tutorial",
   "game",
   "game-settings",
 ];
@@ -104,10 +105,7 @@ export function AppRouteScreen({
   const currentLayerRouteRef = useRef<LayerRouteName>(toLayerRoute(route));
   const currentLandingViewRef = useRef<LandingView>(initialLandingView);
 
-  const homeForwardRoutes = useMemo<LayerRouteName[]>(
-    () => ["game-settings", "splash", "account-setup"],
-    [],
-  );
+  const homeForwardRoutes = useMemo<LayerRouteName[]>(() => ["game-settings", "splash"], []);
 
   const directionalOverrides = useMemo<
     Partial<Record<`${LayerRouteName}->${LayerRouteName}`, number>>
@@ -392,9 +390,21 @@ export function AppRouteScreen({
       if (view === "login") {
         return (
           <LoginScreen
-            onLoginSuccess={() => {
-              const needsUsername = useUserStore.getState().needsUsername;
-              setRoute(needsUsername ? "account-setup" : "home");
+            onLoginSuccess={async (result: AuthOutcome) => {
+              const tutorialStatus = await loadTutorialStatus();
+              const shouldShowTutorial =
+                tutorialStatus !== "complete" && (tutorialStatus === "pending" || result.isNewUser);
+
+              if (shouldShowTutorial && tutorialStatus !== "pending") {
+                await markTutorialPending();
+              }
+
+              if (shouldShowTutorial) {
+                setRoute("tutorial");
+                return;
+              }
+
+              setRoute("home");
             }}
             showBrandHeader={false}
           />
@@ -417,10 +427,19 @@ export function AppRouteScreen({
     switch (targetRoute) {
       case "splash":
         return <SplashScreen />;
-      case "account-setup":
-        return <AccountSetupScreen onComplete={() => setRoute("home")} isActive={isActive} />;
       case "global-settings":
-        return <GlobalSettingsScreen onBack={() => setRoute("home")} isActive={isActive} />;
+        return (
+          <GlobalSettingsScreen
+            onBack={() => setRoute("home")}
+            onRestartTutorial={() => {
+              import("../data/cache/tutorialGate")
+                .then(({ markTutorialPending }) => markTutorialPending())
+                .then(() => startRequestedGame({ mode: "tutorial" }))
+                .catch(() => undefined);
+            }}
+            isActive={isActive}
+          />
+        );
       case "account":
         return (
           <AccountScreen
@@ -434,6 +453,17 @@ export function AppRouteScreen({
           <GameSettingsScreen
             onBack={() => setRoute(gameSettingsReturnRoute)}
             onLeaveGame={() => setRoute("home")}
+            isActive={isActive}
+          />
+        );
+      case "tutorial":
+        return (
+          <TutorialScreen
+            onComplete={() => setRoute("home")}
+            onOpenGameSettings={() => {
+              setGameSettingsReturnRoute("tutorial");
+              setRoute("game-settings");
+            }}
             isActive={isActive}
           />
         );

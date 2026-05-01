@@ -34,9 +34,11 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
   const currentStreak = calculateCurrentStreak(stats.playedDates);
   const bestStreak = calculateBestStreak(stats.playedDates);
   const hasCompletedBoards = stats.totalCompleted > 0;
-  const lastPlayedLabel = hasCompletedBoards
-    ? formatPlayedDateLabel(stats.playedDates[stats.playedDates.length - 1])
-    : "Never";
+  const lastPlayedDate = stats.playedDates.at(-1);
+  let lastPlayedLabel = "Never";
+  if (hasCompletedBoards && lastPlayedDate) {
+    lastPlayedLabel = formatPlayedDateLabel(lastPlayedDate);
+  }
 
   return (
     <ScreenLayout
@@ -45,7 +47,7 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
     >
       <ScreenHeader
         title="Account"
-        subtitle={user ? (user.username ? `@${user.username}` : user.displayName) : undefined}
+        subtitle={user ? user.displayName : undefined}
         palette={palette}
         titleStyle={compactLayout ? styles.titleCompact : undefined}
       />
