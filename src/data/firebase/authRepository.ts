@@ -43,7 +43,7 @@ try {
     iosClientId: GOOGLE_IOS_CLIENT_ID,
   });
 } catch {
-  // Ignore missing/unsupported configuration safely
+  void 0;
 }
 
 function getActiveGoogleClientId(): string {
@@ -239,7 +239,6 @@ export async function signInWithProvider(provider: AuthProvider): Promise<AuthOu
     return { profile: existingProfile, isNewUser: false };
   }
 
-  // Guest / Anonymous
   if (firebaseAuth) {
     try {
       const userCredential = await signInAnonymously(firebaseAuth);

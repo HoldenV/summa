@@ -450,7 +450,6 @@ function findCageConstraintHint(
       }
 
       const value = logicalCandidates[0];
-      // Avoid presenting a cage-constraint step that cannot be traced to any visible board blocker.
       if (!hasVisibleLineBlockerForValue(grid, cage, value)) {
         continue;
       }

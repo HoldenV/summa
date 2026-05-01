@@ -184,7 +184,6 @@ export function HomeScreen({
   const diffOpacity = useRef(new Animated.Value(0)).current;
   const diffTranslateX = useRef(new Animated.Value(120)).current;
 
-  // Track running animations so we can stop them on interruption
   const playFlowAnimRef = useRef<Animated.CompositeAnimation | null>(null);
   const stageAnimRef = useRef<Animated.CompositeAnimation | null>(null);
 

@@ -152,7 +152,7 @@ export function PuzzleBoard({
     if (isSameValue) backgroundColor = matchHighlight;
     if (isError) backgroundColor = dangerHighlight;
     if (isSelected) {
-      backgroundColor = "transparent"; // No background fill for any selection mode
+      backgroundColor = "transparent";
     }
     return backgroundColor;
   };
@@ -160,7 +160,6 @@ export function PuzzleBoard({
   const cageEdges = useMemo(() => {
     const edges: GridEdge[] = [];
 
-    // Vertical edges (between columns)
     for (let r = 0; r < puzzle.size; r++) {
       for (let c = 0; c <= puzzle.size; c++) {
         const isPerimeter = c === 0 || c === puzzle.size;
@@ -173,7 +172,6 @@ export function PuzzleBoard({
       }
     }
 
-    // Horizontal edges (between rows)
     for (let c = 0; c < puzzle.size; c++) {
       for (let r = 0; r <= puzzle.size; r++) {
         const isPerimeter = r === 0 || r === puzzle.size;
@@ -376,7 +374,7 @@ export function PuzzleBoard({
           })}
         </View>
 
-        {/* Cage Boundaries Overlay */}
+        {}
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           {cageEdges.map((edge: GridEdge, index: number) => {
             const isHorizontal = edge.type === "horizontal";
@@ -472,7 +470,6 @@ const PuzzleCell = memo(function PuzzleCell({
 
   useEffect(() => {
     if (isRecovering) {
-      // Zoom in from outside (Bolder scale effect)
       Animated.sequence([
         Animated.timing(scale, {
           toValue: 1,
@@ -714,7 +711,7 @@ const styles = StyleSheet.create({
     height: "100%",
     alignItems: "center",
     justifyContent: "center",
-    paddingTop: 2, // Fine-tuned vertical alignment adjustment
+    paddingTop: 2,
   },
   value: {
     fontWeight: "900",

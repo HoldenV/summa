@@ -1,9 +1,9 @@
 import { create } from "zustand";
 
-export type AccentName = "slate" | "bone" | "ember" | "verdant";
+export type AccentName = "cobalt" | "bone" | "ember" | "verdant";
 
 export const themeDefaults = {
-  accent: "slate" as AccentName,
+  accent: "cobalt" as AccentName,
   isDark: true,
 };
 

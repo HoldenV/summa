@@ -3,18 +3,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { storageKeys } from "./storageKeys";
 import { reportError } from "../observability/errorReporter";
 
-type PersistedAccentName =
-  | "slate"
-  | "bone"
-  | "ember"
-  | "verdant"
-  | "obsidian"
-  | "dune"
-  | "forest"
-  | "violet";
+type AccentName = "cobalt" | "bone" | "ember" | "verdant";
 
 interface PersistedUserSettings {
-  accent: PersistedAccentName;
+  accent: AccentName;
   isDark?: boolean;
   hapticsEnabled: boolean;
   animationsDisabled: boolean;

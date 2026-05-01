@@ -35,7 +35,6 @@ type FirebaseAuthModule = {
   initializeAuth: (app: FirebaseApp, options: { persistence: unknown }) => Auth;
 };
 
-// `firebase/auth` exposes the React Native persistence helper without breaking Node-based tests.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const authModule = require("firebase/auth") as FirebaseAuthModule;
 

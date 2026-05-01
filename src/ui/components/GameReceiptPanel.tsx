@@ -32,7 +32,7 @@ export function GameReceiptPanel({
   const { breakdown } = receipt;
   const puzzleCode = buildPuzzleCode(puzzle);
 
-  const difficultyBaseScore = breakdown.baseScore; // Actually size + difficulty
+  const difficultyBaseScore = breakdown.baseScore;
   const speedScore = breakdown.timeBonus - breakdown.timePenalty;
 
   const renderLineItem = (label: string, value: number, detail?: string) => {

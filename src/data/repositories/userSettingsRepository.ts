@@ -4,8 +4,10 @@ import { firebaseAuth, firebaseFirestore } from "../firebase/config";
 import { firestoreCollections } from "../firebase/contracts";
 import { reportError } from "../observability/errorReporter";
 
+type AccentName = "cobalt" | "bone" | "ember" | "verdant";
+
 interface CloudUserSettings {
-  accent: "slate" | "bone" | "ember" | "verdant" | "obsidian" | "dune" | "forest" | "violet";
+  accent: AccentName;
   isDark?: boolean;
   hapticsEnabled: boolean;
   animationsDisabled?: boolean;

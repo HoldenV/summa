@@ -2,21 +2,6 @@ import { useMemo } from "react";
 
 import { type AccentName, useThemeStore } from "../../state/themeStore";
 
-/**
- * Palette architecture — three analogous colours + one complement:
- *
- *   colorA:     Background shade. The anchor of the triad.
- *   colorB:     Surface / border shade. Slight hue shift for depth.
- *   colorC:     Vibrant member of the triad — the interactive accent colour.
- *   complement: One contrasting pop colour for secondary accents.
- *
- *   Night mode (isDark) controls lightness only:
- *     Dark  → deep shades  (L ≈ 8-20)
- *     Light → TRUE colours  (L ≈ 35-48)   ← never washed-out pastel
- *
- *   Text is always white (both modes have coloured backgrounds).
- *   Surface (game board, number pad) is always dark.
- */
 interface ThemeConfig {
   colorA: { hue: number; saturation: number };
   colorB: { hue: number; saturation: number };
@@ -25,29 +10,29 @@ interface ThemeConfig {
 }
 
 const themeConfigs: Record<AccentName, ThemeConfig> = {
-  slate: {
-    colorA: { hue: 228, saturation: 45 }, // royal blue
-    colorB: { hue: 238, saturation: 38 }, // deep sapphire
-    colorC: { hue: 210, saturation: 80 }, // electric azure
-    complement: { hue: 350, saturation: 72 }, // rose
+  cobalt: {
+    colorA: { hue: 228, saturation: 45 },
+    colorB: { hue: 238, saturation: 38 },
+    colorC: { hue: 210, saturation: 80 },
+    complement: { hue: 350, saturation: 72 },
   },
   bone: {
-    colorA: { hue: 32, saturation: 42 }, // warm tan
-    colorB: { hue: 25, saturation: 34 }, // sandstone
-    colorC: { hue: 198, saturation: 72 }, // cool cyan
-    complement: { hue: 40, saturation: 74 }, // warm amber
+    colorA: { hue: 32, saturation: 42 },
+    colorB: { hue: 25, saturation: 34 },
+    colorC: { hue: 198, saturation: 72 },
+    complement: { hue: 40, saturation: 74 },
   },
   ember: {
-    colorA: { hue: 355, saturation: 32 }, // wine / burgundy
-    colorB: { hue: 345, saturation: 26 }, // dusty mauve
-    colorC: { hue: 8, saturation: 75 }, // bright coral-red
-    complement: { hue: 180, saturation: 70 }, // teal / cyan
+    colorA: { hue: 355, saturation: 32 },
+    colorB: { hue: 345, saturation: 26 },
+    colorC: { hue: 8, saturation: 75 },
+    complement: { hue: 180, saturation: 70 },
   },
   verdant: {
-    colorA: { hue: 160, saturation: 32 }, // forest green
-    colorB: { hue: 148, saturation: 26 }, // sage
-    colorC: { hue: 155, saturation: 62 }, // emerald
-    complement: { hue: 320, saturation: 55 }, // orchid / magenta
+    colorA: { hue: 160, saturation: 32 },
+    colorB: { hue: 148, saturation: 26 },
+    colorC: { hue: 155, saturation: 62 },
+    complement: { hue: 320, saturation: 55 },
   },
 };
 
@@ -83,10 +68,6 @@ export interface ThemePalette {
   textOnSurface: string;
 }
 
-// ─── Base palette ─────────────────────────────────────────────────────
-// Dark  = deep shades (L 8-20).  Light = true mid-tones (L 35-48).
-// Text is always white.  Surface is always dark.
-
 function buildBasePalette(isDark: boolean, a: ThemeConfig["colorA"], b: ThemeConfig["colorB"]) {
   if (isDark) {
     return {
@@ -96,28 +77,24 @@ function buildBasePalette(isDark: boolean, a: ThemeConfig["colorA"], b: ThemeCon
       surfaceMuted: hsl(b.hue, Math.floor(b.saturation * 0.7), 15),
       surfaceAccented: hsl(a.hue, Math.floor(a.saturation * 0.9), 13),
       border: hsl(b.hue, Math.floor(b.saturation * 0.5), 20),
-      textPrimary: hsl(0, 0, 90), // Soft light grey instead of white
+      textPrimary: hsl(0, 0, 90),
       textSecondary: hsl(0, 0, 55),
       textOnSurface: hsl(0, 0, 90),
     };
   }
 
-  // Light mode — vivid background, theme-coloured chrome, light grey text.
-  // Only `surface` is light grey (reserved for game board & number pad).
   return {
     background: hsl(a.hue, a.saturation, 40),
     backgroundAlt: hsl(b.hue, Math.floor(b.saturation * 0.9), 50),
-    surface: hsl(a.hue, Math.floor(a.saturation * 0.15), 90), // Calming paper white
+    surface: hsl(a.hue, Math.floor(a.saturation * 0.15), 90),
     surfaceMuted: hsl(b.hue, Math.floor(b.saturation * 0.7), 55),
     surfaceAccented: hsl(a.hue, Math.floor(a.saturation * 0.85), 45),
     border: hsl(b.hue, Math.floor(b.saturation * 0.5), 33),
-    textPrimary: hsl(0, 0, 90), // All text is soft light grey on vivid bg
+    textPrimary: hsl(0, 0, 90),
     textSecondary: hsl(0, 0, 75),
     textOnSurface: hsl(0, 0, 10),
   };
 }
-
-// ─── Accent colour ramps ──────────────────────────────────────────────
 
 function buildAccentRamp(isDark: boolean, h: number, s: number) {
   if (isDark) {
@@ -128,15 +105,12 @@ function buildAccentRamp(isDark: boolean, h: number, s: number) {
     };
   }
 
-  // Light mode: bright accents that pop against the deep vivid backgrounds.
   return {
     base: hsl(h, s, 72),
     strong: hsl(h, Math.min(s + 12, 95), 82),
     soft: hsl(h, Math.floor(s * 0.5), 30),
   };
 }
-
-// ─── Tinted backgrounds ───────────────────────────────────────────────
 
 function buildTintedBackground(
   isDark: boolean,
@@ -156,8 +130,6 @@ function buildTintedBackground(
   };
 }
 
-// ─── Semantic colours ──────────────────────────────────────────────────
-
 function buildSemanticPalette(isDark: boolean) {
   return {
     danger: hsl(0, 82, 52),
@@ -165,22 +137,18 @@ function buildSemanticPalette(isDark: boolean) {
   };
 }
 
-// ─── Public builder ───────────────────────────────────────────────────
-
 function buildThemePalette(accent: AccentName, isDark: boolean): ThemePalette {
-  const cfg = themeConfigs[accent] ?? themeConfigs.slate;
+  const cfg = themeConfigs[accent] ?? themeConfigs.cobalt;
 
   const basePalette = buildBasePalette(isDark, cfg.colorA, cfg.colorB);
   const primary = buildAccentRamp(isDark, cfg.colorC.hue, cfg.colorC.saturation);
   const secondary = buildAccentRamp(isDark, cfg.complement.hue, cfg.complement.saturation);
   const tints = buildTintedBackground(isDark, cfg.colorC, cfg.complement);
 
-  // Tertiary: colorB at accent brightness — the muted "family" accent
   const tertiaryBase = isDark
     ? hsl(cfg.colorB.hue, Math.min(cfg.colorB.saturation * 2, 65), 58)
     : hsl(cfg.colorB.hue, Math.min(cfg.colorB.saturation * 2, 65), 72);
 
-  // Quaternary: complement shifted +40° for a distinct minor pop
   const qHue = (cfg.complement.hue + 40) % 360;
   const quaternaryBase = isDark ? hsl(qHue, 50, 58) : hsl(qHue, 50, 72);
 
@@ -245,7 +213,6 @@ function parseHslColor(
     return null;
   }
 
-  // Supports both comma syntax (`hsl(210, 40%, 50%)`) and modern syntax (`hsl(210 40% 50%)`).
   const tokens = match[1].replaceAll(",", " ").replace("/", " ").split(/\s+/).filter(Boolean);
   if (tokens.length < 3) {
     return null;
@@ -262,9 +229,6 @@ function parseHslColor(
   return { hue, saturation, lightness };
 }
 
-/**
- * Utility to apply alpha transparency to an HSL color string.
- */
 export function withAlphaFromHsl(color: string, alpha: number): string {
   const parsedColor = parseHslColor(color);
   if (!parsedColor) {

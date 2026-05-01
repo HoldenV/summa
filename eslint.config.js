@@ -2,6 +2,54 @@ const js = require("@eslint/js");
 const tseslint = require("typescript-eslint");
 const prettierConfig = require("eslint-config-prettier");
 
+const noCommentsPlugin = {
+  rules: {
+    "no-comments": {
+      meta: { type: "suggestion", fixable: "code", schema: [] },
+      create(context) {
+        const sourceCode = context.sourceCode ?? context.getSourceCode();
+        const DIRECTIVE_PATTERN =
+          /^\s*(eslint-disable|eslint-enable|@ts-expect-error|@ts-ignore|@ts-nocheck|@ts-check)/;
+        return {
+          Program() {
+            for (const comment of sourceCode.getAllComments()) {
+              const text = comment.value;
+              if (DIRECTIVE_PATTERN.test(text)) continue;
+              context.report({
+                loc: comment.loc,
+                message: "Comments are not allowed.",
+                fix(fixer) {
+                  const src = sourceCode.getText();
+                  const [start, end] = comment.range;
+                  const lineStart = src.lastIndexOf("\n", start - 1) + 1;
+                  const lineEndIdx = src.indexOf("\n", end);
+                  const lineEnd = lineEndIdx === -1 ? src.length : lineEndIdx;
+                  const before = src.slice(lineStart, start);
+                  const after = src.slice(end, lineEnd);
+                  if (before.trim() === "" && after.trim() === "") {
+                    return fixer.removeRange([
+                      lineStart,
+                      lineEnd === src.length ? lineEnd : lineEnd + 1,
+                    ]);
+                  }
+                  let removeStart = start;
+                  while (
+                    removeStart > lineStart &&
+                    (src[removeStart - 1] === " " || src[removeStart - 1] === "\t")
+                  ) {
+                    removeStart--;
+                  }
+                  return fixer.removeRange([removeStart, end]);
+                },
+              });
+            }
+          },
+        };
+      },
+    },
+  },
+};
+
 module.exports = [
   {
     ignores: [
@@ -34,6 +82,7 @@ module.exports = [
   },
   {
     files: ["**/*.ts", "**/*.tsx"],
+    plugins: { custom: noCommentsPlugin },
     languageOptions: {
       parserOptions: {
         projectService: true,
@@ -41,6 +90,7 @@ module.exports = [
       },
     },
     rules: {
+      "custom/no-comments": "error",
       "@typescript-eslint/no-floating-promises": "error",
       "@typescript-eslint/no-misused-promises": [
         "error",

@@ -1,18 +1,11 @@
 import type { ClientAttempt } from "../../domain/attempt/types";
 import { reportError } from "../observability/errorReporter";
 import { submitAttemptToBackend } from "../repositories/attemptRepository";
+import type { SyncResult } from "./syncQueueUtils";
 
-function backoffDelayMs(retryCount: number): number {
-  const base = 750;
-  const cappedRetry = Math.min(retryCount, 5);
-  return base * 2 ** cappedRetry;
-}
+export { waitForRetryWindow } from "./syncQueueUtils";
 
-export async function syncAttempt(attempt: ClientAttempt): Promise<{
-  success: boolean;
-  rejectedReason?: string;
-  nextRetryCount: number;
-}> {
+export async function syncAttempt(attempt: ClientAttempt): Promise<SyncResult> {
   try {
     const response = await submitAttemptToBackend(attempt);
 
@@ -38,9 +31,4 @@ export async function syncAttempt(attempt: ClientAttempt): Promise<{
       nextRetryCount: attempt.retryCount + 1,
     };
   }
-}
-
-export async function waitForRetryWindow(retryCount: number): Promise<void> {
-  const waitMs = backoffDelayMs(retryCount);
-  await new Promise((resolve) => setTimeout(resolve, waitMs));
 }

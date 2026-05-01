@@ -1,12 +1,14 @@
 import { doc, runTransaction } from "firebase/firestore";
 
-import {
-  inferPuzzleModeFromId,
-  mergeResultIntoUserStats,
-  normalizeUserStats,
-} from "../../domain/account/stats";
+import { mergeResultIntoUserStats, normalizeUserStats } from "../../domain/account/stats";
 import type { CompletedPuzzleRecord, UserStats } from "../../domain/account/types";
-import type { PuzzleDifficulty } from "../../domain/puzzle/types";
+import {
+  toPositiveNumber,
+  toDisplayName,
+  toNonNegativeWholeNumber,
+  toDifficulty,
+  toMode,
+} from "../../domain/sanitize";
 import { reportError } from "../observability/errorReporter";
 import { firebaseFirestore } from "./config";
 import { firestoreCollections, scoreDocId } from "./contracts";
@@ -14,40 +16,6 @@ import { firestoreCollections, scoreDocId } from "./contracts";
 interface ScoreEntry extends CompletedPuzzleRecord {
   userId: string;
   displayName: string;
-}
-
-function toPositiveNumber(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
-}
-
-function toDisplayName(value: unknown): string {
-  return typeof value === "string" && value.trim().length > 0 ? value : "Anonymous";
-}
-
-function toNonNegativeWholeNumber(value: unknown, minimum = 0): number {
-  const parsed = typeof value === "number" && Number.isFinite(value) ? Math.round(value) : minimum;
-  return Math.max(minimum, parsed);
-}
-
-function toDifficulty(value: unknown): PuzzleDifficulty {
-  switch (value) {
-    case "Easy":
-    case "Medium":
-    case "Hard":
-    case "Expert":
-    case "Insane":
-      return value;
-    default:
-      return "Medium";
-  }
-}
-
-function toMode(value: unknown, puzzleId: string): CompletedPuzzleRecord["mode"] {
-  if (value === "daily" || value === "custom") {
-    return value;
-  }
-
-  return inferPuzzleModeFromId(puzzleId);
 }
 
 function isBetterScore(next: ScoreEntry, previous: ScoreEntry): boolean {

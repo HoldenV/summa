@@ -33,8 +33,9 @@ import {
 } from "../data/cache/sessionCache";
 import { loadSyncMeta } from "../data/cache/syncMetaCache";
 import { generatePuzzle, getDailyPuzzle } from "../data/repositories/puzzleRepository";
-import { syncAttempt, waitForRetryWindow } from "../data/sync/attemptSyncService";
+import { syncAttempt } from "../data/sync/attemptSyncService";
 import { syncScore } from "../data/sync/scoreSyncService";
+import { processSyncQueue } from "../data/sync/syncQueueUtils";
 import { attemptDocId, scoreDocId } from "../data/firebase/contracts";
 import { solveForHint } from "../domain/puzzle/hintEngine";
 import { reportError } from "../data/observability/errorReporter";
@@ -215,67 +216,6 @@ function pushUndoSnapshot(state: PuzzleStoreState): UndoSnapshot[] {
     nextStack.shift();
   }
   return nextStack;
-}
-
-interface SyncQueueResult<T> {
-  nextPending: T[];
-  syncedCount: number;
-}
-
-async function syncAttemptQueue(
-  attempts: ClientAttempt[],
-): Promise<SyncQueueResult<ClientAttempt>> {
-  const nextPending: ClientAttempt[] = [];
-  let syncedCount = 0;
-
-  for (const attempt of attempts) {
-    if (attempt.retryCount > 0) {
-      await waitForRetryWindow(attempt.retryCount);
-    }
-
-    const result = await syncAttempt(attempt);
-
-    if (result.success) {
-      syncedCount += 1;
-      continue;
-    }
-
-    nextPending.push({
-      ...attempt,
-      retryCount: result.nextRetryCount,
-      syncStatus: "failed",
-    });
-  }
-
-  return { nextPending, syncedCount };
-}
-
-async function syncScoreQueue(
-  scores: PendingScoreEntry[],
-): Promise<SyncQueueResult<PendingScoreEntry>> {
-  const nextPending: PendingScoreEntry[] = [];
-  let syncedCount = 0;
-
-  for (const score of scores) {
-    if (score.retryCount > 0) {
-      await waitForRetryWindow(score.retryCount);
-    }
-
-    const result = await syncScore(score);
-
-    if (result.success) {
-      syncedCount += 1;
-      continue;
-    }
-
-    nextPending.push({
-      ...score,
-      retryCount: result.nextRetryCount,
-      syncStatus: "failed",
-    });
-  }
-
-  return { nextPending, syncedCount };
 }
 
 export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
@@ -482,16 +422,13 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       return;
     }
 
-    // Always allow mistake, but increment count if invalid
     const isValid = isMoveValid(state.puzzle, state.grid, row, col, value);
     const undoStack = pushUndoSnapshot(state);
 
-    // Check if the user is manually filling a correct value
     const isCorrectPlacement = value === state.puzzle.solution[row][col];
     let wasNakedSingle = false;
     const autoSolveEnabled = useGameSettingsStore.getState().autoSolveBehavior;
     if (autoSolveEnabled && isCorrectPlacement) {
-      // Simulate it being empty so replacing a bad guess still triggers a naked single match!
       const tempGrid = cloneGrid(state.grid);
       tempGrid[row][col] = 0;
       const priorSingles = findValidNakedSingles(state.puzzle, tempGrid);
@@ -683,7 +620,6 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     const explanation = solveForHint(state.puzzle, state.grid);
     set({ activeExplanation: explanation });
 
-    // Increment hints used if it's a real hint (not recovery suggestion)
     if (explanation.value !== undefined) {
       set({ hintsUsed: state.hintsUsed + 1 });
     }
@@ -853,8 +789,8 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
     set({ syncStatus: "pending", isSyncingGameData: true, lastSyncError: null });
 
     try {
-      const attemptResult = await syncAttemptQueue(pendingAttempts);
-      const scoreResult = await syncScoreQueue(pendingScores);
+      const attemptResult = await processSyncQueue(pendingAttempts, syncAttempt);
+      const scoreResult = await processSyncQueue(pendingScores, syncScore);
       const nextPendingAttempts = attemptResult.nextPending;
       const nextPendingScores = scoreResult.nextPending;
       const syncedCount = attemptResult.syncedCount + scoreResult.syncedCount;
@@ -980,14 +916,12 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
       return;
     }
 
-    // Phase 1: Highlight the cell (triggers faster zoom-in animation)
     set({
       recoveringCell: cell,
       recoveryQueue: nextQueue,
       hapticPulse: state.hapticPulse + 1,
     });
 
-    // Phase 2: After zoom-in, clear the value
     setTimeout(() => {
       const currentState = get();
       const nextGrid = cloneGrid(currentState.grid);
@@ -1006,7 +940,6 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
         hapticPulse: currentState.hapticPulse + 1,
       });
 
-      // Phase 3: Wait a bit more before moving to next cell
       setTimeout(() => get().processRecovery(), 300);
     }, 400);
   },
@@ -1033,10 +966,8 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
 
     const cell = currentSingles[0];
 
-    // Phase 1: Highlight the cell (triggers zoom-in animation using recoveringCell style)
     set({ autoSolvingCell: cell, hapticPulse: state.hapticPulse + 1 });
 
-    // Phase 2: After zoom-in, set the value
     setTimeout(() => {
       const currentState = get();
       if (!currentState.isAutoSolving) return;
@@ -1058,7 +989,6 @@ export const usePuzzleStore = create<PuzzleStoreState>((set, get) => ({
         hapticPulse: currentState.hapticPulse + 1,
       });
 
-      // Phase 3: Wait a bit more before finding the next single
       setTimeout(() => get().processAutoSolve(), AUTO_SOLVE_STEP_DELAY_MS);
     }, AUTO_SOLVE_HIGHLIGHT_DELAY_MS);
   },

@@ -24,10 +24,6 @@ export function HintExplanationView({
   const headerTitle =
     explanation.title ?? explanation.technique.replaceAll(/([A-Z])/g, " $1").trim();
 
-  /**
-   * Parses the description text to find (X, Y) patterns and make them clickable.
-   * X = col + 1, Y = size - row.
-   */
   const renderDescription = () => {
     const parts = explanation.description.split(/(\(\d+,\s*\d+\))/g);
     let runningOffset = 0;
@@ -55,7 +51,6 @@ export function HintExplanationView({
 
           if (explanation.value !== undefined) {
             const valStr = explanation.value.toString();
-            // Using capture group so the delimiter (valStr) is kept in the array
             const valParts = part.split(new RegExp(String.raw`\b(${valStr})\b`, "g"));
             if (valParts.length > 1) {
               return (

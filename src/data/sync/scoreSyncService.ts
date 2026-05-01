@@ -1,12 +1,9 @@
 import type { PendingScoreEntry } from "../../domain/account/types";
 import { reportError } from "../observability/errorReporter";
 import { submitScore } from "../firebase/scoreRepository";
+import type { SyncResult } from "./syncQueueUtils";
 
-export async function syncScore(score: PendingScoreEntry): Promise<{
-  success: boolean;
-  rejectedReason?: string;
-  nextRetryCount: number;
-}> {
+export async function syncScore(score: PendingScoreEntry): Promise<SyncResult> {
   try {
     const result = await submitScore(score);
 

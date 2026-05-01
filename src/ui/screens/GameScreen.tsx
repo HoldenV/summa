@@ -13,7 +13,8 @@ import { HintExplanationView } from "../components/HintExplanationView";
 import { GameReceiptPanel } from "../components/GameReceiptPanel";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { HintExplanation, PuzzleCellPosition, PuzzleCage } from "../../domain/puzzle/types";
+import type { PuzzleCellPosition, PuzzleCage } from "../../domain/puzzle/types";
+import { buildHintValueHighlights, buildHelperText } from "./GameScreen.utils";
 
 interface GameScreenProps {
   onOpenGameSettings: () => void;
@@ -25,137 +26,6 @@ interface GameScreenProps {
 interface SelectedCell {
   row: number;
   col: number;
-}
-
-function toCellKey(row: number, col: number): string {
-  return `${row}:${col}`;
-}
-
-function addHintHighlight(
-  highlightedValuesByCell: Map<string, Set<number>>,
-  row: number,
-  col: number,
-  value: number,
-): void {
-  const key = toCellKey(row, col);
-  const current = highlightedValuesByCell.get(key) ?? new Set<number>();
-  current.add(value);
-  highlightedValuesByCell.set(key, current);
-}
-
-function addRelevantCellHintHighlights(
-  explanation: HintExplanation,
-  grid: number[][],
-  addHighlight: (row: number, col: number) => void,
-): void {
-  for (const cell of explanation.relevantCells) {
-    if (grid[cell.row]?.[cell.col] === 0) {
-      addHighlight(cell.row, cell.col);
-    }
-  }
-
-  if (explanation.targetCell) {
-    addHighlight(explanation.targetCell.row, explanation.targetCell.col);
-  }
-}
-
-function isCageTechnique(technique: HintExplanation["technique"]): boolean {
-  return technique === "CageConstraint" || technique === "CageHiddenSingle";
-}
-
-function addCageBlockerHintHighlights(
-  explanation: HintExplanation,
-  grid: number[][],
-  puzzleSize: number,
-  value: number,
-  addHighlight: (row: number, col: number) => void,
-): void {
-  if (!isCageTechnique(explanation.technique)) {
-    return;
-  }
-
-  for (const cell of explanation.relevantCells) {
-    if (grid[cell.row]?.[cell.col] !== 0) {
-      continue;
-    }
-
-    for (let col = 0; col < puzzleSize; col += 1) {
-      if (grid[cell.row]?.[col] === value) {
-        addHighlight(cell.row, col);
-      }
-    }
-
-    for (let row = 0; row < puzzleSize; row += 1) {
-      if (grid[row]?.[cell.col] === value) {
-        addHighlight(row, cell.col);
-      }
-    }
-  }
-}
-
-function serializeHintHighlights(
-  highlightedValuesByCell: Map<string, Set<number>>,
-): Record<string, number[]> {
-  const serialized: Record<string, number[]> = {};
-  for (const [key, values] of highlightedValuesByCell.entries()) {
-    serialized[key] = [...values];
-  }
-  return serialized;
-}
-
-function buildHintValueHighlights(
-  explanation: HintExplanation | null,
-  grid: number[][],
-  puzzleSize: number,
-): Record<string, number[]> {
-  if (!explanation) {
-    return {};
-  }
-
-  const highlightedValuesByCell = new Map<string, Set<number>>();
-
-  if (explanation.value !== undefined) {
-    const hintValue = explanation.value;
-    const addHighlight = (row: number, col: number) => {
-      addHintHighlight(highlightedValuesByCell, row, col, hintValue);
-    };
-
-    addRelevantCellHintHighlights(explanation, grid, addHighlight);
-    addCageBlockerHintHighlights(explanation, grid, puzzleSize, hintValue, addHighlight);
-  }
-
-  if (explanation.targets) {
-    for (const t of explanation.targets) {
-      addHintHighlight(highlightedValuesByCell, t.row, t.col, t.value);
-    }
-  }
-
-  return serializeHintHighlights(highlightedValuesByCell);
-}
-
-function buildHelperText(
-  isHydrating: boolean,
-  isNoteMode: boolean,
-  isStrikeMode: boolean,
-  isRecovering: boolean,
-): string {
-  if (isRecovering) {
-    return "Fixing mistakes...";
-  }
-
-  if (isHydrating) {
-    return "Restoring your last local session...";
-  }
-
-  if (isStrikeMode) {
-    return "Strike mode active";
-  }
-
-  if (isNoteMode) {
-    return "Note mode active";
-  }
-
-  return "";
 }
 
 export function GameScreen({
@@ -331,7 +201,6 @@ export function GameScreen({
     val: number,
     nextErrorMap: Record<string, boolean>,
   ) => {
-    // Row/Col uniqueness check
     const rowValues = grid[r];
     const colValues = grid.map((row) => row[c]);
 
@@ -342,7 +211,6 @@ export function GameScreen({
       nextErrorMap[`${r}:${c}`] = true;
     }
 
-    // Cage validation
     const cage = puzzle.cages.find((cg: PuzzleCage) =>
       cg.cells.some((cell: PuzzleCellPosition) => cell.row === r && cell.col === c),
     );
@@ -468,8 +336,6 @@ export function GameScreen({
       return;
     }
 
-    // During recovery or cascade auto-solve, keep interaction responsive by allowing
-    // selection/value prep, but defer actual board mutations until the lock ends.
     if (isInteractionLocked) {
       triggerTapHaptic();
       setActiveNumpadValue(value);
@@ -483,7 +349,6 @@ export function GameScreen({
       } else if (isNoteMode) {
         toggleCellNote(cell.row, cell.col, value);
       } else if (grid[cell.row][cell.col] === value) {
-        // Clear if tapping the exact same value
         setCellValue(cell.row, cell.col, 0);
         clearedValue = true;
       } else {
@@ -829,7 +694,7 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
     paddingHorizontal: 8,
     gap: 2,
-    zIndex: 1, // Stay above the input area to prevent climbing overlaps
+    zIndex: 1,
   },
   boardWrap: {
     alignItems: "center",
@@ -860,7 +725,7 @@ const styles = StyleSheet.create({
     minHeight: 220,
     position: "relative",
     paddingBottom: 4,
-    zIndex: 2, // Ensure interactions aren't blocked
+    zIndex: 2,
   },
   inputStack: {
     flex: 1,
@@ -872,7 +737,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    paddingTop: 24, // Match helper text + gap spacing
+    paddingTop: 24,
     justifyContent: "center",
     backgroundColor: "transparent",
   },

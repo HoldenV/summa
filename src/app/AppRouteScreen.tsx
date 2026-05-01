@@ -31,9 +31,10 @@ interface AppRouteScreenProps {
 
 type LayerRouteName = Exclude<AppRouteName, "login">;
 type LandingView = "home" | "login";
-const ALL_LANDING_VIEWS: readonly LandingView[] = ["home", "login"];
 
-const ALL_LAYER_ROUTES: readonly LayerRouteName[] = [
+const ALL_LANDING_VIEWS = ["home", "login"] as const satisfies readonly LandingView[];
+
+const ALL_LAYER_ROUTES = [
   "splash",
   "home",
   "global-settings",
@@ -42,7 +43,7 @@ const ALL_LAYER_ROUTES: readonly LayerRouteName[] = [
   "tutorial",
   "game",
   "game-settings",
-];
+] as const satisfies readonly LayerRouteName[];
 
 function toLayerRoute(route: AppRouteName): LayerRouteName {
   return route === "login" ? "home" : route;
@@ -52,15 +53,6 @@ function toLandingView(route: AppRouteName): LandingView {
   return route === "login" ? "login" : "home";
 }
 
-/**
- * Persistent multi-layer transition engine.
- *
- * Every route screen is mounted once and kept alive, so route changes avoid
- * costly mount work and preserve local screen state.
- *
- * Each route has an Animated.Value for translateX. We animate the incoming
- * and outgoing routes while all other routes remain parked offscreen.
- */
 export function AppRouteScreen({
   route,
   gameSettingsReturnRoute,

@@ -21,7 +21,7 @@ interface GlobalSettingsScreenProps {
 }
 
 const accentOptions: ReadonlyArray<{ value: AccentName; label: string }> = [
-  { value: "slate", label: "Cobalt" },
+  { value: "cobalt", label: "Cobalt" },
   { value: "bone", label: "Bone" },
   { value: "ember", label: "Ember" },
   { value: "verdant", label: "Verdant" },
@@ -79,7 +79,6 @@ export function GlobalSettingsScreen({
   const pendingScoresCount = usePuzzleStore((state) => state.pendingScores.length);
   const lastGameDataSyncedAt = usePuzzleStore((state) => state.lastSyncedAt);
 
-  // Developer mode tap tracking
   const darkTapTimestamps = useRef<number[]>([]);
   const [devHintRemaining, setDevHintRemaining] = useState<number | null>(null);
   const devResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -93,7 +92,6 @@ export function GlobalSettingsScreen({
     }
   }, []);
 
-  // Clean up timer on unmount
   useEffect(() => {
     return () => {
       if (devResetTimer.current) {
@@ -118,13 +116,11 @@ export function GlobalSettingsScreen({
 
     const now = Date.now();
     const cutoff = now - DEV_TAP_WINDOW_MS;
-    // Keep only taps within the window
     darkTapTimestamps.current = darkTapTimestamps.current.filter((t) => t > cutoff);
     darkTapTimestamps.current.push(now);
 
     const count = darkTapTimestamps.current.length;
 
-    // Reset the 5-second inactivity timer on every tap
     if (devResetTimer.current) {
       clearTimeout(devResetTimer.current);
     }
@@ -166,7 +162,6 @@ export function GlobalSettingsScreen({
     setShowResetConfirmation(false);
     (async () => {
       await resetToDefaults();
-      // `resetGameSettingsToDefaults` is synchronous; do not await a non-Promise
       resetGameSettingsToDefaults();
     })().catch(() => undefined);
   };

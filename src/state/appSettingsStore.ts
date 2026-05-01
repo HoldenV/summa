@@ -8,14 +8,14 @@ import {
 import { themeDefaults, type AccentName, useThemeStore } from "./themeStore";
 import { useUserStore } from "./userStore";
 
-const validAccents = new Set<AccentName>(["slate", "bone", "ember", "verdant"]);
+const validAccents = new Set<AccentName>(["cobalt", "bone", "ember", "verdant"]);
 
 function sanitizeAccent(accent: unknown): AccentName {
   if (typeof accent === "string" && validAccents.has(accent as AccentName)) {
     return accent as AccentName;
   }
 
-  return "slate";
+  return "cobalt";
 }
 
 export const appSettingsDefaults = {
