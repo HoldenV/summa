@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 
-import { loadTutorialStatus, type TutorialStatus } from "../data/cache/tutorialGate";
+import { migrateLegacyTutorialStatus } from "../data/cache/tutorialGate";
 import { reportError } from "../data/observability/errorReporter";
 import { useAppSettingsStore } from "../state/appSettingsStore";
 import { useGameSettingsStore } from "../state/gameSettingsStore";
 import { usePuzzleStore } from "../state/puzzleStore";
 import { useUserStore } from "../state/userStore";
 import { useUserStatsStore } from "../state/userStatsStore";
+import { resolvePostBootstrapRoute } from "./appRouteResolver";
 import type { AppRouteName } from "./types";
 
 interface AppBootstrapState {
@@ -18,21 +19,6 @@ interface AppBootstrapState {
 const MIN_SPLASH_DURATION_MS = 500;
 const DEV_SPLASH_DURATION_MS = 1000;
 const BACKGROUND_SYNC_INTERVAL_MS = 30_000;
-
-export function resolvePostBootstrapRoute(
-  currentUser: { isAnonymous: boolean } | null,
-  tutorialStatus: TutorialStatus,
-): AppRouteName {
-  if (tutorialStatus === "pending" && currentUser) {
-    return "tutorial";
-  }
-
-  if (!currentUser || currentUser.isAnonymous) {
-    return "login";
-  }
-
-  return "home";
-}
 
 export function useAppBootstrap(): AppBootstrapState {
   const [route, setRoute] = useState<AppRouteName>("splash");
@@ -66,6 +52,7 @@ export function useAppBootstrap(): AppBootstrapState {
 
         const currentUser = useUserStore.getState().user;
         if (currentUser) {
+          await migrateLegacyTutorialStatus(currentUser.id);
           setCurrentUserId(currentUser.id);
           await hydrateUserStats(currentUser.id);
         } else {
@@ -108,9 +95,7 @@ export function useAppBootstrap(): AppBootstrapState {
       setIsBootstrapping(false);
 
       const currentUser = useUserStore.getState().user;
-      const tutorialStatus = await loadTutorialStatus();
-
-      setRoute(resolvePostBootstrapRoute(currentUser, tutorialStatus));
+      setRoute(resolvePostBootstrapRoute(currentUser));
     };
 
     void bootstrap();

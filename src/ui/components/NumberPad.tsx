@@ -8,6 +8,7 @@ interface NumberPadProps {
   puzzleSize: number;
   activeNumpadValue: number;
   selectedCellsLength: number;
+  restrictToValidMoves?: boolean;
   isMoveValidForSelected: (val: number) => boolean;
   onApplyValue: (val: number) => void;
   onLongPressValue: (val: number) => void;
@@ -19,6 +20,7 @@ export function NumberPad({
   puzzleSize,
   activeNumpadValue,
   selectedCellsLength,
+  restrictToValidMoves = false,
   isMoveValidForSelected,
   onApplyValue,
   onLongPressValue,
@@ -30,7 +32,7 @@ export function NumberPad({
       {padNumbers.map((value) => {
         let isEnabled = value <= puzzleSize;
 
-        if (isEnabled && selectedCellsLength > 0) {
+        if (isEnabled && restrictToValidMoves && selectedCellsLength > 0) {
           isEnabled = isMoveValidForSelected(value);
         }
 

@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Animated,
+  Easing,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 
 import type { PuzzleDifficulty } from "../../domain/puzzle/types";
 import { useAppSettingsStore } from "../../state/appSettingsStore";
@@ -33,15 +41,6 @@ interface HomeScreenProps {
   onOpenAccount: () => void;
   onNavigateToLogin: () => void;
   isActive?: boolean;
-  showBrandHeader?: boolean;
-}
-
-function renderBrandHeader(showBrandHeader: boolean, palette: ReturnType<typeof useThemePalette>) {
-  if (showBrandHeader) {
-    return <AppBrandHeader palette={palette} />;
-  }
-
-  return <View style={styles.brandHeaderSpacer} />;
 }
 
 export function HomeScreen({
@@ -51,8 +50,9 @@ export function HomeScreen({
   onOpenAccount,
   onNavigateToLogin,
   isActive = true,
-  showBrandHeader = true,
 }: Readonly<HomeScreenProps>) {
+  const { height } = useWindowDimensions();
+  const compactLayout = height < 780;
   const palette = useThemePalette();
   const user = useUserStore((state) => state.user);
   const hasInProgressGame = usePuzzleStore((state) => state.hasInProgressGame);
@@ -464,14 +464,22 @@ export function HomeScreen({
   const openAccountAction = user?.isAnonymous ? onNavigateToLogin : onOpenAccount;
 
   return (
-    <ScreenLayout palette={palette} contentContainerStyle={styles.content}>
-      {renderBrandHeader(showBrandHeader, palette)}
-      <View style={styles.menuDock}>
-        <View style={styles.actionZone}>
+    <ScreenLayout
+      palette={palette}
+      contentContainerStyle={compactLayout ? styles.contentCompact : styles.content}
+    >
+      <AppBrandHeader
+        palette={palette}
+        style={compactLayout ? styles.brandHeaderCompact : undefined}
+        titleStyle={compactLayout ? styles.brandHeaderTitleCompact : undefined}
+      />
+      <View style={[styles.menuDock, compactLayout ? styles.menuDockCompact : undefined]}>
+        <View style={[styles.actionZone, compactLayout ? styles.actionZoneCompact : undefined]}>
           <Animated.View
             pointerEvents={isPlayFlow ? "none" : "auto"}
             style={[
               styles.menuStack,
+              compactLayout ? styles.menuStackCompact : undefined,
               { opacity: homeOptionsOpacity, transform: [{ translateX: homeOptionsTranslateX }] },
             ]}
           >
@@ -482,30 +490,76 @@ export function HomeScreen({
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                style={[styles.actionWord, { color: palette.accentTertiary }]}
+                style={[
+                  styles.actionWord,
+                  compactLayout ? styles.actionWordCompact : undefined,
+                  { color: palette.accentTertiary },
+                ]}
               >
                 Daily
               </Text>
             </Pressable>
 
-            <View style={[styles.divider, { backgroundColor: palette.accentTertiary }]} />
+            <View
+              style={[
+                styles.divider,
+                compactLayout ? styles.dividerCompact : undefined,
+                { backgroundColor: palette.accentTertiary },
+              ]}
+            />
 
-            <View style={styles.inlineActionRow}>
+            <View
+              style={[
+                styles.inlineActionRow,
+                compactLayout ? styles.inlineActionRowCompact : undefined,
+              ]}
+            >
               <Pressable onPress={onPressWithHaptic(beginPlayFlow)} style={styles.wordPressable}>
-                <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Play</Text>
+                <Text
+                  style={[
+                    styles.actionWord,
+                    compactLayout ? styles.actionWordCompact : undefined,
+                    { color: palette.textPrimary },
+                  ]}
+                >
+                  Play
+                </Text>
               </Pressable>
 
               {showResumeButton ? (
                 <>
-                  <Text style={[styles.actionSlash, { color: palette.textSecondary }]}>/</Text>
+                  <Text
+                    style={[
+                      styles.actionSlash,
+                      compactLayout ? styles.actionSlashCompact : undefined,
+                      { color: palette.textSecondary },
+                    ]}
+                  >
+                    /
+                  </Text>
                   <Pressable onPress={onPressWithHaptic(onResumeGame)} style={styles.wordPressable}>
-                    <Text style={[styles.actionWord, { color: palette.textPrimary }]}>Resume</Text>
+                    <Text
+                      style={[
+                        styles.actionWord,
+                        compactLayout ? styles.actionWordCompact : undefined,
+                        { color: palette.textPrimary },
+                      ]}
+                    >
+                      Resume
+                    </Text>
                   </Pressable>
                 </>
               ) : null}
 
               {showGuestOnlyHint ? (
-                <Text numberOfLines={1} style={[styles.playHint, { color: palette.textSecondary }]}>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.playHint,
+                    compactLayout ? styles.playHintCompact : undefined,
+                    { color: palette.textSecondary },
+                  ]}
+                >
                   Guests may only play
                 </Text>
               ) : null}
@@ -524,7 +578,11 @@ export function HomeScreen({
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
-                  style={[styles.actionWord, { color: palette.textPrimary }]}
+                  style={[
+                    styles.actionWord,
+                    compactLayout ? styles.actionWordCompact : undefined,
+                    { color: palette.textPrimary },
+                  ]}
                 >
                   Account
                 </Text>
@@ -538,7 +596,11 @@ export function HomeScreen({
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                style={[styles.actionWord, { color: palette.textPrimary }]}
+                style={[
+                  styles.actionWord,
+                  compactLayout ? styles.actionWordCompact : undefined,
+                  { color: palette.textPrimary },
+                ]}
               >
                 Settings
               </Text>
@@ -560,10 +622,17 @@ export function HomeScreen({
               style={[
                 StyleSheet.absoluteFill,
                 styles.playStage,
+                compactLayout ? styles.playStageCompact : undefined,
                 { opacity: sizeOpacity, transform: [{ translateX: sizeTranslateX }] },
               ]}
             >
-              <Text style={[styles.stageLabel, { color: palette.textSecondary }]}>
+              <Text
+                style={[
+                  styles.stageLabel,
+                  compactLayout ? styles.stageLabelCompact : undefined,
+                  { color: palette.textSecondary },
+                ]}
+              >
                 Choose grid size
               </Text>
               {SIZE_OPTIONS.map((size) => (
@@ -576,7 +645,11 @@ export function HomeScreen({
                   style={styles.wordPressable}
                 >
                   <Text
-                    style={[styles.actionWord, { color: palette.textPrimary }]}
+                    style={[
+                      styles.actionWord,
+                      compactLayout ? styles.actionWordCompact : undefined,
+                      { color: palette.textPrimary },
+                    ]}
                   >{`${size}x${size}`}</Text>
                 </Pressable>
               ))}
@@ -587,10 +660,17 @@ export function HomeScreen({
               style={[
                 StyleSheet.absoluteFill,
                 styles.playStage,
+                compactLayout ? styles.playStageCompact : undefined,
                 { opacity: diffOpacity, transform: [{ translateX: diffTranslateX }] },
               ]}
             >
-              <Text style={[styles.stageLabel, { color: palette.textSecondary }]}>
+              <Text
+                style={[
+                  styles.stageLabel,
+                  compactLayout ? styles.stageLabelCompact : undefined,
+                  { color: palette.textSecondary },
+                ]}
+              >
                 Size {selectedSize}x{selectedSize}
               </Text>
               {DIFFICULTY_OPTIONS.map((difficulty) => (
@@ -599,7 +679,13 @@ export function HomeScreen({
                   onPress={onPressWithHaptic(() => startCustomGame(difficulty))}
                   style={styles.wordPressable}
                 >
-                  <Text style={[styles.actionWord, { color: palette.textPrimary }]}>
+                  <Text
+                    style={[
+                      styles.actionWord,
+                      compactLayout ? styles.actionWordCompact : undefined,
+                      { color: palette.textPrimary },
+                    ]}
+                  >
                     {difficulty}
                   </Text>
                 </Pressable>
@@ -612,6 +698,7 @@ export function HomeScreen({
         pointerEvents={isPlayFlow ? "auto" : "none"}
         style={[
           styles.playFlowFooter,
+          compactLayout ? styles.playFlowFooterCompact : undefined,
           {
             opacity: playOpacity,
             transform: [{ translateX: playTranslateX }],
@@ -631,8 +718,18 @@ const styles = StyleSheet.create({
     paddingTop: 24,
     paddingBottom: 14,
   },
-  brandHeaderSpacer: {
-    height: 100,
+  contentCompact: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 12,
+  },
+  brandHeaderCompact: {
+    marginBottom: 4,
+  },
+  brandHeaderTitleCompact: {
+    fontSize: 56,
+    lineHeight: 58,
   },
   menuDock: {
     flex: 1,
@@ -640,21 +737,36 @@ const styles = StyleSheet.create({
     position: "relative",
     minHeight: 340,
   },
+  menuDockCompact: {
+    justifyContent: "center",
+    minHeight: 0,
+  },
   actionZone: {
     position: "relative",
     minHeight: 300,
     justifyContent: "flex-end",
     marginBottom: 72,
   },
+  actionZoneCompact: {
+    minHeight: 0,
+    marginBottom: 60,
+  },
   menuStack: {
     gap: 18,
     justifyContent: "flex-end",
+  },
+  menuStackCompact: {
+    gap: 14,
   },
   inlineActionRow: {
     flexDirection: "row",
     alignItems: "flex-end",
     gap: 10,
     alignSelf: "flex-start",
+  },
+  inlineActionRowCompact: {
+    gap: 8,
+    flexWrap: "wrap",
   },
   playFlow: {
     position: "absolute",
@@ -669,6 +781,10 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     paddingBottom: 20,
   },
+  playStageCompact: {
+    gap: 10,
+    paddingBottom: 12,
+  },
   playFlowFooter: {
     position: "absolute",
     bottom: 0,
@@ -678,11 +794,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     justifyContent: "center",
   },
+  playFlowFooterCompact: {
+    height: 60,
+    paddingHorizontal: 20,
+  },
   stageLabel: {
     fontSize: 13,
     textTransform: "uppercase",
     letterSpacing: 2,
     fontWeight: "700",
+  },
+  stageLabelCompact: {
+    fontSize: 12,
+    letterSpacing: 1.5,
   },
   wordPressable: {
     alignSelf: "flex-start",
@@ -694,15 +818,26 @@ const styles = StyleSheet.create({
     lineHeight: 40,
     textTransform: "uppercase",
   },
+  actionWordCompact: {
+    fontSize: 30,
+    lineHeight: 34,
+  },
   divider: {
     width: 120,
     height: 1,
+  },
+  dividerCompact: {
+    width: 96,
   },
   actionSlash: {
     fontSize: 41,
     fontWeight: "800",
     letterSpacing: 0.9,
     lineHeight: 46,
+  },
+  actionSlashCompact: {
+    fontSize: 34,
+    lineHeight: 38,
   },
   playHint: {
     fontSize: 10,
@@ -713,6 +848,9 @@ const styles = StyleSheet.create({
     marginLeft: 6,
     marginBottom: 8,
     flexShrink: 1,
+  },
+  playHintCompact: {
+    marginBottom: 6,
   },
   backButton: {
     marginTop: "auto",

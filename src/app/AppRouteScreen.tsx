@@ -2,10 +2,9 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { loadTutorialStatus, markTutorialPending } from "../data/cache/tutorialGate";
+import { hasSeenTutorial, markTutorialSeen } from "../data/cache/tutorialGate";
 import { useAppSettingsStore } from "../state/appSettingsStore";
 import type { AuthOutcome } from "../data/firebase/authRepository";
-import { AppBrandHeader } from "../ui/components/AppPrimitives";
 import { useThemePalette } from "../ui/theme/themePalette";
 import { AccountScreen } from "../ui/screens/AccountScreen";
 import { GameScreen } from "../ui/screens/GameScreen";
@@ -32,6 +31,12 @@ interface AppRouteScreenProps {
 type LayerRouteName = Exclude<AppRouteName, "login">;
 type LandingView = "home" | "login";
 
+interface RouteDirectionOverride {
+  from: LayerRouteName;
+  to: LayerRouteName;
+  direction: number;
+}
+
 const ALL_LANDING_VIEWS = ["home", "login"] as const satisfies readonly LandingView[];
 
 const ALL_LAYER_ROUTES = [
@@ -51,6 +56,13 @@ function toLayerRoute(route: AppRouteName): LayerRouteName {
 
 function toLandingView(route: AppRouteName): LandingView {
   return route === "login" ? "login" : "home";
+}
+
+function resolveVisibleLandingView(
+  route: AppRouteName,
+  landingFrontView: LandingView,
+): LandingView {
+  return route === "login" ? landingFrontView : "home";
 }
 
 export function AppRouteScreen({
@@ -73,6 +85,7 @@ export function AppRouteScreen({
   const [landingOutgoingView, setLandingOutgoingView] = useState<LandingView | null>(null);
   const [isLandingTransitioning, setIsLandingTransitioning] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const visibleLandingView = resolveVisibleLandingView(route, landingFrontView);
 
   const routeTranslateXByRouteRef = useRef<Record<LayerRouteName, Animated.Value>>(
     ALL_LAYER_ROUTES.reduce(
@@ -96,6 +109,29 @@ export function AppRouteScreen({
   const landingGenerationRef = useRef(0);
   const currentLayerRouteRef = useRef<LayerRouteName>(toLayerRoute(route));
   const currentLandingViewRef = useRef<LandingView>(initialLandingView);
+  const routeDirectionOverrideRef = useRef<RouteDirectionOverride | null>(null);
+  const routeAfterLogin = useCallback(
+    async (result: AuthOutcome) => {
+      const shouldShowTutorial = result.isNewUser && !(await hasSeenTutorial(result.profile.id));
+
+      if (shouldShowTutorial) {
+        await markTutorialSeen(result.profile.id);
+        setRoute("tutorial");
+        return;
+      }
+
+      setRoute("home");
+    },
+    [setRoute],
+  );
+  const navigateHomeFromCompletedGame = useCallback(() => {
+    routeDirectionOverrideRef.current = {
+      from: "game",
+      to: "home",
+      direction: 1,
+    };
+    setRoute("home");
+  }, [setRoute]);
 
   const homeForwardRoutes = useMemo<LayerRouteName[]>(() => ["game-settings", "splash"], []);
 
@@ -230,6 +266,10 @@ export function AppRouteScreen({
       setLandingFrontView(nextLandingView);
       landingTranslateXByView[nextLandingView].setValue(0);
       parkInactiveLandingViews(nextLandingView);
+    } else if (nextLandingView === "home") {
+      setLandingFrontView("home");
+      landingTranslateXByView.home.setValue(0);
+      parkInactiveLandingViews("home");
     }
 
     if (animRef.current) {
@@ -237,7 +277,16 @@ export function AppRouteScreen({
       animRef.current = null;
     }
 
-    const direction = getSlideDirection(previousLayerRoute, nextLayerRoute);
+    const queuedDirectionOverride = routeDirectionOverrideRef.current;
+    let direction = getSlideDirection(previousLayerRoute, nextLayerRoute);
+    if (
+      queuedDirectionOverride &&
+      queuedDirectionOverride.from === previousLayerRoute &&
+      queuedDirectionOverride.to === nextLayerRoute
+    ) {
+      direction = queuedDirectionOverride.direction;
+    }
+    routeDirectionOverrideRef.current = null;
     const incomingTranslateX = routeTranslateXByRoute[nextLayerRoute];
     const outgoingTranslateX = routeTranslateXByRoute[previousLayerRoute];
 
@@ -380,27 +429,7 @@ export function AppRouteScreen({
   const renderScreen = (targetRoute: LayerRouteName, isActive: boolean) => {
     const renderLandingView = (view: LandingView) => {
       if (view === "login") {
-        return (
-          <LoginScreen
-            onLoginSuccess={async (result: AuthOutcome) => {
-              const tutorialStatus = await loadTutorialStatus();
-              const shouldShowTutorial =
-                tutorialStatus !== "complete" && (tutorialStatus === "pending" || result.isNewUser);
-
-              if (shouldShowTutorial && tutorialStatus !== "pending") {
-                await markTutorialPending();
-              }
-
-              if (shouldShowTutorial) {
-                setRoute("tutorial");
-                return;
-              }
-
-              setRoute("home");
-            }}
-            showBrandHeader={false}
-          />
-        );
+        return <LoginScreen onLoginSuccess={routeAfterLogin} />;
       }
 
       return (
@@ -411,7 +440,6 @@ export function AppRouteScreen({
           onOpenAccount={() => setRoute("account")}
           onNavigateToLogin={() => setRoute("login")}
           isActive={isActive}
-          showBrandHeader={false}
         />
       );
     };
@@ -423,12 +451,7 @@ export function AppRouteScreen({
         return (
           <GlobalSettingsScreen
             onBack={() => setRoute("home")}
-            onRestartTutorial={() => {
-              import("../data/cache/tutorialGate")
-                .then(({ markTutorialPending }) => markTutorialPending())
-                .then(() => startRequestedGame({ mode: "tutorial" }))
-                .catch(() => undefined);
-            }}
+            onRestartTutorial={() => startRequestedGame({ mode: "tutorial" })}
             isActive={isActive}
           />
         );
@@ -469,6 +492,7 @@ export function AppRouteScreen({
               setRoute("game-settings");
             }}
             onBackHome={() => setRoute("home")}
+            onCompleteHome={navigateHomeFromCompletedGame}
             isActive={isActive}
           />
         );
@@ -476,10 +500,6 @@ export function AppRouteScreen({
       default:
         return (
           <View style={styles.landingContainer}>
-            <View pointerEvents="none" style={styles.landingSharedBrandHeader}>
-              <AppBrandHeader palette={palette} />
-            </View>
-
             {isLandingTransitioning && landingOutgoingView ? (
               <Animated.View
                 pointerEvents="none"
@@ -501,11 +521,11 @@ export function AppRouteScreen({
                 styles.landingLayer,
                 {
                   zIndex: 2,
-                  transform: [{ translateX: landingTranslateXByView[landingFrontView] }],
+                  transform: [{ translateX: landingTranslateXByView[visibleLandingView] }],
                 },
               ]}
             >
-              {renderLandingView(landingFrontView)}
+              {renderLandingView(visibleLandingView)}
             </Animated.View>
           </View>
         );
@@ -567,12 +587,5 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
     bottom: 0,
-  },
-  landingSharedBrandHeader: {
-    position: "absolute",
-    top: 24,
-    left: 24,
-    right: 24,
-    zIndex: 3,
   },
 });

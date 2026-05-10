@@ -384,16 +384,17 @@ export function ScreenHeader({
 interface AppBrandHeaderProps {
   palette: ThemePalette;
   style?: StyleProp<ViewStyle>;
+  titleStyle?: StyleProp<TextStyle>;
 }
 
-export function AppBrandHeader({ palette, style }: Readonly<AppBrandHeaderProps>) {
+export function AppBrandHeader({ palette, style, titleStyle }: Readonly<AppBrandHeaderProps>) {
   return (
     <ScreenHeader
       title="Summa"
       subtitle="A math sudoku game"
       palette={palette}
       style={[styles.appBrandHeader, style]}
-      titleStyle={styles.appBrandTitle}
+      titleStyle={[styles.appBrandTitle, titleStyle]}
     />
   );
 }

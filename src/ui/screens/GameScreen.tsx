@@ -19,6 +19,7 @@ import { buildHintValueHighlights, buildHelperText } from "./GameScreen.utils";
 interface GameScreenProps {
   onOpenGameSettings: () => void;
   onBackHome: () => void;
+  onCompleteHome?: () => void;
   isActive?: boolean;
   interactionLocked?: boolean;
 }
@@ -31,6 +32,7 @@ interface SelectedCell {
 export function GameScreen({
   onOpenGameSettings,
   onBackHome,
+  onCompleteHome,
   isActive = true,
   interactionLocked = false,
 }: Readonly<GameScreenProps>) {
@@ -497,6 +499,7 @@ export function GameScreen({
                 puzzleSize={puzzle.size}
                 activeNumpadValue={activeNumpadValue}
                 selectedCellsLength={effectiveSelectedCells.length}
+                restrictToValidMoves={autoNoteBehavior}
                 isMoveValidForSelected={(val) =>
                   effectiveSelectedCells.every((cell) =>
                     isMoveValid(puzzle, grid, cell.row, cell.col, val),
@@ -585,7 +588,7 @@ export function GameScreen({
               <GameReceiptPanel
                 puzzle={puzzle}
                 receipt={lastReceipt}
-                onHome={onBackHome}
+                onHome={onCompleteHome ?? onBackHome}
                 palette={palette}
               />
             </Animated.View>

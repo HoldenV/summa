@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
 import { isGoogleSignInConfigured, type AuthOutcome } from "../../data/firebase/authRepository";
 import { useAppSettingsStore } from "../../state/appSettingsStore";
@@ -7,27 +7,16 @@ import { usePuzzleStore } from "../../state/puzzleStore";
 import { useUserStore } from "../../state/userStore";
 import { useUserStatsStore } from "../../state/userStatsStore";
 import { AppBrandHeader, AppButton, ScreenLayout } from "../components/AppPrimitives";
-import { type ThemePalette, useThemePalette } from "../theme/themePalette";
+import { useThemePalette } from "../theme/themePalette";
 
 interface LoginScreenProps {
   onLoginSuccess: (result: AuthOutcome) => Promise<void> | void;
-  showBrandHeader?: boolean;
 }
-
 type AuthAction = "google" | "guest" | "apple";
 
-function renderBrandHeader(showBrandHeader: boolean, palette: ThemePalette) {
-  if (showBrandHeader) {
-    return <AppBrandHeader palette={palette} />;
-  }
-
-  return <View style={styles.brandHeaderSpacer} />;
-}
-
-export function LoginScreen({
-  onLoginSuccess,
-  showBrandHeader = true,
-}: Readonly<LoginScreenProps>) {
+export function LoginScreen({ onLoginSuccess }: Readonly<LoginScreenProps>) {
+  const { height } = useWindowDimensions();
+  const compactLayout = height < 780;
   const palette = useThemePalette();
 
   const signIn = useUserStore((state) => state.signIn);
@@ -83,10 +72,24 @@ export function LoginScreen({
   };
 
   return (
-    <ScreenLayout palette={palette} keyboardMode="overlay" contentContainerStyle={styles.content}>
-      {renderBrandHeader(showBrandHeader, palette)}
+    <ScreenLayout
+      palette={palette}
+      keyboardMode="overlay"
+      contentContainerStyle={compactLayout ? styles.contentCompact : styles.content}
+    >
+      <AppBrandHeader
+        palette={palette}
+        style={compactLayout ? styles.brandHeaderCompact : undefined}
+        titleStyle={compactLayout ? styles.brandHeaderTitleCompact : undefined}
+      />
 
-      <View style={[styles.actionContainer, styles.actionContainerOptions]}>
+      <View
+        style={[
+          styles.actionContainer,
+          styles.actionContainerOptions,
+          compactLayout ? styles.actionContainerCompact : undefined,
+        ]}
+      >
         {authError ? (
           <Text style={[styles.errorText, { color: palette.danger }]}>{authError}</Text>
         ) : null}
@@ -148,8 +151,18 @@ const styles = StyleSheet.create({
     paddingTop: 24,
     paddingBottom: 14,
   },
-  brandHeaderSpacer: {
-    height: 100,
+  contentCompact: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 12,
+  },
+  brandHeaderCompact: {
+    marginBottom: 4,
+  },
+  brandHeaderTitleCompact: {
+    fontSize: 56,
+    lineHeight: 58,
   },
   actionContainer: {
     flex: 1,
@@ -157,6 +170,9 @@ const styles = StyleSheet.create({
   },
   actionContainerOptions: {
     justifyContent: "flex-end",
+  },
+  actionContainerCompact: {
+    gap: 12,
   },
   errorText: {
     fontSize: 14,

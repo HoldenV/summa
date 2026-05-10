@@ -14,7 +14,7 @@ import {
   ScreenLayout,
   StatBlock,
 } from "../components/AppPrimitives";
-import { useThemePalette } from "../theme/themePalette";
+import { useThemePalette, withAlphaFromHsl } from "../theme/themePalette";
 
 interface AccountScreenProps {
   onBack: () => void;
@@ -39,6 +39,12 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
   if (hasCompletedBoards && lastPlayedDate) {
     lastPlayedLabel = formatPlayedDateLabel(lastPlayedDate);
   }
+
+  const emptyStateTint = withAlphaFromHsl(palette.accent, palette.isDark ? 0.16 : 0.22);
+  const emptyStateHighlight = withAlphaFromHsl(
+    palette.accentSecondary,
+    palette.isDark ? 0.24 : 0.18,
+  );
 
   return (
     <ScreenLayout
@@ -99,9 +105,75 @@ export function AccountScreen({ onBack, onSignOut }: Readonly<AccountScreenProps
           </View>
         </>
       ) : (
-        <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
-          No finished boards yet.
-        </Text>
+        <View
+          style={[
+            styles.emptyState,
+            compactLayout ? styles.emptyStateCompact : null,
+            {
+              backgroundColor: palette.backgroundAlt,
+              borderColor: palette.border,
+              shadowColor: palette.accent,
+            },
+          ]}
+        >
+          <View style={styles.emptyStateHeader}>
+            <Text style={[styles.emptyKicker, { color: palette.accentSecondaryStrong }]}>
+              Fresh Slate
+            </Text>
+            <View style={[styles.emptyRule, { backgroundColor: palette.accentStrong }]} />
+          </View>
+
+          <View
+            style={[
+              styles.emptyHero,
+              compactLayout ? styles.emptyHeroCompact : null,
+              {
+                backgroundColor: emptyStateTint,
+                borderColor: palette.accent,
+              },
+            ]}
+          >
+            <Text style={[styles.emptyHeroValue, { color: palette.accentStrong }]}>0</Text>
+            <View style={styles.emptyHeroCopy}>
+              <Text style={[styles.emptyHeroTitle, { color: palette.textPrimary }]}>
+                Completed boards
+              </Text>
+              <Text style={[styles.emptyHeroBody, { color: palette.textSecondary }]}>
+                Finish your first puzzle and this page will start tracking points, streaks, and
+                standout solves.
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.emptyPreviewRow}>
+            <View
+              style={[
+                styles.emptyPreviewCard,
+                { backgroundColor: emptyStateHighlight, borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.emptyPreviewValue, { color: palette.textPrimary }]}>0</Text>
+              <Text style={[styles.emptyPreviewLabel, { color: palette.textSecondary }]}>
+                Best Score
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.emptyPreviewCard,
+                { backgroundColor: emptyStateHighlight, borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.emptyPreviewValue, { color: palette.textPrimary }]}>0</Text>
+              <Text style={[styles.emptyPreviewLabel, { color: palette.textSecondary }]}>
+                Current Streak
+              </Text>
+            </View>
+          </View>
+
+          <Text style={[styles.emptyFooter, { color: palette.textSecondary }]}>
+            Daily boards and custom runs both count once they are fully completed.
+          </Text>
+        </View>
       )}
 
       <View style={styles.footer}>
@@ -195,10 +267,92 @@ const styles = StyleSheet.create({
     marginTop: "auto",
     gap: 12,
   },
-  emptyText: {
-    fontSize: 14,
+  emptyState: {
+    borderWidth: 1,
+    padding: 16,
+    gap: 14,
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 2,
+  },
+  emptyStateCompact: {
+    padding: 14,
+    gap: 12,
+  },
+  emptyStateHeader: {
+    gap: 8,
+  },
+  emptyKicker: {
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 2,
+    textTransform: "uppercase",
+  },
+  emptyRule: {
+    width: 84,
+    height: 3,
+  },
+  emptyHero: {
+    borderWidth: 1,
+    minHeight: 132,
+    paddingHorizontal: 14,
+    paddingVertical: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+  },
+  emptyHeroCompact: {
+    minHeight: 116,
+    paddingVertical: 14,
+  },
+  emptyHeroValue: {
+    fontSize: 58,
+    fontWeight: "900",
+    letterSpacing: -2,
+    lineHeight: 58,
+  },
+  emptyHeroCopy: {
+    flex: 1,
+    gap: 6,
+  },
+  emptyHeroTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
+  emptyHeroBody: {
+    fontSize: 13,
     fontWeight: "600",
-    lineHeight: 20,
+    lineHeight: 18,
+  },
+  emptyPreviewRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  emptyPreviewCard: {
+    flex: 1,
+    borderWidth: 1,
+    minHeight: 76,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    justifyContent: "space-between",
+  },
+  emptyPreviewValue: {
+    fontSize: 22,
+    fontWeight: "900",
+    letterSpacing: -0.5,
+  },
+  emptyPreviewLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1,
+    textTransform: "uppercase",
+  },
+  emptyFooter: {
+    fontSize: 12,
+    fontWeight: "600",
+    lineHeight: 18,
   },
   backButton: {
     marginTop: "auto",

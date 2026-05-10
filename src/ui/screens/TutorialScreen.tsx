@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { markTutorialComplete } from "../../data/cache/tutorialGate";
 import type { HintExplanation } from "../../domain/puzzle/types";
 import { tutorialPuzzle } from "../../domain/puzzle/tutorialPuzzle";
 import { usePuzzleStore } from "../../state/puzzleStore";
@@ -81,7 +80,6 @@ export function TutorialScreen({
   const startGame = usePuzzleStore((state) => state.startGame);
   const isTutorial = usePuzzleStore((state) => state.isTutorial);
   const puzzle = usePuzzleStore((state) => state.puzzle);
-  const isComplete = usePuzzleStore((state) => state.isComplete);
   const gameSessionId = usePuzzleStore((state) => state.gameSessionId);
   const activeExplanation = usePuzzleStore((state) => state.activeExplanation);
   const showExplanation = usePuzzleStore((state) => state.showExplanation);
@@ -92,7 +90,6 @@ export function TutorialScreen({
   const [stepIndex, setStepIndex] = useState(0);
   const shownStepRef = useRef<number | null>(null);
   const explanationSeenRef = useRef<number | null>(null);
-  const completionHandledRef = useRef(false);
 
   useEffect(() => {
     if (activeExplanation && shownStepRef.current === stepIndex) {
@@ -118,7 +115,6 @@ export function TutorialScreen({
     setStepIndex(0);
     shownStepRef.current = null;
     explanationSeenRef.current = null;
-    completionHandledRef.current = false;
     dismissExplanation();
   }, [dismissExplanation, isTutorial, puzzle.id, gameSessionId]);
 
@@ -156,21 +152,6 @@ export function TutorialScreen({
       setStepIndex((prev) => prev + 1);
     }
   }, [activeExplanation, isActive, isTutorial, puzzle.id, stepIndex, steps]);
-
-  useEffect(() => {
-    if (!isActive || !isComplete || completionHandledRef.current) {
-      return;
-    }
-
-    completionHandledRef.current = true;
-
-    const handleCompletion = () => {
-      const noop = () => {};
-      markTutorialComplete().catch(noop).finally(noop);
-    };
-
-    handleCompletion();
-  }, [isActive, isComplete, onComplete]);
 
   const isInputLocked = stepIndex < steps.length ? steps[stepIndex].lockInput : false;
 
